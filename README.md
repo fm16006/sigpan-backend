@@ -221,7 +221,7 @@ quality gate que nadie ha visto fallar es indistinguible de uno que no existe.
 
 ## Qué no hacer
 
-Lista corta y concreta, sacada de los defectos reales de DocRecord Sv:
+Lista corta y concreta:
 
 - No aceptar el rol desde el cuerpo de una petición de registro. Se asigna en el servidor.
 - No tomar la identidad del cuerpo de la petición. Sale del token, siempre.
