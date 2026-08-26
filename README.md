@@ -78,15 +78,17 @@ Nunca se comitean. Cada quien parte de `.env.example` y crea su `.env` local, qu
 | `CORS_ALLOWED_ORIGINS` | **Lista blanca explícita.** Nunca `*` combinado con credenciales |
 | `MAIL_HOST`, `MAIL_USER`, `MAIL_PASSWORD` | Correo transaccional de confirmación de pedidos |
 
-Sobre `ADMIN_EMAIL` / `ADMIN_PASSWORD`: siembran el primer administrador al arrancar porque sin
-eso el sistema no se puede usar — el rol existe y ninguna cuenta lo tiene, y el único camino
-para asignarlo exige ya tener una cuenta con ese rol. Es el defecto DEF-12 de DocRecord Sv,
-resuelto por diseño en lugar de descubrirlo en producción.
+Sobre `ADMIN_EMAIL` / `ADMIN_PASSWORD`: siembran el primer administrador al arrancar. Sin eso el
+sistema no se puede usar — el rol existe, ninguna cuenta lo tiene, y el único camino para
+asignarlo exige ya tener una cuenta con ese rol. Es un bloqueo circular que se resuelve por
+diseño, no en producción.
 
-Sobre `CORS_ALLOWED_ORIGINS`: el defecto DEF-07 de aquel proyecto —`"*"` junto a
-`allowCredentials(true)`— sigue abierto allá desde el 24 de agosto. Aquí es un requisito
-bloqueante desde el Sprint 2, con prueba de integración que confirma que un origen fuera de la
-lista no recibe las cabeceras que permiten credenciales.
+Sobre `CORS_ALLOWED_ORIGINS`: el comodín combinado con `allowCredentials(true)` anula por
+completo el control de origen, porque permite que cualquier sitio web —no solo el frontend
+legítimo— envíe peticiones con las credenciales de quien tenga la pestaña abierta. Es de las
+configuraciones que más fácil se dejan puestas «temporalmente» durante el desarrollo, así que
+aquí es un requisito bloqueante desde el Sprint 2, con prueba de integración que confirma que
+un origen fuera de la lista no recibe las cabeceras que permiten credenciales.
 
 ## Estructura
 
@@ -203,9 +205,9 @@ decisión se escribe ahí antes de escribirse aquí**.
 - Se agrupa por cambio completo, no por archivo ni por paso intermedio.
 - Una rama por historia, nombrada con su clave. Se incorpora a la principal solo por solicitud
   de cambios **revisada y aprobada por un integrante distinto del autor**.
-- **Nunca se serializa una entidad JPA directamente.** Siempre un DTO. El defecto DEF-05 de
-  DocRecord —un endpoint devolviendo el hash de la contraseña de todos los usuarios— fue
-  exactamente eso.
+- **Nunca se serializa una entidad JPA directamente.** Siempre un DTO. Devolver la entidad tal
+  cual es como viajan hacia afuera el hash de la contraseña y cualquier campo interno que a
+  nadie se le ocurrió que estaba ahí.
 
 ## Integración continua
 
@@ -214,14 +216,16 @@ PostgreSQL real, el escaneo de dependencias vulnerables, la cobertura de la capa
 contra el piso del 60 %, y la comparación del esquema OpenAPI versionado contra el generado.
 
 Ese último paso es el que detecta que alguien cambió la forma de una respuesta sin regenerar el
-cliente del frontend.
+cliente del frontend — la única forma de atrapar esa divergencia, porque ninguna de las dos
+suites de pruebas puede verla.
 
 Cada gate se acepta solo después de **romperlo a propósito y confirmar que bloquea**. Un
 quality gate que nadie ha visto fallar es indistinguible de uno que no existe.
 
 ## Qué no hacer
 
-Lista corta y concreta:
+Lista corta y concreta. Cada punto corresponde a una clase de fallo documentada en
+`../../Anexos/gestion-de-calidad/07-registro-de-defectos.md`:
 
 - No aceptar el rol desde el cuerpo de una petición de registro. Se asigna en el servidor.
 - No tomar la identidad del cuerpo de la petición. Sale del token, siempre.
