@@ -31,6 +31,15 @@
         <!-- El parent gestiona 42.7.11, con CVE-2026-54291 (bypass de protección MITM en
              SCRAM-SHA-256-PLUS). Se fija por encima hasta que el parent la incluya. -->
         <postgresql.version>42.7.13</postgresql.version>
+        <!-- El parent gestiona 10.1.55, con CVE-2026-65182, -65905 y -68525 (críticas:
+             evasión de restricciones de seguridad y de autenticación). -->
+        <tomcat.version>10.1.59</tomcat.version>
+        <!-- El parent gestiona 2.21.4, con CVE-2026-89407, -89425, -68497, -91776 y
+             -91777 (altas: denegación de servicio al parsear JSON). -->
+        <jackson-bom.version>2.21.7</jackson-bom.version>
+        <!-- Jackson 3 llega solo por flyway-core 13 (3.1.5), con las mismas CVE que
+             Jackson 2. Se fija en dependencyManagement, más abajo. -->
+        <jackson3.version>3.1.7</jackson3.version>
         <!-- No lo gestiona el parent (JaCoCo no es de Spring). Última versión estable
              publicada en Maven Central. -->
         <jacoco.version>0.8.15</jacoco.version>
@@ -45,6 +54,18 @@
                 <version>${testcontainers.version}</version>
                 <type>pom</type>
                 <scope>import</scope>
+            </dependency>
+            <!-- Versiones sueltas y no el BOM de Jackson 3, para no tocar
+                 jackson-annotations, que Spring toma de la línea 2.21. -->
+            <dependency>
+                <groupId>tools.jackson.core</groupId>
+                <artifactId>jackson-core</artifactId>
+                <version>${jackson3.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>tools.jackson.core</groupId>
+                <artifactId>jackson-databind</artifactId>
+                <version>${jackson3.version}</version>
             </dependency>
         </dependencies>
     </dependencyManagement>
