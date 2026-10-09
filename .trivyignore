@@ -1,0 +1,13 @@
+# Excepciones aceptadas del escaneo de Trivy. Cada una lleva su razón y vence sola:
+# pasada la fecha, Trivy vuelve a reportarla y el CI falla hasta que se decida de nuevo.
+
+# spring-webmvc 6.2.19. La corrección solo existe en Spring Framework 7.0.9, que exige
+# Spring Boot 4; la línea 6.2 no tiene parche. Decisión del PO del 08/10/2026: seguir en
+# Boot 3.5 durante la Fase 2 y migrar a Boot 4 después de la entrega.
+#
+# CVE-2026-47884: ejecución remota de código a través de XsltView. SIGPAN no usa vistas
+# XSLT: es una API REST que solo responde JSON.
+CVE-2026-47884 exp:2026-11-08
+# CVE-2026-47890: corrupción del flujo en Server-Sent Events. SIGPAN no usa SSE
+# (ni SseEmitter ni text/event-stream).
+CVE-2026-47890 exp:2026-11-08
