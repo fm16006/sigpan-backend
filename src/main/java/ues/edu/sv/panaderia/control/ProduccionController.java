@@ -1,0 +1,196 @@
+package ues.edu.sv.panaderia.control;
+
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+import ues.edu.sv.panaderia.modelo.dto.request.ProduccionRequest;
+import ues.edu.sv.panaderia.modelo.dto.response.ProduccionResponse;
+import ues.edu.sv.panaderia.service.ProduccionService;
+
+import java.util.List;
+
+@RestController
+@RequestMapping("/producciones")
+@RequiredArgsConstructor
+@Tag(
+        name = "10. Producción",
+        description = "Operaciones para administrar la producción de productos de la panadería"
+)
+public class ProduccionController {
+
+    private final ProduccionService produccionService;
+
+    @Operation(
+            summary = "Crear producción",
+            description = "Registra una nueva producción de un producto"
+    )
+    @ApiResponses({
+            @ApiResponse(
+                    responseCode = "201",
+                    description = "Producción creada correctamente"
+            ),
+            @ApiResponse(
+                    responseCode = "400",
+                    description = "Datos inválidos o producción no válida"
+            ),
+            @ApiResponse(
+                    responseCode = "404",
+                    description = "Producto o recurso relacionado no encontrado"
+            )
+    })
+    @PostMapping
+    public ResponseEntity<ProduccionResponse> crear(
+            @RequestBody ProduccionRequest request
+    ) {
+
+        return ResponseEntity
+                .status(HttpStatus.CREATED)
+                .body(produccionService.crear(request));
+    }
+
+    @Operation(
+            summary = "Listar producciones",
+            description = "Obtiene todas las producciones registradas"
+    )
+    @ApiResponse(
+            responseCode = "200",
+            description = "Producciones obtenidas correctamente"
+    )
+    @GetMapping
+    public ResponseEntity<List<ProduccionResponse>> listar() {
+
+        return ResponseEntity.ok(
+                produccionService.listar()
+        );
+    }
+
+    @Operation(
+            summary = "Listar producciones por producto",
+            description = "Obtiene todas las producciones realizadas para un producto específico"
+    )
+    @ApiResponses({
+            @ApiResponse(
+                    responseCode = "200",
+                    description = "Producciones obtenidas correctamente"
+            ),
+            @ApiResponse(
+                    responseCode = "404",
+                    description = "Producto no encontrado"
+            )
+    })
+    @GetMapping("/producto/{productoId}")
+    public ResponseEntity<List<ProduccionResponse>> listarPorProducto(
+            @PathVariable Integer productoId
+    ) {
+
+        return ResponseEntity.ok(
+                produccionService.listarPorProducto(productoId)
+        );
+    }
+
+    @Operation(
+            summary = "Listar producciones por estado",
+            description = "Obtiene las producciones filtradas por estado"
+    )
+    @ApiResponses({
+            @ApiResponse(
+                    responseCode = "200",
+                    description = "Producciones obtenidas correctamente"
+            ),
+            @ApiResponse(
+                    responseCode = "400",
+                    description = "Estado inválido"
+            )
+    })
+    @GetMapping("/estado/{estado}")
+    public ResponseEntity<List<ProduccionResponse>> listarPorEstado(
+            @PathVariable String estado
+    ) {
+
+        return ResponseEntity.ok(
+                produccionService.listarPorEstado(estado)
+        );
+    }
+
+    @Operation(
+            summary = "Buscar producción por ID",
+            description = "Obtiene una producción utilizando su identificador"
+    )
+    @ApiResponses({
+            @ApiResponse(
+                    responseCode = "200",
+                    description = "Producción encontrada"
+            ),
+            @ApiResponse(
+                    responseCode = "404",
+                    description = "Producción no encontrada"
+            )
+    })
+    @GetMapping("/{id}")
+    public ResponseEntity<ProduccionResponse> buscarPorId(
+            @PathVariable Integer id
+    ) {
+
+        return ResponseEntity.ok(
+                produccionService.buscarPorId(id)
+        );
+    }
+
+    @Operation(
+            summary = "Cambiar estado de producción",
+            description = "Actualiza el estado de una producción existente"
+    )
+    @ApiResponses({
+            @ApiResponse(
+                    responseCode = "200",
+                    description = "Estado actualizado correctamente"
+            ),
+            @ApiResponse(
+                    responseCode = "400",
+                    description = "Estado inválido"
+            ),
+            @ApiResponse(
+                    responseCode = "404",
+                    description = "Producción no encontrada"
+            )
+    })
+    @PatchMapping("/{id}/estado")
+    public ResponseEntity<ProduccionResponse> cambiarEstado(
+            @PathVariable Integer id,
+            @RequestParam String estado
+    ) {
+
+        return ResponseEntity.ok(
+                produccionService.cambiarEstado(id, estado)
+        );
+    }
+
+    @Operation(
+            summary = "Eliminar producción",
+            description = "Elimina una producción utilizando su identificador"
+    )
+    @ApiResponses({
+            @ApiResponse(
+                    responseCode = "204",
+                    description = "Producción eliminada correctamente"
+            ),
+            @ApiResponse(
+                    responseCode = "404",
+                    description = "Producción no encontrada"
+            )
+    })
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> eliminar(
+            @PathVariable Integer id
+    ) {
+
+        produccionService.eliminar(id);
+
+        return ResponseEntity.noContent().build();
+    }
+}

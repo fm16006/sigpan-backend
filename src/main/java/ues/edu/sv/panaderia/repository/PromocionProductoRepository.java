@@ -1,0 +1,13 @@
+package ues.edu.sv.panaderia.repository;
+import org.springframework.data.jpa.repository.JpaRepository;
+import ues.edu.sv.panaderia.modelo.entity.PromocionProducto;
+
+import java.util.List;
+
+public interface PromocionProductoRepository extends JpaRepository<PromocionProducto, Integer> {
+
+    List<PromocionProducto> findByProductoId(Integer productoId);
+
+    List<PromocionProducto> findByPromocionId(Integer promocionId);
+
+}

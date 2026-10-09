@@ -1,0 +1,46 @@
+package ues.edu.sv.panaderia.modelo.entity;
+
+import jakarta.persistence.*;
+import lombok.*;
+
+import java.math.BigDecimal;
+
+@Entity
+@Table(name = "materias_primas")
+@Getter
+@Setter
+@NoArgsConstructor
+@AllArgsConstructor
+@Builder
+public class MateriaPrima {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Integer id;
+
+    @Column(nullable = false, length = 150)
+    private String nombre;
+
+    @Column(name = "unidad_medida", nullable = false, length = 20)
+    private String unidadMedida;
+
+    @Column(name = "descripcion", nullable = false)
+    private String descripcion;
+
+    @Column(nullable = false, precision = 12, scale = 3)
+    @Builder.Default
+    private BigDecimal stock = BigDecimal.ZERO;
+
+    @Column(name = "stock_minimo", nullable = false, precision = 12, scale = 3)
+    @Builder.Default
+    private BigDecimal stockMinimo = BigDecimal.ZERO;
+
+    @Column(precision = 10, scale = 2)
+    @Builder.Default
+    private BigDecimal precio = BigDecimal.ZERO;
+
+    @Column(nullable = false)
+    @Builder.Default
+    private Boolean activo = true;
+
+}

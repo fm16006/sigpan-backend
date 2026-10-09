@@ -1,0 +1,173 @@
+package ues.edu.sv.panaderia.control;
+
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+import ues.edu.sv.panaderia.modelo.dto.request.FormulaRequest;
+import ues.edu.sv.panaderia.modelo.dto.response.FormulaResponse;
+import ues.edu.sv.panaderia.service.FormulaService;
+
+import java.util.List;
+
+@RestController
+@RequestMapping("/formulas")
+@RequiredArgsConstructor
+@Tag(
+        name = "06. Fórmulas",
+        description = "Operaciones para administrar las fórmulas de elaboración de productos"
+)
+public class FormulaController {
+
+    private final FormulaService formulaService;
+
+    @Operation(
+            summary = "Crear fórmula",
+            description = "Registra una nueva fórmula asociada a un producto"
+    )
+    @ApiResponses({
+            @ApiResponse(
+                    responseCode = "201",
+                    description = "Fórmula creada correctamente"
+            ),
+            @ApiResponse(
+                    responseCode = "400",
+                    description = "Datos inválidos"
+            ),
+            @ApiResponse(
+                    responseCode = "404",
+                    description = "Producto no encontrado"
+            )
+    })
+    @PostMapping
+    public ResponseEntity<FormulaResponse> crear(
+            @RequestBody FormulaRequest request
+    ) {
+
+        return ResponseEntity
+                .status(HttpStatus.CREATED)
+                .body(formulaService.crear(request));
+    }
+
+    @Operation(
+            summary = "Listar fórmulas",
+            description = "Obtiene todas las fórmulas registradas"
+    )
+    @ApiResponse(
+            responseCode = "200",
+            description = "Fórmulas obtenidas correctamente"
+    )
+    @GetMapping
+    public ResponseEntity<List<FormulaResponse>> listar() {
+
+        return ResponseEntity.ok(
+                formulaService.listar()
+        );
+    }
+
+    @Operation(
+            summary = "Buscar fórmula por producto",
+            description = "Obtiene la fórmula asociada a un producto"
+    )
+    @ApiResponses({
+            @ApiResponse(
+                    responseCode = "200",
+                    description = "Fórmula encontrada"
+            ),
+            @ApiResponse(
+                    responseCode = "404",
+                    description = "No existe una fórmula para el producto indicado"
+            )
+    })
+    @GetMapping("/producto/{productoId}")
+    public ResponseEntity<FormulaResponse> buscarPorProducto(
+            @PathVariable Integer productoId
+    ) {
+
+        return ResponseEntity.ok(
+                formulaService.buscarPorProducto(productoId)
+        );
+    }
+
+    @Operation(
+            summary = "Buscar fórmula por ID",
+            description = "Obtiene una fórmula utilizando su identificador"
+    )
+    @ApiResponses({
+            @ApiResponse(
+                    responseCode = "200",
+                    description = "Fórmula encontrada"
+            ),
+            @ApiResponse(
+                    responseCode = "404",
+                    description = "Fórmula no encontrada"
+            )
+    })
+    @GetMapping("/{id}")
+    public ResponseEntity<FormulaResponse> buscarPorId(
+            @PathVariable Integer id
+    ) {
+
+        return ResponseEntity.ok(
+                formulaService.buscarPorId(id)
+        );
+    }
+
+    @Operation(
+            summary = "Actualizar fórmula",
+            description = "Actualiza los datos de una fórmula existente"
+    )
+    @ApiResponses({
+            @ApiResponse(
+                    responseCode = "200",
+                    description = "Fórmula actualizada correctamente"
+            ),
+            @ApiResponse(
+                    responseCode = "400",
+                    description = "Datos inválidos"
+            ),
+            @ApiResponse(
+                    responseCode = "404",
+                    description = "Fórmula o producto no encontrado"
+            )
+    })
+    @PutMapping("/{id}")
+    public ResponseEntity<FormulaResponse> actualizar(
+            @PathVariable Integer id,
+            @RequestBody FormulaRequest request
+    ) {
+
+        return ResponseEntity.ok(
+                formulaService.actualizar(id, request)
+        );
+    }
+
+    @Operation(
+            summary = "Eliminar fórmula",
+            description = "Elimina una fórmula utilizando su identificador"
+    )
+    @ApiResponses({
+            @ApiResponse(
+                    responseCode = "204",
+                    description = "Fórmula eliminada correctamente"
+            ),
+            @ApiResponse(
+                    responseCode = "404",
+                    description = "Fórmula no encontrada"
+            )
+    })
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> eliminar(
+            @PathVariable Integer id
+    ) {
+
+        formulaService.eliminar(id);
+
+        return ResponseEntity.noContent().build();
+    }
+}
+

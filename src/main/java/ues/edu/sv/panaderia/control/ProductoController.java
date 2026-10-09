@@ -1,0 +1,188 @@
+package ues.edu.sv.panaderia.control;
+
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+import ues.edu.sv.panaderia.modelo.dto.request.ProductoRequest;
+import ues.edu.sv.panaderia.modelo.dto.response.ProductoResponse;
+import ues.edu.sv.panaderia.service.ProductoService;
+
+import java.util.List;
+
+@RestController
+@RequestMapping("/productos")
+@RequiredArgsConstructor
+@Tag(
+        name = "04. Productos",
+        description = "Operaciones para administrar los productos de la panadería"
+)
+public class ProductoController {
+
+    private final ProductoService productoService;
+
+    @Operation(
+            summary = "Crear producto",
+            description = "Registra un nuevo producto asociado a una categoría"
+    )
+    @ApiResponses({
+            @ApiResponse(
+                    responseCode = "201",
+                    description = "Producto creado correctamente"
+            ),
+            @ApiResponse(
+                    responseCode = "400",
+                    description = "Datos inválidos"
+            ),
+            @ApiResponse(
+                    responseCode = "404",
+                    description = "Categoría no encontrada"
+            )
+    })
+    @PostMapping
+    public ResponseEntity<ProductoResponse> crear(
+            @RequestBody ProductoRequest request
+    ) {
+
+        return ResponseEntity
+                .status(HttpStatus.CREATED)
+                .body(productoService.crear(request));
+    }
+
+    @Operation(
+            summary = "Listar productos",
+            description = "Obtiene todos los productos registrados"
+    )
+    @ApiResponse(
+            responseCode = "200",
+            description = "Productos obtenidos correctamente"
+    )
+    @GetMapping
+    public ResponseEntity<List<ProductoResponse>> listar() {
+
+        return ResponseEntity.ok(
+                productoService.listar()
+        );
+    }
+
+    @Operation(
+            summary = "Buscar producto por ID",
+            description = "Obtiene un producto utilizando su identificador"
+    )
+    @ApiResponses({
+            @ApiResponse(
+                    responseCode = "200",
+                    description = "Producto encontrado"
+            ),
+            @ApiResponse(
+                    responseCode = "404",
+                    description = "Producto no encontrado"
+            )
+    })
+    @GetMapping("/{id}")
+    public ResponseEntity<ProductoResponse> buscarPorId(
+            @PathVariable Integer id
+    ) {
+
+        return ResponseEntity.ok(
+                productoService.buscarPorId(id)
+        );
+    }
+
+    @Operation(
+            summary = "Listar productos por categoría",
+            description = "Obtiene todos los productos pertenecientes a una categoría"
+    )
+    @ApiResponses({
+            @ApiResponse(
+                    responseCode = "200",
+                    description = "Productos obtenidos correctamente"
+            ),
+            @ApiResponse(
+                    responseCode = "404",
+                    description = "Categoría no encontrada"
+            )
+    })
+    @GetMapping("/categoria/{categoriaId}")
+    public ResponseEntity<List<ProductoResponse>> listarPorCategoria(
+            @PathVariable Integer categoriaId
+    ) {
+
+        return ResponseEntity.ok(
+                productoService.listarPorCategoria(categoriaId)
+        );
+    }
+
+    @Operation(
+            summary = "Listar productos activos",
+            description = "Obtiene únicamente los productos disponibles o activos"
+    )
+    @ApiResponse(
+            responseCode = "200",
+            description = "Productos activos obtenidos correctamente"
+    )
+    @GetMapping("/activos")
+    public ResponseEntity<List<ProductoResponse>> listarActivos() {
+
+        return ResponseEntity.ok(
+                productoService.listarActivos()
+        );
+    }
+
+    @Operation(
+            summary = "Actualizar producto",
+            description = "Actualiza los datos de un producto existente"
+    )
+    @ApiResponses({
+            @ApiResponse(
+                    responseCode = "200",
+                    description = "Producto actualizado correctamente"
+            ),
+            @ApiResponse(
+                    responseCode = "400",
+                    description = "Datos inválidos"
+            ),
+            @ApiResponse(
+                    responseCode = "404",
+                    description = "Producto o categoría no encontrada"
+            )
+    })
+    @PutMapping("/{id}")
+    public ResponseEntity<ProductoResponse> actualizar(
+            @PathVariable Integer id,
+            @RequestBody ProductoRequest request
+    ) {
+
+        return ResponseEntity.ok(
+                productoService.actualizar(id, request)
+        );
+    }
+
+    @Operation(
+            summary = "Eliminar producto",
+            description = "Elimina un producto utilizando su identificador"
+    )
+    @ApiResponses({
+            @ApiResponse(
+                    responseCode = "204",
+                    description = "Producto eliminado correctamente"
+            ),
+            @ApiResponse(
+                    responseCode = "404",
+                    description = "Producto no encontrado"
+            )
+    })
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> eliminar(
+            @PathVariable Integer id
+    ) {
+
+        productoService.eliminar(id);
+
+        return ResponseEntity.noContent().build();
+    }
+}
