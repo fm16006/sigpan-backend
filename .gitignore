@@ -1,0 +1,25 @@
+# Compilación
+target/
+*.class
+
+# Variables de entorno — nunca se comitean (ver README)
+.env
+.env.*
+!.env.example
+
+# IDE
+.idea/
+*.iml
+.vscode/
+.settings/
+.classpath
+.project
+
+# Logs y temporales
+*.log
+hs_err_pid*
+replay_pid*
+
+# Sistema operativo
+.DS_Store
+Thumbs.db
