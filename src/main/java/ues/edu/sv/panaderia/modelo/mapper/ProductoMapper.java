@@ -45,6 +45,7 @@ public class ProductoMapper {
                 .categoriaId(producto.getCategoria().getId())
                 .categoria(producto.getCategoria().getNombre())
                 .activo(producto.getActivo())
+                .imagenUrl(producto.getImagenUrl())
                 .build();
     }
 }

@@ -1,4 +1,6 @@
 package ues.edu.sv.panaderia.modelo.mapper;
+import lombok.RequiredArgsConstructor;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 import ues.edu.sv.panaderia.modelo.dto.request.UsuarioCreateRequest;
 import ues.edu.sv.panaderia.modelo.dto.request.UsuarioUpdateRequest;
@@ -7,14 +9,18 @@ import ues.edu.sv.panaderia.modelo.entity.Rol;
 import ues.edu.sv.panaderia.modelo.entity.Usuario;
 
 @Component
+@RequiredArgsConstructor
 public class UsuarioMapper {
+
+    private final PasswordEncoder passwordEncoder;
 
     public Usuario toEntity(UsuarioCreateRequest request, Rol rol) {
 
         return Usuario.builder()
                 .nombre(request.getNombre())
                 .email(request.getEmail())
-                .password(request.getPassword())
+                // Nunca se guarda la contrasena en claro
+                .password(passwordEncoder.encode(request.getPassword()))
                 .telefono(request.getTelefono())
                 .rol(rol)
                 .activo(true)

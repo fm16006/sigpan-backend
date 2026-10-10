@@ -38,4 +38,11 @@ public class Producto {
     @Column(nullable = false)
     @Builder.Default
     private Boolean activo = true;
+
+    @Column(name = "imagen_url", length = 500)
+    private String imagenUrl;
+
+    /** Ruta del blob en Azure. Necesaria para poder borrarlo o reemplazarlo. */
+    @Column(name = "imagen_blob", length = 300)
+    private String imagenBlob;
 }

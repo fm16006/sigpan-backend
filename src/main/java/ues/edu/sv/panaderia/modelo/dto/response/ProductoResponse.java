@@ -28,4 +28,6 @@ public class ProductoResponse {
     private String categoria;
 
     private Boolean activo;
+
+    private String imagenUrl;
 }
