@@ -3,10 +3,16 @@ package ues.edu.sv.panaderia.excepcion;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingRequestCookieException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 import ues.edu.sv.panaderia.modelo.dto.response.ErrorResponse;
 
 import java.util.HashMap;
@@ -60,6 +66,36 @@ public class ManejadorExcepciones {
                         .errors(errores)
                         .build()
         );
+    }
+
+    @ExceptionHandler(NoResourceFoundException.class)
+    public ResponseEntity<ErrorResponse> rutaInexistente(NoResourceFoundException ex) {
+        return respuesta(HttpStatus.NOT_FOUND,
+                "La ruta /" + ex.getResourcePath() + " no existe. Consulta la documentacion en /swagger-ui.html",
+                "ROUTE_NOT_FOUND");
+    }
+
+    @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
+    public ResponseEntity<ErrorResponse> metodoNoPermitido(HttpRequestMethodNotSupportedException ex) {
+        return respuesta(HttpStatus.METHOD_NOT_ALLOWED,
+                "El metodo " + ex.getMethod() + " no esta permitido en esta ruta.",
+                "METHOD_NOT_ALLOWED");
+    }
+
+    @ExceptionHandler({MissingServletRequestParameterException.class, MissingRequestCookieException.class})
+    public ResponseEntity<ErrorResponse> faltaDato(Exception ex) {
+        return respuesta(HttpStatus.BAD_REQUEST, "Falta un dato obligatorio en la solicitud.", "BAD_REQUEST");
+    }
+
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<ErrorResponse> tipoInvalido(MethodArgumentTypeMismatchException ex) {
+        return respuesta(HttpStatus.BAD_REQUEST,
+                "El valor de '" + ex.getName() + "' no es valido.", "BAD_REQUEST");
+    }
+
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<ErrorResponse> cuerpoInvalido(HttpMessageNotReadableException ex) {
+        return respuesta(HttpStatus.BAD_REQUEST, "El cuerpo de la solicitud no es un JSON valido.", "BAD_REQUEST");
     }
 
     @ExceptionHandler(MaxUploadSizeExceededException.class)
