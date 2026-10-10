@@ -62,6 +62,10 @@ sobre el archivo.
 | `AZURE_EMAIL_HABILITADO` | En `false` el correo se escribe en el log en vez de enviarse |
 | `AZURE_STORAGE_CONNECTION_STRING`, `AZURE_STORAGE_CONTENEDOR` | Almacenamiento de imágenes |
 | `APP_ROL_POR_DEFECTO`, `APP_HORAS_VIGENCIA_TOKEN` | Rol y vigencia del enlace de registro |
+| `JWT_SECRETO` | Firma de los tokens; mínimo 32 caracteres, distinto en cada ambiente |
+| `JWT_MINUTOS`, `REFRESCO_DIAS` | Vigencia del token de acceso (30) y de la sesión (7) |
+| `CORS_ORIGENES` | Orígenes del frontend permitidos, separados por coma |
+| `COOKIE_SAME_SITE`, `COOKIE_SEGURA` | Atributos de la cookie de sesión (`None` y `true` por defecto) |
 
 ## Estructura
 
@@ -87,17 +91,38 @@ src/main/java/ues/edu/sv/panaderia/
 | Inventario | `/materias-primas`, `/inventarios`, `/movimientos-inventario` |
 | Producción | `/formulas`, `/formula-detalles`, `/producciones`, `/produccion-detalle` |
 | Ventas | `/ventas`, `/ventas-detalle`, `/pedido-estados` |
-| Usuarios | `/usuarios`, `/roles`, `/auth/registro`, `/auth/verificar`, `/auth/reenviar` |
+| Usuarios | `/usuarios`, `/roles` |
 
 El detalle de cada endpoint está en Swagger UI.
 
-### Registro de clientes
+### Usuarios y sesión
 
-1. `POST /auth/registro` crea el usuario inactivo y envía un enlace de confirmación.
-2. `GET /auth/verificar?token=` activa la cuenta y redirige a `APP_URL_FRONTEND`.
-3. `POST /auth/reenviar` genera un enlace nuevo e invalida el anterior.
+| Endpoint | Acceso | Uso |
+|---|---|---|
+| `POST /usuarios` | público | Sin sesión registra un cliente inactivo y envía el correo de confirmación. Con sesión de `ADMIN` permite elegir `rolId` y el usuario queda activo |
+| `GET /usuarios/verificar?token=` | público | Activa la cuenta y redirige a `APP_URL_FRONTEND/auth/login?verificado=1` |
+| `POST /usuarios/reenviar-verificacion` | público | Genera un enlace nuevo e invalida el anterior |
+| `POST /usuarios/login` | público | Devuelve `tokenAcceso` y deja la cookie `refresh_token` |
+| `POST /usuarios/renovar-token` | público | Emite un token nuevo con la cookie y la rota |
+| `POST /usuarios/logout` | público | Revoca la cookie |
+| `GET /usuarios/perfil` | con sesión | Usuario de la sesión actual |
 
-Las contraseñas se guardan con BCrypt y el token se almacena como hash.
+Las peticiones protegidas llevan `Authorization: Bearer <tokenAcceso>`. En Swagger UI se
+usa el botón **Authorize**.
+
+Permisos:
+
+- Públicos: los `GET` de productos, categorías, promociones y combos, y Swagger.
+- `ADMIN`: gestión de usuarios y roles, e imágenes de producto.
+- Cualquier otra ruta requiere sesión.
+
+El primer administrador se crea registrándolo normalmente y promoviéndolo en la base:
+
+```sql
+update usuarios
+set rol_id = (select id from roles where nombre = 'ADMIN'), activo = true
+where email = 'correo@dominio.com';
+```
 
 ### Imágenes de producto
 
@@ -120,7 +145,6 @@ están en [`docs/despliegue-azure.md`](docs/despliegue-azure.md).
 
 ## Pendiente
 
-- Autenticación con Spring Security y JWT; el login debe rechazar usuarios inactivos.
-- Restringir la gestión de imágenes al rol `ADMIN`.
+- Permisos por rol para ventas, inventario y producción.
 - Migraciones con Flyway.
 - Reportes.

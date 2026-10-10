@@ -1,19 +1,161 @@
 package ues.edu.sv.panaderia.config;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.nimbusds.jose.jwk.source.ImmutableSecret;
+import jakarta.servlet.http.HttpServletResponse;
+import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
+import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
+import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
+import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.security.oauth2.jwt.JwtEncoder;
+import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
+import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
+import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
+import org.springframework.security.web.AuthenticationEntryPoint;
+import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.access.AccessDeniedHandler;
+import org.springframework.web.cors.CorsConfiguration;
+import org.springframework.web.cors.CorsConfigurationSource;
+import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
+import ues.edu.sv.panaderia.modelo.dto.response.ErrorResponse;
+
+import javax.crypto.SecretKey;
+import javax.crypto.spec.SecretKeySpec;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.util.List;
 
 @Configuration
+@EnableWebSecurity
+@EnableMethodSecurity
+@RequiredArgsConstructor
 public class SeguridadConfig {
 
-    /**
-     * BCrypt con factor 12. El hash lleva su propia sal, asi que dos usuarios con
-     * la misma contrasena quedan con hashes distintos.
-     */
+    public static final String CLAIM_ROL = "rol";
+
+    private static final String[] RUTAS_DOCUMENTACION = {
+            "/v3/api-docs", "/v3/api-docs/**", "/swagger-ui.html", "/swagger-ui/**"
+    };
+
+    private static final String[] RUTAS_USUARIO_PUBLICAS = {
+            "/usuarios/login", "/usuarios/renovar-token", "/usuarios/logout",
+            "/usuarios/reenviar-verificacion"
+    };
+
+    private static final String[] RUTAS_CATALOGO = {
+            "/productos", "/productos/**", "/categorias", "/categorias/**",
+            "/promociones", "/promociones/**", "/promociones-productos", "/promociones-productos/**",
+            "/combos", "/combos/**", "/combos-detalles", "/combos-detalles/**"
+    };
+
+    private final SeguridadProperties propiedades;
+    private final ObjectMapper objectMapper;
+
+    @Bean
+    public SecurityFilterChain cadenaSeguridad(HttpSecurity http) throws Exception {
+        http
+                .csrf(AbstractHttpConfigurer::disable)
+                .cors(cors -> cors.configurationSource(origenesPermitidos()))
+                .sessionManagement(sesion -> sesion.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .authorizeHttpRequests(rutas -> rutas
+                        .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
+                        .requestMatchers(RUTAS_DOCUMENTACION).permitAll()
+                        .requestMatchers(HttpMethod.POST, "/usuarios").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/usuarios/verificar").permitAll()
+                        .requestMatchers(HttpMethod.POST, RUTAS_USUARIO_PUBLICAS).permitAll()
+                        .requestMatchers(HttpMethod.GET, "/usuarios/perfil").authenticated()
+                        .requestMatchers("/usuarios", "/usuarios/**", "/roles", "/roles/**").hasRole("ADMIN")
+                        .requestMatchers("/productos/*/imagen").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.GET, RUTAS_CATALOGO).permitAll()
+                        .anyRequest().authenticated())
+                .oauth2ResourceServer(recurso -> recurso
+                        .jwt(jwt -> jwt.jwtAuthenticationConverter(convertidorRoles()))
+                        .authenticationEntryPoint(noAutenticado())
+                        .accessDeniedHandler(sinPermisos()))
+                .exceptionHandling(errores -> errores
+                        .authenticationEntryPoint(noAutenticado())
+                        .accessDeniedHandler(sinPermisos()));
+
+        return http.build();
+    }
+
     @Bean
     public PasswordEncoder passwordEncoder() {
         return new BCryptPasswordEncoder(12);
+    }
+
+    @Bean
+    public JwtEncoder jwtEncoder() {
+        return new NimbusJwtEncoder(new ImmutableSecret<>(clave()));
+    }
+
+    @Bean
+    public JwtDecoder jwtDecoder() {
+        return NimbusJwtDecoder.withSecretKey(clave())
+                .macAlgorithm(MacAlgorithm.HS256)
+                .build();
+    }
+
+    private SecretKey clave() {
+        byte[] bytes = propiedades.getJwtSecreto().getBytes(StandardCharsets.UTF_8);
+        return new SecretKeySpec(bytes, "HmacSHA256");
+    }
+
+    private JwtAuthenticationConverter convertidorRoles() {
+        JwtGrantedAuthoritiesConverter roles = new JwtGrantedAuthoritiesConverter();
+        roles.setAuthoritiesClaimName(CLAIM_ROL);
+        roles.setAuthorityPrefix("ROLE_");
+
+        JwtAuthenticationConverter convertidor = new JwtAuthenticationConverter();
+        convertidor.setJwtGrantedAuthoritiesConverter(roles);
+        return convertidor;
+    }
+
+    private CorsConfigurationSource origenesPermitidos() {
+        CorsConfiguration configuracion = new CorsConfiguration();
+        configuracion.setAllowedOrigins(propiedades.getOrigenesCors());
+        configuracion.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
+        configuracion.setAllowedHeaders(List.of("Authorization", "Content-Type", "X-XSRF-TOKEN"));
+        configuracion.setAllowCredentials(true);
+        configuracion.setMaxAge(3600L);
+
+        UrlBasedCorsConfigurationSource fuente = new UrlBasedCorsConfigurationSource();
+        fuente.registerCorsConfiguration("/**", configuracion);
+        return fuente;
+    }
+
+    private AuthenticationEntryPoint noAutenticado() {
+        return (solicitud, respuesta, error) -> escribirError(
+                respuesta, HttpStatus.UNAUTHORIZED, "Debes iniciar sesion.", "UNAUTHORIZED");
+    }
+
+    private AccessDeniedHandler sinPermisos() {
+        return (solicitud, respuesta, error) -> escribirError(
+                respuesta, HttpStatus.FORBIDDEN, "No tienes permisos para esta accion.", "FORBIDDEN");
+    }
+
+    private void escribirError(
+            HttpServletResponse respuesta,
+            HttpStatus estado,
+            String mensaje,
+            String codigo
+    ) throws IOException {
+        respuesta.setStatus(estado.value());
+        respuesta.setContentType(MediaType.APPLICATION_JSON_VALUE);
+        respuesta.setCharacterEncoding(StandardCharsets.UTF_8.name());
+        objectMapper.writeValue(respuesta.getOutputStream(),
+                ErrorResponse.builder().message(mensaje).code(codigo).build());
     }
 }

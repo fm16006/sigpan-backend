@@ -31,6 +31,16 @@ public class ManejadorExcepciones {
         return respuesta(HttpStatus.CONFLICT, ex.getMessage(), "CONFLICT");
     }
 
+    @ExceptionHandler(NoAutenticadoException.class)
+    public ResponseEntity<ErrorResponse> noAutenticado(NoAutenticadoException ex) {
+        return respuesta(HttpStatus.UNAUTHORIZED, ex.getMessage(), "UNAUTHORIZED");
+    }
+
+    @ExceptionHandler(AccesoDenegadoException.class)
+    public ResponseEntity<ErrorResponse> accesoDenegado(AccesoDenegadoException ex) {
+        return respuesta(HttpStatus.FORBIDDEN, ex.getMessage(), "FORBIDDEN");
+    }
+
     @ExceptionHandler(ServicioNoDisponibleException.class)
     public ResponseEntity<ErrorResponse> noDisponible(ServicioNoDisponibleException ex) {
         log.error("Dependencia externa no disponible: {}", ex.getMessage());

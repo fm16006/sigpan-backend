@@ -93,7 +93,11 @@ az webapp config appsettings set -g $RG -n $APP --settings \
   AZURE_EMAIL_REMITENTE="DoNotReply@student-ues.me" \
   AZURE_EMAIL_HABILITADO=false \
   AZURE_STORAGE_CONNECTION_STRING="<la del .env>" \
-  AZURE_STORAGE_CONTENEDOR=imagenes
+  AZURE_STORAGE_CONTENEDOR=imagenes \
+  JWT_SECRETO="$(openssl rand -base64 48)" \
+  CORS_ORIGENES="https://student-ues.me,http://localhost:4200" \
+  COOKIE_SAME_SITE=None \
+  COOKIE_SEGURA=true
 ```
 
 `AZURE_EMAIL_HABILITADO=false` es intencional: mientras no haya autenticación, cualquiera

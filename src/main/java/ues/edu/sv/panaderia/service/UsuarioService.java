@@ -1,17 +1,29 @@
 package ues.edu.sv.panaderia.service;
 
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import ues.edu.sv.panaderia.config.RegistroProperties;
+import ues.edu.sv.panaderia.excepcion.ConflictoException;
+import ues.edu.sv.panaderia.excepcion.RecursoNoEncontradoException;
+import ues.edu.sv.panaderia.excepcion.SolicitudInvalidaException;
 import ues.edu.sv.panaderia.modelo.dto.request.UsuarioCreateRequest;
 import ues.edu.sv.panaderia.modelo.dto.request.UsuarioUpdateRequest;
 import ues.edu.sv.panaderia.modelo.dto.response.UsuarioResponse;
 import ues.edu.sv.panaderia.modelo.mapper.UsuarioMapper;
 import ues.edu.sv.panaderia.modelo.entity.Rol;
+import ues.edu.sv.panaderia.modelo.entity.TokenVerificacion;
 import ues.edu.sv.panaderia.modelo.entity.Usuario;
 import ues.edu.sv.panaderia.repository.RolRepository;
+import ues.edu.sv.panaderia.repository.TokenRefrescoRepository;
+import ues.edu.sv.panaderia.repository.TokenVerificacionRepository;
 import ues.edu.sv.panaderia.repository.UsuarioRepository;
 
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 
 @Service
@@ -21,6 +33,15 @@ public class UsuarioService {
     private final UsuarioRepository usuarioRepository;
     private final RolRepository rolRepository;
     private final UsuarioMapper usuarioMapper;
+    private final TokenVerificacionRepository tokenVerificacionRepository;
+    private final TokenRefrescoRepository tokenRefrescoRepository;
+    private final GeneradorToken generadorToken;
+    private final EmailService emailService;
+    private final PlantillaCorreo plantilla;
+    private final RegistroProperties registroProperties;
+
+    @Value("${app.url-publica}")
+    private String urlPublica;
 
 
     // =========================
@@ -28,20 +49,72 @@ public class UsuarioService {
     // =========================
 
     @Transactional
-    public UsuarioResponse crear(UsuarioCreateRequest request) {
+    public UsuarioResponse crear(UsuarioCreateRequest request, boolean creadoPorAdmin) {
 
-        if (usuarioRepository.findByEmail(request.getEmail()).isPresent()) {
-            throw new RuntimeException("El correo ya está registrado");
+        String email = normalizar(request.getEmail());
+        request.setEmail(email);
+        request.setNombre(request.getNombre().trim());
+
+        if (usuarioRepository.findByEmail(email).isPresent()) {
+            throw new ConflictoException("Ya existe una cuenta con este correo.");
         }
 
-        Rol rol = rolRepository.findById(request.getRolId())
-                .orElseThrow(() -> new RuntimeException("El rol no existe"));
+        Rol rol = creadoPorAdmin && request.getRolId() != null
+                ? rolRepository.findById(request.getRolId())
+                        .orElseThrow(() -> new RecursoNoEncontradoException("El rol no existe."))
+                : rolPorDefecto();
 
         Usuario usuario = usuarioMapper.toEntity(request, rol);
+        usuario.setActivo(creadoPorAdmin);
 
         usuario = usuarioRepository.save(usuario);
 
+        if (!creadoPorAdmin) {
+            enviarCorreoVerificacion(usuario);
+        }
+
         return usuarioMapper.toResponse(usuario);
+    }
+
+    @Transactional
+    public void verificar(String token) {
+
+        TokenVerificacion registro = tokenVerificacionRepository
+                .findByTokenHash(generadorToken.hash(token))
+                .orElseThrow(() -> new SolicitudInvalidaException("El enlace no es valido."));
+
+        if (registro.yaSeUso()) {
+            throw new SolicitudInvalidaException("Este enlace ya fue utilizado.");
+        }
+        if (registro.estaVencido()) {
+            throw new SolicitudInvalidaException("El enlace vencio. Solicita uno nuevo.");
+        }
+
+        registro.setUsadoEn(Instant.now());
+
+        Usuario usuario = registro.getUsuario();
+        usuario.setActivo(true);
+    }
+
+    @Transactional
+    public void reenviarVerificacion(String email) {
+
+        Usuario usuario = usuarioRepository.findByEmail(normalizar(email))
+                .orElseThrow(() -> new RecursoNoEncontradoException("No encontramos esa cuenta."));
+
+        if (Boolean.TRUE.equals(usuario.getActivo())) {
+            throw new SolicitudInvalidaException("Esta cuenta ya esta confirmada.");
+        }
+
+        enviarCorreoVerificacion(usuario);
+    }
+
+    @Transactional(readOnly = true)
+    public UsuarioResponse perfil(Integer id) {
+
+        return usuarioRepository.findById(id)
+                .map(usuarioMapper::toResponse)
+                .orElseThrow(() -> new RecursoNoEncontradoException("El usuario no existe."));
     }
 
 
@@ -115,7 +188,43 @@ public class UsuarioService {
                         "El usuario no existe"
                 ));
 
+        tokenVerificacionRepository.deleteByUsuario(usuario);
+        tokenRefrescoRepository.deleteByUsuario(usuario);
         usuarioRepository.delete(usuario);
+    }
+
+    private Rol rolPorDefecto() {
+
+        return rolRepository.findByNombre(registroProperties.getRolPorDefecto())
+                .orElseThrow(() -> new RecursoNoEncontradoException(
+                        "No existe el rol '" + registroProperties.getRolPorDefecto() + "'."));
+    }
+
+    private void enviarCorreoVerificacion(Usuario usuario) {
+
+        tokenVerificacionRepository.deleteByUsuario(usuario);
+
+        String token = generadorToken.generar();
+
+        tokenVerificacionRepository.save(TokenVerificacion.builder()
+                .usuario(usuario)
+                .tokenHash(generadorToken.hash(token))
+                .expiraEn(Instant.now().plus(registroProperties.getHorasVigenciaToken(), ChronoUnit.HOURS))
+                .build());
+
+        String enlace = urlPublica + "/usuarios/verificar?token="
+                + URLEncoder.encode(token, StandardCharsets.UTF_8);
+
+        emailService.enviar(
+                usuario.getEmail(),
+                "Confirma tu cuenta en Panaderia SigPan",
+                plantilla.verificacionCuenta(usuario.getNombre(), enlace)
+        );
+    }
+
+    private String normalizar(String email) {
+
+        return email.trim().toLowerCase();
     }
 }
 
