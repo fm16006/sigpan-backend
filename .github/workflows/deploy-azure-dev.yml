@@ -1,0 +1,57 @@
+# Despliegue continuo al App Service de desarrollo.
+#
+# Cada push a deploy/azure-dev corre las pruebas, empaqueta el jar y lo publica.
+# La configuracion de la app (base de datos, Azure, URLs) NO vive aqui: son los
+# Application settings del App Service. Ver docs/despliegue-azure.md.
+
+name: Despliegue Azure (dev)
+
+on:
+  push:
+    branches: [deploy/azure-dev]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Dos pushes seguidos no despliegan en paralelo: el segundo espera al primero.
+concurrency:
+  group: deploy-azure-dev
+  cancel-in-progress: false
+
+env:
+  # Debe coincidir con el nombre de la Web App creada en Azure.
+  AZURE_WEBAPP_NAME: sigpan-api-dev
+
+jobs:
+  desplegar:
+    runs-on: ubuntu-latest
+    environment:
+      name: azure-dev
+      url: ${{ steps.publicar.outputs.webapp-url }}
+    steps:
+      - name: Descargar el codigo
+        uses: actions/checkout@v4
+
+      - name: Configurar JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: maven
+
+      # PanaderiaApplicationTests levanta el contexto completo y necesita una base
+      # de datos, que en el runner no hay. Corren solo las pruebas unitarias.
+      - name: Pruebas unitarias
+        run: ./mvnw -B test -Dtest='!PanaderiaApplicationTests' -Dsurefire.failIfNoSpecifiedTests=false
+
+      - name: Empaquetar
+        run: ./mvnw -B package -DskipTests
+
+      - name: Publicar en Azure App Service
+        id: publicar
+        uses: azure/webapps-deploy@v3
+        with:
+          app-name: ${{ env.AZURE_WEBAPP_NAME }}
+          publish-profile: ${{ secrets.AZURE_WEBAPP_PUBLISH_PROFILE }}
+          package: target/*.jar
