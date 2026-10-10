@@ -21,7 +21,7 @@ concurrency:
 
 env:
   # Debe coincidir con el nombre de la Web App creada en Azure.
-  AZURE_WEBAPP_NAME: sigpan-api-dev
+  AZURE_WEBAPP_NAME: api-sigpan-igf115
 
 jobs:
   desplegar:

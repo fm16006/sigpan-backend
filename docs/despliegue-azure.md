@@ -1,7 +1,7 @@
 # Despliegue en Azure App Service
 
 La rama `deploy/azure-dev` se publica sola: cada push corre las pruebas, empaqueta el jar y
-lo sube a la Web App `sigpan-api-dev`. El workflow está en
+lo sube a la Web App `api-sigpan-igf115`. El workflow está en
 `.github/workflows/deploy-azure-dev.yml`.
 
 Esto se hace **una sola vez**. Después basta con hacer push.
@@ -13,7 +13,7 @@ Esto se hace **una sola vez**. Después basta con hacer push.
 ```bash
 RG=rg-sigpan
 LOC=eastus2                     # ver nota abajo
-APP=sigpan-api-dev              # nombre global en *.azurewebsites.net
+APP=api-sigpan-igf115              # nombre global en *.azurewebsites.net
 PLAN=plan-sigpan
 DB_SERVER=sigpan-db-dev         # nombre global en *.postgres.database.azure.com
 DB_ADMIN=sigpanadmin
