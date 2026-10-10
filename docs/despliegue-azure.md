@@ -64,7 +64,7 @@ los roles.
 ```bash
 az appservice plan create -g $RG -n $PLAN -l $LOC --is-linux --sku B1
 
-az webapp create -g $RG -p $PLAN -n $APP --runtime "JAVA:17-java17"
+az webapp create -g $RG -p $PLAN -n $APP --runtime "JAVA:21-java21"
 
 az webapp config set -g $RG -n $APP --always-on true
 ```
@@ -79,7 +79,10 @@ Son las mismas variables del `.env`, ahora como Application settings. **No se de
 
 ```bash
 az webapp config appsettings set -g $RG -n $APP --settings \
-  DB_URL="jdbc:postgresql://$DB_SERVER.postgres.database.azure.com:5432/panaderia?sslmode=require" \
+  DB_HOST="$DB_SERVER.postgres.database.azure.com" \
+  DB_PORT=5432 \
+  DB_NAME=panaderia \
+  DB_SSLMODE=require \
   DB_USER="$DB_ADMIN" \
   DB_PASSWORD="$DB_PASSWORD" \
   DB_SCHEMA=public \

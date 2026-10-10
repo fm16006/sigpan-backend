@@ -19,12 +19,6 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.util.UUID;
 
-/**
- * Subida y borrado de imagenes en Blob Storage.
- *
- * No sabe nada de productos: recibe la carpeta como parametro, asi que sirve
- * igual para promociones o fotos de usuario sin cambiarle nada.
- */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -35,12 +29,9 @@ public class AlmacenamientoService {
     private final AzureStorageProperties propiedades;
     private final ValidadorImagen validador;
 
-    /** Datos del blob recien creado. */
     public record ArchivoSubido(String nombreBlob, String url) {}
 
     public ArchivoSubido subirImagen(MultipartFile archivo, String carpeta) {
-        // Primero lo que puede corregir el cliente, y solo despues la configuracion
-        // del servidor: asi un 400 siempre significa que el archivo esta mal.
         if (archivo == null || archivo.isEmpty()) {
             throw new SolicitudInvalidaException("No se recibio ninguna imagen.");
         }
@@ -63,12 +54,8 @@ public class AlmacenamientoService {
                     "El almacenamiento de imagenes no esta configurado en este entorno.");
         }
 
-        // El nombre lo genera el servidor. Usar el del cliente permitiria sobrescribir
-        // otros blobs o colar rutas con ../ en el nombre.
         String nombreBlob = "%s/%s.%s".formatted(carpeta, UUID.randomUUID(), tipo.extension);
 
-        // Se sube con las cabeceras en la misma llamada: asi el Content-Type queda
-        // puesto desde el inicio y no hace falta una segunda peticion.
         BlobClient blob = contenedor.getBlobClient(nombreBlob);
         blob.uploadWithResponse(
                 new BlobParallelUploadOptions(BinaryData.fromBytes(contenido))
@@ -81,7 +68,6 @@ public class AlmacenamientoService {
         return new ArchivoSubido(nombreBlob, blob.getBlobUrl());
     }
 
-    /** Silencioso si el blob ya no existe: borrar algo ausente no es un error. */
     public void eliminar(String nombreBlob) {
         if (contenedor == null || !StringUtils.hasText(nombreBlob)) {
             return;

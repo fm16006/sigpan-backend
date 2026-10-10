@@ -12,13 +12,6 @@ import ues.edu.sv.panaderia.modelo.dto.response.ErrorResponse;
 import java.util.HashMap;
 import java.util.Map;
 
-/**
- * Traduce las excepciones propias al codigo HTTP que corresponde.
- *
- * A proposito no captura RuntimeException: los servicios que ya existian la usan
- * para sus errores y capturarla aqui cambiaria la respuesta de endpoints ajenos
- * a estas funcionalidades.
- */
 @Slf4j
 @RestControllerAdvice
 public class ManejadorExcepciones {

@@ -1,8 +1,3 @@
-# Base de datos de desarrollo. Se levanta en el servidor de pruebas:
-#   docker compose -f docker-compose.dev.yml up -d
-#
-# Usa el puerto 5433 para no chocar con el PostgreSQL instalado en el host.
-# Las credenciales salen de un .env que no se versiona.
 
 services:
   postgres:
@@ -14,7 +9,7 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:-panaderia}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?falta POSTGRES_PASSWORD en el .env}
     ports:
-      - "5433:5432"
+      - "5432:5432"
     volumes:
       - sigpan_datos:/var/lib/postgresql/data
     healthcheck:

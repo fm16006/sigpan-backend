@@ -33,11 +33,11 @@ jobs:
       - name: Descargar el codigo
         uses: actions/checkout@v4
 
-      - name: Configurar JDK 17
+      - name: Configurar JDK 21
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: "17"
+          java-version: "21"
           cache: maven
 
       # PanaderiaApplicationTests levanta el contexto completo y necesita una base
