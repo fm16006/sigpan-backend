@@ -16,6 +16,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
 
+import ues.edu.sv.panaderia.config.Roles;
 import ues.edu.sv.panaderia.modelo.dto.request.LoginRequest;
 import ues.edu.sv.panaderia.modelo.dto.request.ReenvioVerificacionRequest;
 import ues.edu.sv.panaderia.modelo.dto.request.UsuarioCreateRequest;
@@ -74,7 +75,7 @@ public class UsuarioController {
     ) {
 
         boolean esAdmin = autenticacion != null && autenticacion.getAuthorities().stream()
-                .anyMatch(rol -> rol.getAuthority().equals("ROLE_ADMIN"));
+                .anyMatch(rol -> rol.getAuthority().equals("ROLE_" + Roles.ADMINISTRADOR));
 
         UsuarioResponse response = usuarioService.crear(request, esAdmin);
 

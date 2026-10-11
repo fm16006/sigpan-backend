@@ -4,6 +4,7 @@ import lombok.*;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.List;
 
 @Getter
 @Setter
@@ -29,4 +30,6 @@ public class VentaResponse {
     private BigDecimal descuento;
 
     private BigDecimal total;
+
+    private List<VentaDetalleResponse> detalles;
 }

@@ -2,9 +2,12 @@ package ues.edu.sv.panaderia.modelo.mapper;
 
 import org.springframework.stereotype.Component;
 import ues.edu.sv.panaderia.modelo.dto.request.VentaRequest;
+import ues.edu.sv.panaderia.modelo.dto.response.VentaDetalleResponse;
 import ues.edu.sv.panaderia.modelo.dto.response.VentaResponse;
 import ues.edu.sv.panaderia.modelo.entity.Usuario;
 import ues.edu.sv.panaderia.modelo.entity.Venta;
+
+import java.util.List;
 
 @Component
 public class VentaMapper {
@@ -42,5 +45,14 @@ public class VentaMapper {
                 .total(venta.getTotal())
                 .build();
     }
-}
 
+    public VentaResponse toResponse(
+            Venta venta,
+            List<VentaDetalleResponse> detalles
+    ) {
+
+        VentaResponse response = toResponse(venta);
+        response.setDetalles(detalles);
+        return response;
+    }
+}

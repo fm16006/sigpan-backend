@@ -4,14 +4,23 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
+import ues.edu.sv.panaderia.config.Roles;
+import ues.edu.sv.panaderia.config.SeguridadConfig;
+import ues.edu.sv.panaderia.modelo.dto.request.RegistroVentaRequest;
 import ues.edu.sv.panaderia.modelo.dto.request.VentaRequest;
+import ues.edu.sv.panaderia.modelo.dto.response.CorteCajaResponse;
 import ues.edu.sv.panaderia.modelo.dto.response.VentaResponse;
 import ues.edu.sv.panaderia.service.VentaService;
 
+import java.time.LocalDate;
 import java.util.List;
 
 @RestController
@@ -178,7 +187,93 @@ public class VentaController {
     ) {
 
         return ResponseEntity.ok(
-                ventaService.cambiarEstado(id, estado)
+                ventaService.cambiarEstadoPedido(id, estado)
         );
+    }
+
+    @Operation(
+            summary = "Registrar pedido en linea",
+            description = "Crea el pedido del cliente de la sesion con todas sus lineas"
+    )
+    @ApiResponses({
+            @ApiResponse(responseCode = "201", description = "Pedido registrado"),
+            @ApiResponse(responseCode = "422", description = "Datos invalidos")
+    })
+    @PostMapping("/pedido")
+    public ResponseEntity<VentaResponse> registrarPedido(
+            @Valid @RequestBody RegistroVentaRequest request,
+            @AuthenticationPrincipal Jwt jwt
+    ) {
+
+        return ResponseEntity
+                .status(HttpStatus.CREATED)
+                .body(ventaService.registrarPedido(request, usuarioId(jwt)));
+    }
+
+    @Operation(
+            summary = "Registrar venta de mostrador",
+            description = "Venta del punto de venta, a nombre del cajero de la sesion"
+    )
+    @ApiResponses({
+            @ApiResponse(responseCode = "201", description = "Venta registrada"),
+            @ApiResponse(responseCode = "422", description = "Datos invalidos")
+    })
+    @PostMapping("/mostrador")
+    public ResponseEntity<VentaResponse> registrarMostrador(
+            @Valid @RequestBody RegistroVentaRequest request,
+            @AuthenticationPrincipal Jwt jwt
+    ) {
+
+        return ResponseEntity
+                .status(HttpStatus.CREATED)
+                .body(ventaService.registrarMostrador(request, usuarioId(jwt)));
+    }
+
+    @Operation(
+            summary = "Mis pedidos",
+            description = "Pedidos del usuario de la sesion, del mas reciente al mas antiguo"
+    )
+    @ApiResponse(responseCode = "200", description = "Pedidos obtenidos")
+    @GetMapping("/mis-pedidos")
+    public ResponseEntity<List<VentaResponse>> misPedidos(
+            @AuthenticationPrincipal Jwt jwt
+    ) {
+
+        return ResponseEntity.ok(ventaService.misPedidos(usuarioId(jwt)));
+    }
+
+    @Operation(
+            summary = "Pedidos en linea",
+            description = "Cola de pedidos para despacho, con sus lineas"
+    )
+    @ApiResponse(responseCode = "200", description = "Pedidos obtenidos")
+    @GetMapping("/pedidos")
+    public ResponseEntity<List<VentaResponse>> pedidosEnLinea() {
+
+        return ResponseEntity.ok(ventaService.pedidosEnLinea());
+    }
+
+    @Operation(
+            summary = "Corte de caja",
+            description = "Ventas de mostrador del dia. El cajero ve solo las suyas; el administrador, todas"
+    )
+    @ApiResponse(responseCode = "200", description = "Corte calculado")
+    @GetMapping("/corte")
+    public ResponseEntity<CorteCajaResponse> corte(
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fecha,
+            @AuthenticationPrincipal Jwt jwt
+    ) {
+
+        boolean esAdmin = Roles.ADMINISTRADOR.equals(jwt.getClaimAsString(SeguridadConfig.CLAIM_ROL));
+
+        return ResponseEntity.ok(ventaService.corte(
+                fecha != null ? fecha : LocalDate.now(),
+                esAdmin ? null : usuarioId(jwt)
+        ));
+    }
+
+    private Integer usuarioId(Jwt jwt) {
+
+        return Integer.valueOf(jwt.getSubject());
     }
 }

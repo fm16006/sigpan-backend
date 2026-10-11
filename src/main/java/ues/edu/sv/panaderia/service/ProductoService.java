@@ -3,6 +3,7 @@ package ues.edu.sv.panaderia.service;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import ues.edu.sv.panaderia.excepcion.AccesoDenegadoException;
 import ues.edu.sv.panaderia.modelo.dto.request.ProductoRequest;
 import ues.edu.sv.panaderia.modelo.dto.response.ProductoResponse;
 import ues.edu.sv.panaderia.modelo.entity.Categoria;
@@ -77,13 +78,19 @@ public class ProductoService {
     @Transactional
     public ProductoResponse actualizar(
             Integer id,
-            ProductoRequest request
+            ProductoRequest request,
+            boolean puedeCambiarPrecio
     ) {
 
         Producto producto = productoRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException(
                         "El producto no existe"
                 ));
+
+        if (!puedeCambiarPrecio && request.getPrecio() != null
+                && request.getPrecio().compareTo(producto.getPrecio()) != 0) {
+            throw new AccesoDenegadoException("Solo el administrador puede cambiar el precio.");
+        }
 
         Categoria categoria = categoriaRepository.findById(request.getCategoriaId())
                 .orElseThrow(() -> new RuntimeException(

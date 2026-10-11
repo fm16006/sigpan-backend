@@ -1,0 +1,114 @@
+package ues.edu.sv.panaderia.config;
+
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.MediaType;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import ues.edu.sv.panaderia.control.FormulaController;
+import ues.edu.sv.panaderia.control.MateriaPrimaController;
+import ues.edu.sv.panaderia.control.ProductoController;
+import ues.edu.sv.panaderia.control.RolController;
+import ues.edu.sv.panaderia.control.UsuarioController;
+import ues.edu.sv.panaderia.control.VentaController;
+import ues.edu.sv.panaderia.service.FormulaService;
+import ues.edu.sv.panaderia.service.MateriaPrimaService;
+import ues.edu.sv.panaderia.service.ProductoService;
+import ues.edu.sv.panaderia.service.RolService;
+import ues.edu.sv.panaderia.service.SesionService;
+import ues.edu.sv.panaderia.service.UsuarioService;
+import ues.edu.sv.panaderia.service.VentaService;
+
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@WebMvcTest(controllers = {
+        ProductoController.class, UsuarioController.class, VentaController.class,
+        FormulaController.class, MateriaPrimaController.class, RolController.class
+})
+@Import(SeguridadConfig.class)
+@EnableConfigurationProperties(SeguridadProperties.class)
+@TestPropertySource(properties = {
+        "app.seguridad.jwt-secreto=secreto-de-prueba-con-mas-de-32-caracteres",
+        "app.url-frontend=http://localhost:4200"
+})
+class SeguridadConfigTest {
+
+    @Autowired
+    private MockMvc mvc;
+
+    @MockitoBean
+    private ProductoService productoService;
+
+    @MockitoBean
+    private UsuarioService usuarioService;
+
+    @MockitoBean
+    private SesionService sesionService;
+
+    @MockitoBean
+    private VentaService ventaService;
+
+    @MockitoBean
+    private FormulaService formulaService;
+
+    @MockitoBean
+    private MateriaPrimaService materiaPrimaService;
+
+    @MockitoBean
+    private RolService rolService;
+
+    private MockHttpServletRequestBuilder como(String rol, String metodo, String ruta) {
+        MockHttpServletRequestBuilder solicitud = request(HttpMethod.valueOf(metodo), ruta)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"lineas\":[{\"productoId\":1,\"cantidad\":1}]}");
+
+        return "ANONIMO".equals(rol)
+                ? solicitud
+                : solicitud.with(jwt()
+                        .jwt(token -> token.subject("1").claim(SeguridadConfig.CLAIM_ROL, rol))
+                        .authorities(new SimpleGrantedAuthority("ROLE_" + rol)));
+    }
+
+    @ParameterizedTest(name = "{0} {1} {2} -> {3}")
+    @DisplayName("cada rol accede solo a lo que le corresponde")
+    @CsvSource({
+            "ANONIMO,         GET,   /productos,           200",
+            "ANONIMO,         GET,   /ventas/pedidos,      401",
+            "ANONIMO,         GET,   /usuarios,            401",
+            "CLIENTE,         GET,   /usuarios,            403",
+            "CLIENTE,         POST,  /ventas/pedido,       201",
+            "CLIENTE,         GET,   /ventas/mis-pedidos,  200",
+            "CLIENTE,         POST,  /ventas/mostrador,    403",
+            "CLIENTE,         GET,   /ventas/pedidos,      403",
+            "CAJERO,          POST,  /ventas/mostrador,    201",
+            "CAJERO,          GET,   /ventas/corte,        200",
+            "CAJERO,          GET,   /ventas/pedidos,      200",
+            "CAJERO,          POST,  /ventas/pedido,       403",
+            "CAJERO,          GET,   /materias-primas,     403",
+            "DESPACHADOR,     GET,   /ventas/pedidos,      200",
+            "DESPACHADOR,     GET,   /ventas/corte,        403",
+            "BODEGUERO,       GET,   /materias-primas,     200",
+            "BODEGUERO,       GET,   /formulas,            403",
+            "JEFE_PRODUCCION, GET,   /formulas,            200",
+            "JEFE_PRODUCCION, GET,   /materias-primas,     200",
+            "JEFE_PRODUCCION, POST,  /productos,           403",
+            "JEFE_PRODUCCION, GET,   /roles,               403",
+            "ADMINISTRADOR,   GET,   /usuarios,            200",
+            "ADMINISTRADOR,   GET,   /roles,               200",
+            "ADMINISTRADOR,   GET,   /ventas/corte,        200"
+    })
+    void matrizDePermisos(String rol, String metodo, String ruta, int esperado) throws Exception {
+        mvc.perform(como(rol, metodo, ruta)).andExpect(status().is(esperado));
+    }
+}

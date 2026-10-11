@@ -7,7 +7,9 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
+import ues.edu.sv.panaderia.config.Roles;
 import ues.edu.sv.panaderia.modelo.dto.request.ProductoRequest;
 import ues.edu.sv.panaderia.modelo.dto.response.ProductoResponse;
 import ues.edu.sv.panaderia.service.ProductoService;
@@ -154,11 +156,15 @@ public class ProductoController {
     @PutMapping("/{id}")
     public ResponseEntity<ProductoResponse> actualizar(
             @PathVariable Integer id,
-            @RequestBody ProductoRequest request
+            @RequestBody ProductoRequest request,
+            Authentication autenticacion
     ) {
 
+        boolean esAdmin = autenticacion.getAuthorities().stream()
+                .anyMatch(rol -> rol.getAuthority().equals("ROLE_" + Roles.ADMINISTRADOR));
+
         return ResponseEntity.ok(
-                productoService.actualizar(id, request)
+                productoService.actualizar(id, request, esAdmin)
         );
     }
 
