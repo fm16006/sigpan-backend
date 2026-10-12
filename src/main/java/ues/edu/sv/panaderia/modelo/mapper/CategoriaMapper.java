@@ -1,4 +1,4 @@
-        package ues.edu.sv.panaderia.modelo.mapper;
+package ues.edu.sv.panaderia.modelo.mapper;
 
 import org.springframework.stereotype.Component;
 import ues.edu.sv.panaderia.modelo.dto.request.CategoriaRequest;

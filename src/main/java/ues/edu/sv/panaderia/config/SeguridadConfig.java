@@ -130,6 +130,20 @@ public class SeguridadConfig {
 
         return http.build();
     }
+//
+//    @Bean
+//    public SecurityFilterChain cadenaSeguridad(HttpSecurity http) throws Exception {
+//        http
+//                .csrf(AbstractHttpConfigurer::disable)
+//                .cors(cors -> cors.configurationSource(origenesPermitidos()))
+//                .sessionManagement(sesion ->
+//                        sesion.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+//                .authorizeHttpRequests(rutas -> rutas
+//                        .anyRequest().permitAll()
+//                );
+//
+//        return http.build();
+//    }
 
     @Bean
     public PasswordEncoder passwordEncoder() {

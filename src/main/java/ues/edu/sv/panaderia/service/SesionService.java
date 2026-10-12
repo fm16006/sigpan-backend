@@ -13,13 +13,16 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 import ues.edu.sv.panaderia.config.SeguridadConfig;
 import ues.edu.sv.panaderia.config.SeguridadProperties;
+import ues.edu.sv.panaderia.config.TipoEvento;
 import ues.edu.sv.panaderia.excepcion.AccesoDenegadoException;
 import ues.edu.sv.panaderia.excepcion.NoAutenticadoException;
 import ues.edu.sv.panaderia.modelo.dto.request.LoginRequest;
 import ues.edu.sv.panaderia.modelo.dto.response.SesionResponse;
+import ues.edu.sv.panaderia.modelo.entity.Evento;
 import ues.edu.sv.panaderia.modelo.entity.TokenRefresco;
 import ues.edu.sv.panaderia.modelo.entity.Usuario;
 import ues.edu.sv.panaderia.modelo.mapper.UsuarioMapper;
+import ues.edu.sv.panaderia.repository.EventoRepository;
 import ues.edu.sv.panaderia.repository.TokenRefrescoRepository;
 import ues.edu.sv.panaderia.repository.UsuarioRepository;
 
@@ -43,6 +46,8 @@ public class SesionService {
     private final JwtEncoder jwtEncoder;
     private final GeneradorToken generadorToken;
     private final SeguridadProperties propiedades;
+    private  final LogService logService;
+    private  final EventoRepository eventoRepository;
 
     public record SesionEmitida(SesionResponse sesion, ResponseCookie cookie) {}
 
@@ -124,6 +129,12 @@ public class SesionService {
                 .expiraEn(Duration.between(ahora, expira).toSeconds())
                 .usuario(usuarioMapper.toResponse(usuario))
                 .build();
+
+        Evento evento = eventoRepository.findByTitulo(TipoEvento.LOGIN.name())
+                .orElseThrow(() ->
+                        new IllegalArgumentException("Evento LOGIN no encontrado"));
+
+        logService.guardar(usuario, evento, "Inicio de sesión");
 
         return new SesionEmitida(sesion, cookie(tokenRefresco, vigencia));
     }

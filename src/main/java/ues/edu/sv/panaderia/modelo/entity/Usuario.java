@@ -3,6 +3,9 @@ package ues.edu.sv.panaderia.modelo.entity;
 import jakarta.persistence.*;
 import lombok.*;
 
+import java.util.ArrayList;
+import java.util.List;
+
 @Entity
 @Table(name = "usuarios")
 @Getter
@@ -35,4 +38,7 @@ public class Usuario {
     @Column(nullable = false)
     @Builder.Default
     private Boolean activo = true;
+
+    @OneToMany(mappedBy = "usuario")
+    private List<Log> logs = new ArrayList<>();
 }

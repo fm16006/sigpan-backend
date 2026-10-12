@@ -39,6 +39,7 @@ public class UsuarioService {
     private final EmailService emailService;
     private final PlantillaCorreo plantilla;
     private final RegistroProperties registroProperties;
+    private  final LogService logService;
 
     @Value("${app.url-publica}")
     private String urlPublica;
