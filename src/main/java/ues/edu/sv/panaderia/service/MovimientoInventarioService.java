@@ -7,12 +7,18 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import ues.edu.sv.panaderia.config.TipoEvento;
 import ues.edu.sv.panaderia.modelo.dto.request.MovimientoInventarioRequest;
+import ues.edu.sv.panaderia.modelo.dto.request.MovimientoProductoRequest;
 import ues.edu.sv.panaderia.modelo.dto.response.MovimientoInventarioResponse;
+import ues.edu.sv.panaderia.modelo.dto.response.MovimientoProductoResponse;
 import ues.edu.sv.panaderia.modelo.entity.InventarioMateriaPrima;
+import ues.edu.sv.panaderia.modelo.entity.InventarioProducto;
 import ues.edu.sv.panaderia.modelo.entity.MovimientoInventario;
+import ues.edu.sv.panaderia.modelo.entity.MovimientoProducto;
 import ues.edu.sv.panaderia.modelo.mapper.MovimientoInventarioMapper;
 import ues.edu.sv.panaderia.repository.InventarioMateriaPrimaRepository;
+import ues.edu.sv.panaderia.repository.InventarioProductoRepository;
 import ues.edu.sv.panaderia.repository.MovimientoInventarioRepository;
+import ues.edu.sv.panaderia.repository.MovimientoProductoRepository;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -24,6 +30,8 @@ public class MovimientoInventarioService {
 
     private final MovimientoInventarioRepository movimientoRepository;
     private final InventarioMateriaPrimaRepository inventarioRepository;
+    private final MovimientoProductoRepository movimientoProductoRepository;
+    private final InventarioProductoRepository inventarioProductoRepository;
     private final MovimientoInventarioMapper mapper;
     private final LogService logService;
     private final ObjectMapper objectMapper;
@@ -98,19 +106,15 @@ public class MovimientoInventarioService {
                 LocalDateTime.now()
         );
 
+        MovimientoInventario movimiento=mapper.toEntity(
+                request,
+                inventario
+        );
         movimientoRepository.save(
-                mapper.toEntity(
-                        request,
-                        inventario
-                )
+                movimiento
         );
 
         inventarioRepository.save(inventario);
-
-        MovimientoInventario movimiento =
-                movimientoRepository
-                        .findAll()
-                        .get(movimientoRepository.findAll().size() - 1);
 
         logService.guardar(TipoEvento.REGISTRO_INFORMACION.name()
                 , "se ha hecho "+movimiento.getTipo()+"para "+inventario.getMateriaPrima().getNombre()
@@ -144,12 +148,12 @@ public class MovimientoInventarioService {
     }
 
     @Transactional(readOnly = true)
-    public List<MovimientoInventarioResponse> listarPorInventario(
+    public List<MovimientoInventarioResponse> listarPorMateriaPrima(
             Integer inventarioId
     ) {
 
         return movimientoRepository
-                .findByInventarioIdOrderByFechaDesc(
+                .findByMateriaPrima(
                         inventarioId
                 )
                 .stream()
@@ -163,6 +167,130 @@ public class MovimientoInventarioService {
     ) {
 
         return movimientoRepository.findByTipo(tipo)
+                .stream()
+                .map(mapper::toResponse)
+                .toList();
+    }
+
+
+    @Transactional
+    public MovimientoProductoResponse crear(
+            MovimientoProductoRequest request
+    ) throws JsonProcessingException {
+
+        if (request.getInventarioId() == null) {
+            throw new RuntimeException(
+                    "Debe indicar el inventario"
+            );
+        }
+
+        if (request.getCantidad() == null ||
+                request.getCantidad()
+                        .compareTo(BigDecimal.ZERO) <= 0) {
+
+            throw new RuntimeException(
+                    "La cantidad debe ser mayor que cero"
+            );
+        }
+
+        if (request.getTipo() == null ||
+                (!request.getTipo().equals("ENTRADA") &&
+                        !request.getTipo().equals("SALIDA"))) {
+
+            throw new RuntimeException(
+                    "El tipo debe ser ENTRADA o SALIDA"
+            );
+        }
+
+        InventarioProducto inventario =
+                inventarioProductoRepository.findById(
+                        request.getInventarioId()
+                ).orElseThrow(() ->
+                        new RuntimeException(
+                                "El inventario no existe"
+                        ));
+
+        BigDecimal cantidadActual =
+                inventario.getCantidad();
+
+        BigDecimal cantidadMovimiento =
+                request.getCantidad();
+
+        if (request.getTipo().equals("ENTRADA")) {
+
+            inventario.setCantidad(
+                    cantidadActual.add(cantidadMovimiento)
+            );
+
+        } else {
+
+            if (cantidadActual.compareTo(
+                    cantidadMovimiento) < 0) {
+
+                throw new RuntimeException(
+                        "No hay suficiente inventario disponible"
+                );
+            }
+
+            inventario.setCantidad(
+                    cantidadActual.subtract(
+                            cantidadMovimiento
+                    )
+            );
+        }
+
+        inventario.setFechaActualizacion(
+                LocalDateTime.now()
+        );
+
+        MovimientoProducto movimiento= mapper.toEntity(
+                request,
+                inventario
+        );
+
+        movimientoProductoRepository.save(
+                movimiento
+        );
+
+        inventarioProductoRepository.save(inventario);
+
+        logService.guardar(TipoEvento.REGISTRO_INFORMACION.name()
+                , "se ha hecho "+movimiento.getTipo()+"para "+inventario.getProducto().getNombre()
+                , objectMapper.writeValueAsString(mapper.toResponse(movimiento))
+        );
+        return mapper.toResponse(movimiento);
+    }
+
+    @Transactional(readOnly = true)
+    public List<MovimientoProductoResponse> listarProductos() {
+
+        return movimientoProductoRepository.findAll()
+                .stream()
+                .map(mapper::toResponse)
+                .toList();
+    }
+
+
+    @Transactional(readOnly = true)
+    public List<MovimientoProductoResponse> buscarPorIdProducto(
+            Integer inventarioId
+    ) {
+
+        return movimientoProductoRepository
+                .findByIdProducto(
+                        inventarioId
+                )
+                .stream()
+                .map(mapper::toResponse)
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<MovimientoProductoResponse> listarPorTipoProducto(
+            String tipo
+    ) {
+
+        return movimientoProductoRepository.findByTipo(tipo)
                 .stream()
                 .map(mapper::toResponse)
                 .toList();

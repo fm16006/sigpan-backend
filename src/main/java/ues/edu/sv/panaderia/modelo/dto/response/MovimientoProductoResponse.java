@@ -1,0 +1,30 @@
+package ues.edu.sv.panaderia.modelo.dto.response;
+
+import lombok.*;
+
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+
+@Getter
+@Setter
+@NoArgsConstructor
+@AllArgsConstructor
+@Builder
+public class MovimientoProductoResponse {
+
+    private Integer id;
+
+    private Integer inventarioId;
+
+    private Integer productoId;
+
+    private String producto;
+
+    private String tipo;
+
+    private BigDecimal cantidad;
+
+    private LocalDateTime fecha;
+
+    private String motivo;
+}

@@ -30,4 +30,6 @@ public class ProductoResponse {
     private Boolean activo;
 
     private String imagenUrl;
+
+    private Integer disponible;
 }

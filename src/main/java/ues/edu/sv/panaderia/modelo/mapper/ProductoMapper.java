@@ -4,6 +4,7 @@ import org.springframework.stereotype.Component;
 import ues.edu.sv.panaderia.modelo.dto.request.ProductoRequest;
 import ues.edu.sv.panaderia.modelo.dto.response.ProductoResponse;
 import ues.edu.sv.panaderia.modelo.entity.Categoria;
+import ues.edu.sv.panaderia.modelo.entity.InventarioProducto;
 import ues.edu.sv.panaderia.modelo.entity.Producto;
 
 @Component
@@ -46,6 +47,21 @@ public class ProductoMapper {
                 .categoria(producto.getCategoria().getNombre())
                 .activo(producto.getActivo())
                 .imagenUrl(producto.getImagenUrl())
+                .build();
+    }
+
+    public ProductoResponse toResponse(Producto producto, InventarioProducto inventarioProducto) {
+
+        return ProductoResponse.builder()
+                .id(producto.getId())
+                .nombre(producto.getNombre())
+                .descripcion(producto.getDescripcion())
+                .precio(producto.getPrecio())
+                .categoriaId(producto.getCategoria().getId())
+                .categoria(producto.getCategoria().getNombre())
+                .activo(producto.getActivo())
+                .imagenUrl(producto.getImagenUrl())
+                .disponible(inventarioProducto.getCantidad().intValue())
                 .build();
     }
 }

@@ -10,7 +10,10 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import ues.edu.sv.panaderia.modelo.dto.request.MovimientoInventarioRequest;
+import ues.edu.sv.panaderia.modelo.dto.request.MovimientoProductoRequest;
 import ues.edu.sv.panaderia.modelo.dto.response.MovimientoInventarioResponse;
+import ues.edu.sv.panaderia.modelo.dto.response.MovimientoProductoResponse;
+import ues.edu.sv.panaderia.modelo.entity.MovimientoProducto;
 import ues.edu.sv.panaderia.service.MovimientoInventarioService;
 
 import java.util.List;
@@ -20,7 +23,7 @@ import java.util.List;
 @RequiredArgsConstructor
 @Tag(
         name = "09. Movimientos de inventario",
-        description = "Operaciones para registrar y consultar movimientos de inventario"
+        description = "Operaciones para registrar y consultar movimientos de inventario de materias primas y productos"
 )
 public class MovimientoInventarioController {
 
@@ -28,7 +31,7 @@ public class MovimientoInventarioController {
 
     @Operation(
             summary = "Registrar movimiento de inventario",
-            description = "Registra un movimiento de inventario, como una entrada, salida o ajuste"
+            description = "Registra un movimiento de inventario de materia prima, como una entrada, salida o ajuste"
     )
     @ApiResponses({
             @ApiResponse(
@@ -44,7 +47,7 @@ public class MovimientoInventarioController {
                     description = "Inventario no encontrado"
             )
     })
-    @PostMapping
+    @PostMapping("/materia-prima")
     public ResponseEntity<MovimientoInventarioResponse> crear(
             @RequestBody MovimientoInventarioRequest request
     ) throws JsonProcessingException {
@@ -55,14 +58,14 @@ public class MovimientoInventarioController {
     }
 
     @Operation(
-            summary = "Listar movimientos",
+            summary = "Listar movimientos de materia primas",
             description = "Obtiene todos los movimientos de inventario registrados"
     )
     @ApiResponse(
             responseCode = "200",
             description = "Movimientos obtenidos correctamente"
     )
-    @GetMapping
+    @GetMapping("/materia-prima")
     public ResponseEntity<List<MovimientoInventarioResponse>> listar() {
 
         return ResponseEntity.ok(
@@ -71,7 +74,7 @@ public class MovimientoInventarioController {
     }
 
     @Operation(
-            summary = "Listar movimientos por inventario",
+            summary = "Listar movimientos por materia prima",
             description = "Obtiene el historial de movimientos asociados a un inventario"
     )
     @ApiResponses({
@@ -84,21 +87,26 @@ public class MovimientoInventarioController {
                     description = "Inventario no encontrado"
             )
     })
-    @GetMapping("/inventario/{inventarioId}")
+
+
+    @GetMapping("/materia-prima/{materiaPrimaId}")
     public ResponseEntity<List<MovimientoInventarioResponse>> listarPorInventario(
-            @PathVariable Integer inventarioId
+            @PathVariable Integer materiaPrimaId
     ) {
 
         return ResponseEntity.ok(
-                movimientoService.listarPorInventario(
-                        inventarioId
+                movimientoService.listarPorMateriaPrima(
+                        materiaPrimaId
                 )
         );
     }
 
     @Operation(
             summary = "Listar movimientos por tipo",
-            description = "Obtiene los movimientos filtrados por su tipo"
+            description = "Obtiene los movimientos filtrados por su tipo \n" +
+                    "Tipos permitidos\n" +
+                    "1. ENTRADA\n" +
+                    "2. SALIDA"
     )
     @ApiResponses({
             @ApiResponse(
@@ -110,7 +118,7 @@ public class MovimientoInventarioController {
                     description = "Tipo de movimiento inválido"
             )
     })
-    @GetMapping("/tipo/{tipo}")
+    @GetMapping("/materia-prima/tipo/{tipo}")
     public ResponseEntity<List<MovimientoInventarioResponse>> listarPorTipo(
             @PathVariable String tipo
     ) {
@@ -120,8 +128,84 @@ public class MovimientoInventarioController {
         );
     }
 
+
     @Operation(
-            summary = "Buscar movimiento por ID",
+            summary = "Registrar movimiento de inventario de productos",
+            description = "Registra un movimiento de inventario de productos, como una entrada, salida o ajuste"
+    )
+    @ApiResponses({
+            @ApiResponse(
+                    responseCode = "201",
+                    description = "Movimiento registrado correctamente"
+            ),
+            @ApiResponse(
+                    responseCode = "400",
+                    description = "Datos inválidos o stock insuficiente"
+            ),
+            @ApiResponse(
+                    responseCode = "404",
+                    description = "Inventario no encontrado"
+            )
+    })
+    @PostMapping("/producto")
+    public ResponseEntity<MovimientoProductoResponse> crear(
+            @RequestBody MovimientoProductoRequest request
+    ) throws JsonProcessingException {
+
+        return ResponseEntity
+                .status(HttpStatus.CREATED)
+                .body(movimientoService.crear(request));
+    }
+
+
+
+    @Operation(
+            summary = "Listar movimientos de productos",
+            description = "Obtiene todos los movimientos de inventario registrados"
+    )
+    @ApiResponse(
+            responseCode = "200",
+            description = "Movimientos obtenidos correctamente"
+    )
+    @GetMapping("/producto")
+    public ResponseEntity<List<MovimientoProductoResponse>> listarProductos() {
+
+        return ResponseEntity.ok(
+                movimientoService.listarProductos()
+        );
+    }
+
+
+    @Operation(
+            summary = "Listar movimientos por tipo",
+            description = "Obtiene los movimientos filtrados por su tipo\n" +
+                    "Tipos disponibles\n" +
+                    "1. ENTRADA\n" +
+                    "2. SALIDA"
+    )
+    @ApiResponses({
+            @ApiResponse(
+                    responseCode = "200",
+                    description = "Movimientos obtenidos correctamente"
+            ),
+            @ApiResponse(
+                    responseCode = "400",
+                    description = "Tipo de movimiento inválido"
+            )
+    })
+    @GetMapping("/producto/tipo/{tipo}")
+    public ResponseEntity<List<MovimientoProductoResponse>> listarPorTipoProducto(
+            @PathVariable String tipo
+    ) {
+
+        return ResponseEntity.ok(
+                movimientoService.listarPorTipoProducto(tipo)
+        );
+    }
+
+
+    @Operation(
+            summary = "Buscar movimiento por PRODUCTO",
             description = "Obtiene un movimiento de inventario utilizando su identificador"
     )
     @ApiResponses({
@@ -134,13 +218,13 @@ public class MovimientoInventarioController {
                     description = "Movimiento no encontrado"
             )
     })
-    @GetMapping("/{id}")
-    public ResponseEntity<MovimientoInventarioResponse> buscarPorId(
-            @PathVariable Integer id
+    @GetMapping("/producto/{productoId}")
+    public ResponseEntity<List<MovimientoProductoResponse>> buscarPorIdProducto(
+            @PathVariable Integer productoId
     ) {
 
         return ResponseEntity.ok(
-                movimientoService.buscarPorId(id)
+                movimientoService.buscarPorIdProducto(productoId)
         );
     }
 }

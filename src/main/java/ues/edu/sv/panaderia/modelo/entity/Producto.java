@@ -51,4 +51,7 @@ public class Producto {
     @OneToMany(mappedBy = "producto", fetch = FetchType.LAZY)
     @Builder.Default
     private List<Formula> formulas = new ArrayList<>();
+
+    @OneToOne(mappedBy = "producto", fetch = FetchType.LAZY)
+    private InventarioProducto inventario;
 }

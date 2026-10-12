@@ -10,12 +10,15 @@ import ues.edu.sv.panaderia.excepcion.AccesoDenegadoException;
 import ues.edu.sv.panaderia.modelo.dto.request.ProductoRequest;
 import ues.edu.sv.panaderia.modelo.dto.response.ProductoResponse;
 import ues.edu.sv.panaderia.modelo.entity.Categoria;
+import ues.edu.sv.panaderia.modelo.entity.InventarioProducto;
 import ues.edu.sv.panaderia.modelo.entity.Producto;
 import ues.edu.sv.panaderia.modelo.mapper.ProductoMapper;
 import ues.edu.sv.panaderia.repository.CategoriaRepository;
+import ues.edu.sv.panaderia.repository.InventarioProductoRepository;
 import ues.edu.sv.panaderia.repository.ProductoRepository;
 
 import java.util.List;
+import java.util.Optional;
 
 @Service
 @RequiredArgsConstructor
@@ -23,6 +26,7 @@ public class ProductoService {
 
     private final ProductoRepository productoRepository;
     private final CategoriaRepository categoriaRepository;
+    private final InventarioProductoRepository inventarioProductoRepository;
     private final ProductoMapper productoMapper;
     private final LogService logService;
     private final ObjectMapper objectMapper;
@@ -38,7 +42,7 @@ public class ProductoService {
         Producto producto = productoMapper.toEntity(request, categoria);
 
         producto = productoRepository.save(producto);
-        logService.guardar(TipoEvento.REGISTRO_INFORMACION.name(),"Se creo un nuevo producto",objectMapper.writeValueAsString(producto));
+        logService.guardar(TipoEvento.REGISTRO_INFORMACION.name(), "Se creo un nuevo producto", objectMapper.writeValueAsString(producto));
         return productoMapper.toResponse(producto);
     }
 
@@ -59,7 +63,14 @@ public class ProductoService {
                         "El producto no existe"
                 ));
 
-        return productoMapper.toResponse(producto);
+        Optional<InventarioProducto> inv = inventarioProductoRepository.findByProductoId(producto.getId());
+        if (inv.isPresent()) {
+
+            return productoMapper.toResponse(producto, inv.get());
+        } else {
+            return productoMapper.toResponse(producto);
+
+        }
     }
 
     @Transactional(readOnly = true)
@@ -109,7 +120,7 @@ public class ProductoService {
         );
 
         producto = productoRepository.save(producto);
-        logService.guardar(TipoEvento.ACTUALIZACION_INFORMACION.name(),"Se actualizo un  producto",objectMapper.writeValueAsString(producto));
+        logService.guardar(TipoEvento.ACTUALIZACION_INFORMACION.name(), "Se actualizo un  producto", objectMapper.writeValueAsString(producto));
         return productoMapper.toResponse(producto);
     }
 
@@ -120,7 +131,7 @@ public class ProductoService {
                 .orElseThrow(() -> new RuntimeException(
                         "El producto no existe"
                 ));
-        logService.guardar(TipoEvento.ACTUALIZACION_INFORMACION.name(),"Se elimino un  producto",objectMapper.writeValueAsString(producto));
+        logService.guardar(TipoEvento.ACTUALIZACION_INFORMACION.name(), "Se elimino un  producto", objectMapper.writeValueAsString(producto));
         productoRepository.delete(producto);
     }
 }
