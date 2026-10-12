@@ -23,10 +23,6 @@ public class MateriaPrimaResponse {
 
     private String unidadMedida;
 
-    private BigDecimal stock;
-
-    private BigDecimal stockMinimo;
-
     private BigDecimal precio;
 
     private Boolean activo;

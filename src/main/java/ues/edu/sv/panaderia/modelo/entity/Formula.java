@@ -4,6 +4,8 @@ import jakarta.persistence.*;
 import lombok.*;
 
 import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.List;
 
 @Entity
 @Table(name = "formulas")
@@ -34,4 +36,13 @@ public class Formula {
     @Column(nullable = false)
     @Builder.Default
     private Boolean activo = true;
+
+    @OneToMany(
+            mappedBy = "formula",
+            fetch = FetchType.LAZY,
+            cascade = CascadeType.ALL,
+            orphanRemoval = true
+    )
+    @Builder.Default
+    private List<FormulaDetalle> detalles = new ArrayList<>();
 }

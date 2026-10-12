@@ -2,6 +2,8 @@ package ues.edu.sv.panaderia.service;
 
 
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -16,6 +18,11 @@ import ues.edu.sv.panaderia.modelo.mapper.LogMapper;
 import ues.edu.sv.panaderia.repository.EventoRepository;
 import ues.edu.sv.panaderia.repository.LogRepository;
 import ues.edu.sv.panaderia.repository.UsuarioRepository;
+
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.Comparator;
+import java.util.List;
 
 @Service
 @RequiredArgsConstructor
@@ -60,7 +67,7 @@ public class LogService {
 
 
     @Transactional
-    public Log guardar(String titulo, String mensaje) {
+    public Log guardar(String titulo, String mensaje,String valor) {
 
         Evento evento = eventoRepository.findByTitulo(titulo)
                 .orElseThrow(() ->
@@ -86,9 +93,24 @@ public class LogService {
                 .usuario(usuario)
                 .evento(evento)
                 .mensaje(mensaje)
+                .valor(valor)
                 .build();
 
         return logRepository.save(log);
+    }
+
+    @Transactional(readOnly = true)
+    public List<LogResponse> obtenerTodos(int init, int page, LocalDate desde, LocalDate hasta) {
+        Pageable pageable = PageRequest.of(init, page);
+
+        return logRepository.buscarPorFecha(desde,hasta,pageable)
+                .stream()
+                .map(logMapper::toResponse)
+                .sorted(Comparator.comparing(
+                        LogResponse::getFecha,
+                        Comparator.nullsLast(Comparator.reverseOrder())
+                ))
+                .toList();
     }
 
 }

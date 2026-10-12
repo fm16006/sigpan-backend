@@ -1,8 +1,11 @@
 package ues.edu.sv.panaderia.service;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import ues.edu.sv.panaderia.config.TipoEvento;
 import ues.edu.sv.panaderia.modelo.dto.request.InventarioMateriaPrimaRequest;
 import ues.edu.sv.panaderia.modelo.dto.response.InventarioMateriaPrimaResponse;
 import ues.edu.sv.panaderia.modelo.entity.InventarioMateriaPrima;
@@ -22,11 +25,13 @@ public class InventarioMateriaPrimaService {
     private final InventarioMateriaPrimaRepository inventarioRepository;
     private final MateriaPrimaRepository materiaPrimaRepository;
     private final InventarioMateriaPrimaMapper mapper;
+    private final LogService logService;
+    private final ObjectMapper objectMapper;
 
     @Transactional
     public InventarioMateriaPrimaResponse crear(
             InventarioMateriaPrimaRequest request
-    ) {
+    ) throws JsonProcessingException {
 
         if (request.getMateriaPrimaId() == null) {
             throw new RuntimeException(
@@ -74,6 +79,9 @@ public class InventarioMateriaPrimaService {
         inventario =
                 inventarioRepository.save(inventario);
 
+        logService.guardar(TipoEvento.REGISTRO_INFORMACION.name(),
+                "se creo registro para inventario de materia prima para "+inventario.getMateriaPrima().getNombre()
+                ,objectMapper.writeValueAsString(mapper.toResponse(inventario)));
         return mapper.toResponse(inventario);
     }
 
@@ -121,7 +129,7 @@ public class InventarioMateriaPrimaService {
     public InventarioMateriaPrimaResponse actualizar(
             Integer id,
             InventarioMateriaPrimaRequest request
-    ) {
+    ) throws JsonProcessingException {
 
         InventarioMateriaPrima inventario =
                 inventarioRepository.findById(id)
@@ -150,11 +158,14 @@ public class InventarioMateriaPrimaService {
         inventario =
                 inventarioRepository.save(inventario);
 
+        logService.guardar(TipoEvento.ACTUALIZACION_INFORMACION.name(),
+                "se creo actualizo informacion de materia prima para "+inventario.getMateriaPrima().getNombre()
+                ,objectMapper.writeValueAsString(mapper.toResponse(inventario)));
         return mapper.toResponse(inventario);
     }
 
     @Transactional
-    public void eliminar(Integer id) {
+    public void eliminar(Integer id) throws JsonProcessingException {
 
         InventarioMateriaPrima inventario =
                 inventarioRepository.findById(id)
@@ -163,6 +174,9 @@ public class InventarioMateriaPrimaService {
                                         "El inventario no existe"
                                 ));
 
+        logService.guardar(TipoEvento.ACTUALIZACION_INFORMACION.name(),
+                "se creo elimino informacion de materia prima para "+inventario.getMateriaPrima().getNombre()
+                ,objectMapper.writeValueAsString(mapper.toResponse(inventario)));
         inventarioRepository.delete(inventario);
     }
 }

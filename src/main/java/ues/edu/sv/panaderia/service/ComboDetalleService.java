@@ -1,8 +1,11 @@
 package ues.edu.sv.panaderia.service;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import ues.edu.sv.panaderia.config.TipoEvento;
 import ues.edu.sv.panaderia.modelo.dto.request.ComboDetalleRequest;
 import ues.edu.sv.panaderia.modelo.dto.response.ComboDetalleResponse;
 import ues.edu.sv.panaderia.modelo.entity.Combo;
@@ -23,11 +26,13 @@ public class ComboDetalleService {
     private final ComboRepository comboRepository;
     private final ProductoRepository productoRepository;
     private final ComboDetalleMapper mapper;
+    private final LogService logService;
+    private final ObjectMapper objectMapper;
 
     @Transactional
     public ComboDetalleResponse crear(
             ComboDetalleRequest request
-    ) {
+    ) throws JsonProcessingException {
 
         Combo combo = comboRepository.findById(
                 request.getComboId()
@@ -48,7 +53,9 @@ public class ComboDetalleService {
         );
 
         detalle = repository.save(detalle);
-
+        logService.guardar(TipoEvento.REGISTRO_INFORMACION.name(),
+                "se ha agrego un detalle al combo "+detalle.getCombo().getNombre(),
+                objectMapper.writeValueAsString(mapper.toResponse(detalle)));
         return mapper.toResponse(detalle);
     }
 
@@ -100,7 +107,7 @@ public class ComboDetalleService {
     public ComboDetalleResponse actualizar(
             Integer id,
             ComboDetalleRequest request
-    ) {
+    ) throws JsonProcessingException {
 
         ComboDetalle detalle = repository.findById(id)
                 .orElseThrow(() -> new RuntimeException(
@@ -127,18 +134,22 @@ public class ComboDetalleService {
         );
 
         detalle = repository.save(detalle);
-
+        logService.guardar(TipoEvento.ACTUALIZACION_INFORMACION.name(),
+                "se ha actualizo un detalle al combo "+detalle.getCombo().getNombre(),
+                objectMapper.writeValueAsString(mapper.toResponse(detalle)));
         return mapper.toResponse(detalle);
     }
 
     @Transactional
-    public void eliminar(Integer id) {
+    public void eliminar(Integer id) throws JsonProcessingException {
 
         ComboDetalle detalle = repository.findById(id)
                 .orElseThrow(() -> new RuntimeException(
                         "El detalle del combo no existe"
                 ));
-
+        logService.guardar(TipoEvento.ELIMINAR_INFORMACION.name(),
+                "se ha elimino un detalle al combo "+detalle.getCombo().getNombre(),
+                objectMapper.writeValueAsString(mapper.toResponse(detalle)));
         repository.delete(detalle);
     }
 }

@@ -24,6 +24,10 @@ public class Produccion {
     @JoinColumn(name = "producto_id", nullable = false)
     private Producto producto;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "formula_id", nullable = false)
+    private Formula formula;
+
     @Column(nullable = false)
     private Integer cantidad;
 

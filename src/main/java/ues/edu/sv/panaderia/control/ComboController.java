@@ -1,5 +1,6 @@
 package ues.edu.sv.panaderia.control;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
@@ -42,7 +43,7 @@ public class ComboController {
     @PostMapping
     public ResponseEntity<ComboResponse> crear(
             @RequestBody ComboRequest request
-    ) {
+    ) throws JsonProcessingException {
 
         return ResponseEntity
                 .status(HttpStatus.CREATED)
@@ -127,7 +128,7 @@ public class ComboController {
     public ResponseEntity<ComboResponse> actualizar(
             @PathVariable Integer id,
             @RequestBody ComboRequest request
-    ) {
+    ) throws JsonProcessingException {
 
         return ResponseEntity.ok(
                 comboService.actualizar(id, request)
@@ -151,7 +152,7 @@ public class ComboController {
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> eliminar(
             @PathVariable Integer id
-    ) {
+    ) throws JsonProcessingException {
 
         comboService.eliminar(id);
 

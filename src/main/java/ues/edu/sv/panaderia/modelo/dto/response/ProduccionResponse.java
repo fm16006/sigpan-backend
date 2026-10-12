@@ -17,6 +17,10 @@ public class ProduccionResponse {
 
     private String producto;
 
+    private Integer formulaId;
+
+    private String formula;
+
     private Integer cantidad;
 
     private String estado;

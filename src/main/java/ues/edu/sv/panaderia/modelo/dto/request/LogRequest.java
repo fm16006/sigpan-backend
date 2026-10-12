@@ -25,4 +25,8 @@ public class LogRequest {
     @NotBlank(message = "El mensaje es obligatorio")
     @Size(max = 1000, message = "El mensaje no puede superar los 1000 caracteres")
     private String mensaje;
+
+    @NotBlank(message = "resultado de la operacion")
+    @Size(max = 1000, message = "El mensaje no puede superar los 1000 caracteres")
+    private String valor;
 }

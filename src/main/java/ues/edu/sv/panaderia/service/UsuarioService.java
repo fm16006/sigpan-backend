@@ -1,10 +1,13 @@
 package ues.edu.sv.panaderia.service;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import ues.edu.sv.panaderia.config.RegistroProperties;
+import ues.edu.sv.panaderia.config.TipoEvento;
 import ues.edu.sv.panaderia.excepcion.ConflictoException;
 import ues.edu.sv.panaderia.excepcion.RecursoNoEncontradoException;
 import ues.edu.sv.panaderia.excepcion.SolicitudInvalidaException;
@@ -40,6 +43,7 @@ public class UsuarioService {
     private final PlantillaCorreo plantilla;
     private final RegistroProperties registroProperties;
     private  final LogService logService;
+    private final ObjectMapper objectMapper;
 
     @Value("${app.url-publica}")
     private String urlPublica;
@@ -50,7 +54,7 @@ public class UsuarioService {
     // =========================
 
     @Transactional
-    public UsuarioResponse crear(UsuarioCreateRequest request, boolean creadoPorAdmin) {
+    public UsuarioResponse crear(UsuarioCreateRequest request, boolean creadoPorAdmin) throws JsonProcessingException {
 
         String email = normalizar(request.getEmail());
         request.setEmail(email);
@@ -73,7 +77,7 @@ public class UsuarioService {
         if (!creadoPorAdmin) {
             enviarCorreoVerificacion(usuario);
         }
-
+        logService.guardar(TipoEvento.REGISTRO_INFORMACION.name(), "Se creo un nuevo usuario",objectMapper.writeValueAsString(usuario));
         return usuarioMapper.toResponse(usuario);
     }
 
@@ -157,7 +161,7 @@ public class UsuarioService {
     public UsuarioResponse actualizar(
             Integer id,
             UsuarioUpdateRequest request
-    ) {
+    ) throws JsonProcessingException {
 
         Usuario usuario = usuarioRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException(
@@ -173,6 +177,7 @@ public class UsuarioService {
 
         usuario = usuarioRepository.save(usuario);
 
+        logService.guardar(TipoEvento.ACTUALIZACION_INFORMACION.name(), "Se actualizo un usuario",objectMapper.writeValueAsString(usuario));
         return usuarioMapper.toResponse(usuario);
     }
 
@@ -182,7 +187,7 @@ public class UsuarioService {
     // =========================
 
     @Transactional
-    public void eliminar(Integer id) {
+    public void eliminar(Integer id) throws JsonProcessingException {
 
         Usuario usuario = usuarioRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException(
@@ -191,6 +196,7 @@ public class UsuarioService {
 
         tokenVerificacionRepository.deleteByUsuario(usuario);
         tokenRefrescoRepository.deleteByUsuario(usuario);
+        logService.guardar(TipoEvento.ELIMINAR_INFORMACION.name(), "Se elimino un usuario",objectMapper.writeValueAsString(usuario));
         usuarioRepository.delete(usuario);
     }
 

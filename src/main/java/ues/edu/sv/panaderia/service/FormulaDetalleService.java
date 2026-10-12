@@ -1,8 +1,11 @@
 package ues.edu.sv.panaderia.service;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import ues.edu.sv.panaderia.config.TipoEvento;
 import ues.edu.sv.panaderia.modelo.dto.request.FormulaDetalleRequest;
 import ues.edu.sv.panaderia.modelo.dto.response.FormulaDetalleResponse;
 import ues.edu.sv.panaderia.modelo.entity.Formula;
@@ -23,11 +26,13 @@ public class FormulaDetalleService {
     private final FormulaRepository formulaRepository;
     private final MateriaPrimaRepository materiaPrimaRepository;
     private final FormulaDetalleMapper formulaDetalleMapper;
+    private final LogService logService;
+    private final ObjectMapper objectMapper;
 
     @Transactional
     public FormulaDetalleResponse crear(
             FormulaDetalleRequest request
-    ) {
+    ) throws JsonProcessingException {
 
         Formula formula = formulaRepository.findById(
                 request.getFormulaId()
@@ -48,7 +53,7 @@ public class FormulaDetalleService {
         );
 
         detalle = formulaDetalleRepository.save(detalle);
-
+        logService.guardar(TipoEvento.REGISTRO_INFORMACION.name(), "se ha agregado informacion a la formula "+formula.getNombre(),objectMapper.writeValueAsString(formulaDetalleMapper.toResponse(detalle)));
         return formulaDetalleMapper.toResponse(detalle);
     }
 
@@ -101,7 +106,7 @@ public class FormulaDetalleService {
     public FormulaDetalleResponse actualizar(
             Integer id,
             FormulaDetalleRequest request
-    ) {
+    ) throws JsonProcessingException {
 
         FormulaDetalle detalle =
                 formulaDetalleRepository.findById(id)
@@ -130,19 +135,19 @@ public class FormulaDetalleService {
         );
 
         detalle = formulaDetalleRepository.save(detalle);
-
+        logService.guardar(TipoEvento.ACTUALIZACION_INFORMACION.name(), "se ha actualizado la formula "+formula.getNombre(),objectMapper.writeValueAsString(formulaDetalleMapper.toResponse(detalle)));
         return formulaDetalleMapper.toResponse(detalle);
     }
 
     @Transactional
-    public void eliminar(Integer id) {
+    public void eliminar(Integer id) throws JsonProcessingException {
 
         FormulaDetalle detalle =
                 formulaDetalleRepository.findById(id)
                         .orElseThrow(() -> new RuntimeException(
                                 "El detalle de fórmula no existe"
                         ));
-
+        logService.guardar(TipoEvento.ELIMINAR_INFORMACION.name(), "se ha eliminado un detalle de formula "+detalle.getFormula().getNombre(),objectMapper.writeValueAsString(formulaDetalleMapper.toResponse(detalle)));
         formulaDetalleRepository.delete(detalle);
     }
 }

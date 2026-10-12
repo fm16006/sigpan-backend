@@ -35,7 +35,7 @@ public class EventoService {
 
         Evento eventoGuardado = eventoRepository.save(evento);
 
-        logService.guardar(TipoEvento.ENVIO_CORREO.name(),"TEST");
+        logService.guardar(TipoEvento.ENVIO_CORREO.name(),"TEST",null);
         return eventoMapper.toResponse(eventoGuardado);
     }
 

@@ -1,9 +1,11 @@
 package ues.edu.sv.panaderia.service;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
+import ues.edu.sv.panaderia.config.TipoEvento;
 import ues.edu.sv.panaderia.excepcion.RecursoNoEncontradoException;
 import ues.edu.sv.panaderia.modelo.dto.response.ProductoResponse;
 import ues.edu.sv.panaderia.modelo.entity.Producto;
@@ -20,6 +22,9 @@ public class ProductoImagenService {
     private final ProductoRepository productoRepository;
     private final ProductoMapper productoMapper;
     private final AlmacenamientoService almacenamiento;
+    private final LogService logService;
+    private final ObjectMapper objectMapper;
+
 
     @Transactional
     public ProductoResponse subir(Integer id, MultipartFile archivo) {
@@ -35,7 +40,7 @@ public class ProductoImagenService {
 
         // Se borra despues de guardar: si falla la subida, la imagen vieja sigue sirviendo.
         almacenamiento.eliminar(blobAnterior);
-
+        logService.guardar(String.valueOf(TipoEvento.REGISTRO_INFORMACION),"Se guardo un imagen", producto.getImagenUrl());
         return productoMapper.toResponse(producto);
     }
 
@@ -46,7 +51,7 @@ public class ProductoImagenService {
         almacenamiento.eliminar(producto.getImagenBlob());
         producto.setImagenBlob(null);
         producto.setImagenUrl(null);
-
+        logService.guardar(String.valueOf(TipoEvento.ELIMINAR_INFORMACION),"Se elimino un imagen", null);
         return productoMapper.toResponse(productoRepository.save(producto));
     }
 

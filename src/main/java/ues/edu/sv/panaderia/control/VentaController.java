@@ -1,5 +1,6 @@
 package ues.edu.sv.panaderia.control;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
@@ -55,7 +56,7 @@ public class VentaController {
     @PostMapping
     public ResponseEntity<VentaResponse> crear(
             @RequestBody VentaRequest request
-    ) {
+    ) throws JsonProcessingException {
 
         return ResponseEntity
                 .status(HttpStatus.CREATED)
@@ -184,7 +185,7 @@ public class VentaController {
     public ResponseEntity<VentaResponse> cambiarEstado(
             @PathVariable Integer id,
             @RequestParam String estado
-    ) {
+    ) throws JsonProcessingException {
 
         return ResponseEntity.ok(
                 ventaService.cambiarEstadoPedido(id, estado)

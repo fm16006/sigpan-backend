@@ -1,5 +1,6 @@
 package ues.edu.sv.panaderia.control;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -7,6 +8,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import ues.edu.sv.panaderia.modelo.dto.request.RolRequest;
 import ues.edu.sv.panaderia.modelo.dto.response.RolResponse;
+import ues.edu.sv.panaderia.service.LogService;
 import ues.edu.sv.panaderia.service.RolService;
 
 import java.util.List;
@@ -30,10 +32,9 @@ public class RolController {
     @PostMapping
     public ResponseEntity<RolResponse> crear(
             @RequestBody RolRequest request
-    ) {
+    ) throws JsonProcessingException {
 
         RolResponse response = rolService.crear(request);
-
         return ResponseEntity
                 .status(HttpStatus.CREATED)
                 .body(response);
@@ -76,7 +77,7 @@ public class RolController {
     public ResponseEntity<RolResponse> actualizar(
             @PathVariable Integer id,
             @RequestBody RolRequest request
-    ) {
+    ) throws JsonProcessingException {
 
         return ResponseEntity.ok(
                 rolService.actualizar(id, request)
@@ -91,7 +92,7 @@ public class RolController {
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> eliminar(
             @PathVariable Integer id
-    ) {
+    ) throws JsonProcessingException {
 
         rolService.eliminar(id);
 

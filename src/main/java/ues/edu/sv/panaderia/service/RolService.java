@@ -1,9 +1,12 @@
 package ues.edu.sv.panaderia.service;
 
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import ues.edu.sv.panaderia.config.TipoEvento;
 import ues.edu.sv.panaderia.modelo.dto.request.RolRequest;
 import ues.edu.sv.panaderia.modelo.dto.response.RolResponse;
 import ues.edu.sv.panaderia.modelo.mapper.RolMapper;
@@ -18,6 +21,8 @@ public class RolService {
 
     private final RolRepository rolRepository;
     private final RolMapper rolMapper;
+    private final LogService rolService;
+    private final ObjectMapper objectMapper;
 
 
     // =========================
@@ -25,12 +30,11 @@ public class RolService {
     // =========================
 
     @Transactional
-    public RolResponse crear(RolRequest request) {
-
+    public RolResponse crear(RolRequest request) throws JsonProcessingException {
         Rol rol = rolMapper.toEntity(request);
 
         rol = rolRepository.save(rol);
-
+        rolService.guardar(TipoEvento.REGISTRO_INFORMACION.name(),"rol creado",objectMapper.writeValueAsString(rol));
         return rolMapper.toResponse(rol);
     }
 
@@ -73,7 +77,7 @@ public class RolService {
     public RolResponse actualizar(
             Integer id,
             RolRequest request
-    ) {
+    ) throws JsonProcessingException {
 
         Rol rol = rolRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException(
@@ -83,7 +87,7 @@ public class RolService {
         rolMapper.updateEntity(rol, request);
 
         rol = rolRepository.save(rol);
-
+        rolService.guardar(TipoEvento.ACTUALIZACION_INFORMACION.name(),"rol actualizado",objectMapper.writeValueAsString(rol));
         return rolMapper.toResponse(rol);
     }
 
@@ -93,13 +97,13 @@ public class RolService {
     // =========================
 
     @Transactional
-    public void eliminar(Integer id) {
+    public void eliminar(Integer id) throws JsonProcessingException {
 
         Rol rol = rolRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException(
                         "El rol no existe"
                 ));
-
+        rolService.guardar(TipoEvento.ELIMINAR_INFORMACION.name(),"rol eliminado",objectMapper.writeValueAsString(rol));
         rolRepository.delete(rol);
     }
 }

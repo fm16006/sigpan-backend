@@ -1,5 +1,6 @@
 package ues.edu.sv.panaderia.control;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
@@ -72,7 +73,7 @@ public class UsuarioController {
     public ResponseEntity<UsuarioResponse> crear(
             @Valid @RequestBody UsuarioCreateRequest request,
             Authentication autenticacion
-    ) {
+    ) throws JsonProcessingException {
 
         boolean esAdmin = autenticacion != null && autenticacion.getAuthorities().stream()
                 .anyMatch(rol -> rol.getAuthority().equals("ROLE_" + Roles.ADMINISTRADOR));
@@ -161,7 +162,7 @@ public class UsuarioController {
     public ResponseEntity<UsuarioResponse> actualizar(
             @PathVariable Integer id,
             @RequestBody UsuarioUpdateRequest request
-    ) {
+    ) throws JsonProcessingException {
 
         return ResponseEntity.ok(
                 usuarioService.actualizar(id, request)
@@ -190,7 +191,7 @@ public class UsuarioController {
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> eliminar(
             @PathVariable Integer id
-    ) {
+    ) throws JsonProcessingException {
 
         usuarioService.eliminar(id);
 

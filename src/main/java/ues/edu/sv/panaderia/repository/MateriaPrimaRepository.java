@@ -9,5 +9,4 @@ import java.util.List;
 public interface MateriaPrimaRepository extends JpaRepository<MateriaPrima, Integer> {
 
     List<MateriaPrima> findByActivoTrue();
-    List<MateriaPrima> findByStockLessThanEqualAndActivoTrue( java.math.BigDecimal stock );
 }

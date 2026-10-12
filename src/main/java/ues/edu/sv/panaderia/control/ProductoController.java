@@ -1,5 +1,6 @@
 package ues.edu.sv.panaderia.control;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
@@ -48,7 +49,7 @@ public class ProductoController {
     @PostMapping
     public ResponseEntity<ProductoResponse> crear(
             @RequestBody ProductoRequest request
-    ) {
+    ) throws JsonProcessingException {
 
         return ResponseEntity
                 .status(HttpStatus.CREATED)
@@ -158,7 +159,7 @@ public class ProductoController {
             @PathVariable Integer id,
             @RequestBody ProductoRequest request,
             Authentication autenticacion
-    ) {
+    ) throws JsonProcessingException {
 
         boolean esAdmin = autenticacion.getAuthorities().stream()
                 .anyMatch(rol -> rol.getAuthority().equals("ROLE_" + Roles.ADMINISTRADOR));
@@ -185,7 +186,7 @@ public class ProductoController {
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> eliminar(
             @PathVariable Integer id
-    ) {
+    ) throws JsonProcessingException {
 
         productoService.eliminar(id);
 

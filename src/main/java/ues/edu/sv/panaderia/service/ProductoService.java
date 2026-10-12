@@ -1,8 +1,11 @@
 package ues.edu.sv.panaderia.service;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import ues.edu.sv.panaderia.config.TipoEvento;
 import ues.edu.sv.panaderia.excepcion.AccesoDenegadoException;
 import ues.edu.sv.panaderia.modelo.dto.request.ProductoRequest;
 import ues.edu.sv.panaderia.modelo.dto.response.ProductoResponse;
@@ -21,9 +24,11 @@ public class ProductoService {
     private final ProductoRepository productoRepository;
     private final CategoriaRepository categoriaRepository;
     private final ProductoMapper productoMapper;
+    private final LogService logService;
+    private final ObjectMapper objectMapper;
 
     @Transactional
-    public ProductoResponse crear(ProductoRequest request) {
+    public ProductoResponse crear(ProductoRequest request) throws JsonProcessingException {
 
         Categoria categoria = categoriaRepository.findById(request.getCategoriaId())
                 .orElseThrow(() -> new RuntimeException(
@@ -33,7 +38,7 @@ public class ProductoService {
         Producto producto = productoMapper.toEntity(request, categoria);
 
         producto = productoRepository.save(producto);
-
+        logService.guardar(TipoEvento.REGISTRO_INFORMACION.name(),"Se creo un nuevo producto",objectMapper.writeValueAsString(producto));
         return productoMapper.toResponse(producto);
     }
 
@@ -80,7 +85,7 @@ public class ProductoService {
             Integer id,
             ProductoRequest request,
             boolean puedeCambiarPrecio
-    ) {
+    ) throws JsonProcessingException {
 
         Producto producto = productoRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException(
@@ -104,18 +109,18 @@ public class ProductoService {
         );
 
         producto = productoRepository.save(producto);
-
+        logService.guardar(TipoEvento.ACTUALIZACION_INFORMACION.name(),"Se actualizo un  producto",objectMapper.writeValueAsString(producto));
         return productoMapper.toResponse(producto);
     }
 
     @Transactional
-    public void eliminar(Integer id) {
+    public void eliminar(Integer id) throws JsonProcessingException {
 
         Producto producto = productoRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException(
                         "El producto no existe"
                 ));
-
+        logService.guardar(TipoEvento.ACTUALIZACION_INFORMACION.name(),"Se elimino un  producto",objectMapper.writeValueAsString(producto));
         productoRepository.delete(producto);
     }
 }

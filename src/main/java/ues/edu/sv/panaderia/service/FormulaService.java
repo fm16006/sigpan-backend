@@ -1,8 +1,11 @@
 package ues.edu.sv.panaderia.service;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import ues.edu.sv.panaderia.config.TipoEvento;
 import ues.edu.sv.panaderia.modelo.dto.request.FormulaRequest;
 import ues.edu.sv.panaderia.modelo.dto.response.FormulaResponse;
 import ues.edu.sv.panaderia.modelo.entity.Formula;
@@ -20,9 +23,11 @@ public class FormulaService {
     private final FormulaRepository formulaRepository;
     private final ProductoRepository productoRepository;
     private final FormulaMapper formulaMapper;
+    private final LogService logService;
+    private final ObjectMapper objectMapper;
 
     @Transactional
-    public FormulaResponse crear(FormulaRequest request) {
+    public FormulaResponse crear(FormulaRequest request) throws JsonProcessingException {
 
         Producto producto = productoRepository.findById(
                 request.getProductoId()
@@ -45,7 +50,7 @@ public class FormulaService {
         );
 
         formula = formulaRepository.save(formula);
-
+        logService.guardar(TipoEvento.REGISTRO_INFORMACION.name(), "se ha creado una nueva formula",objectMapper.writeValueAsString(formula));
         return formulaMapper.toResponse(formula);
     }
 
@@ -87,7 +92,7 @@ public class FormulaService {
     public FormulaResponse actualizar(
             Integer id,
             FormulaRequest request
-    ) {
+    ) throws JsonProcessingException {
 
         Formula formula = formulaRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException(
@@ -107,18 +112,18 @@ public class FormulaService {
         );
 
         formula = formulaRepository.save(formula);
-
+        logService.guardar(TipoEvento.ACTUALIZACION_INFORMACION.name(), "se ha modificado una formula",objectMapper.writeValueAsString(formula));
         return formulaMapper.toResponse(formula);
     }
 
     @Transactional
-    public void eliminar(Integer id) {
+    public void eliminar(Integer id) throws JsonProcessingException {
 
         Formula formula = formulaRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException(
                         "La fórmula no existe"
                 ));
-
+        logService.guardar(TipoEvento.ELIMINAR_INFORMACION.name(), "se ha eliminado una formula",objectMapper.writeValueAsString(formula));
         formulaRepository.delete(formula);
     }
 }

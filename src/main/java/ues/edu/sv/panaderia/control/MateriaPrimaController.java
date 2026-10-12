@@ -1,5 +1,6 @@
 package ues.edu.sv.panaderia.control;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
@@ -42,7 +43,7 @@ public class MateriaPrimaController {
     @PostMapping
     public ResponseEntity<MateriaPrimaResponse> crear(
             @RequestBody MateriaPrimaRequest request
-    ) {
+    ) throws JsonProcessingException {
 
         return ResponseEntity
                 .status(HttpStatus.CREATED)
@@ -143,7 +144,7 @@ public class MateriaPrimaController {
     public ResponseEntity<MateriaPrimaResponse> actualizar(
             @PathVariable Integer id,
             @RequestBody MateriaPrimaRequest request
-    ) {
+    ) throws JsonProcessingException {
 
         return ResponseEntity.ok(
                 materiaPrimaService.actualizar(id, request)
@@ -167,7 +168,7 @@ public class MateriaPrimaController {
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> eliminar(
             @PathVariable Integer id
-    ) {
+    ) throws JsonProcessingException {
 
         materiaPrimaService.eliminar(id);
 

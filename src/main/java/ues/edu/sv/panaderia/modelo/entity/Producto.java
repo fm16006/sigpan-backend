@@ -4,6 +4,8 @@ import jakarta.persistence.*;
 import lombok.*;
 
 import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.List;
 
 @Entity
 @Table(name = "productos")
@@ -45,4 +47,8 @@ public class Producto {
     /** Ruta del blob en Azure. Necesaria para poder borrarlo o reemplazarlo. */
     @Column(name = "imagen_blob", length = 300)
     private String imagenBlob;
+
+    @OneToMany(mappedBy = "producto", fetch = FetchType.LAZY)
+    @Builder.Default
+    private List<Formula> formulas = new ArrayList<>();
 }

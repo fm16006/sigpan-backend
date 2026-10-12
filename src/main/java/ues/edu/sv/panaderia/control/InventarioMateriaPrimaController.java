@@ -1,5 +1,6 @@
 package ues.edu.sv.panaderia.control;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
@@ -19,7 +20,10 @@ import java.util.List;
 @RequiredArgsConstructor
 @Tag(
         name = "08. Inventario de materias primas",
-        description = "Operaciones para administrar el inventario de materias primas"
+        description = "Operaciones para administrar el inventario de materias primas " +
+                "posibles estados " +
+                "1. ENTRADA(entrada de materia prima)"+
+                "2. SALIDA(uso o eliminacion de materia prima)"
 )
 public class InventarioMateriaPrimaController {
 
@@ -46,7 +50,7 @@ public class InventarioMateriaPrimaController {
     @PostMapping
     public ResponseEntity<InventarioMateriaPrimaResponse> crear(
             @RequestBody InventarioMateriaPrimaRequest request
-    ) {
+    ) throws JsonProcessingException {
 
         return ResponseEntity
                 .status(HttpStatus.CREATED)
@@ -141,7 +145,7 @@ public class InventarioMateriaPrimaController {
     public ResponseEntity<InventarioMateriaPrimaResponse> actualizar(
             @PathVariable Integer id,
             @RequestBody InventarioMateriaPrimaRequest request
-    ) {
+    ) throws JsonProcessingException {
 
         return ResponseEntity.ok(
                 inventarioService.actualizar(id, request)
@@ -165,7 +169,7 @@ public class InventarioMateriaPrimaController {
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> eliminar(
             @PathVariable Integer id
-    ) {
+    ) throws JsonProcessingException {
 
         inventarioService.eliminar(id);
 

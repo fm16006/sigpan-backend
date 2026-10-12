@@ -1,8 +1,11 @@
 package ues.edu.sv.panaderia.service;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import ues.edu.sv.panaderia.config.TipoEvento;
 import ues.edu.sv.panaderia.modelo.dto.request.MovimientoInventarioRequest;
 import ues.edu.sv.panaderia.modelo.dto.response.MovimientoInventarioResponse;
 import ues.edu.sv.panaderia.modelo.entity.InventarioMateriaPrima;
@@ -22,11 +25,13 @@ public class MovimientoInventarioService {
     private final MovimientoInventarioRepository movimientoRepository;
     private final InventarioMateriaPrimaRepository inventarioRepository;
     private final MovimientoInventarioMapper mapper;
+    private final LogService logService;
+    private final ObjectMapper objectMapper;
 
     @Transactional
     public MovimientoInventarioResponse crear(
             MovimientoInventarioRequest request
-    ) {
+    ) throws JsonProcessingException {
 
         if (request.getInventarioId() == null) {
             throw new RuntimeException(
@@ -107,6 +112,10 @@ public class MovimientoInventarioService {
                         .findAll()
                         .get(movimientoRepository.findAll().size() - 1);
 
+        logService.guardar(TipoEvento.REGISTRO_INFORMACION.name()
+                , "se ha hecho "+movimiento.getTipo()+"para "+inventario.getMateriaPrima().getNombre()
+                , objectMapper.writeValueAsString(mapper.toResponse(movimiento))
+        );
         return mapper.toResponse(movimiento);
     }
 

@@ -1,17 +1,30 @@
 package ues.edu.sv.panaderia.service;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import ues.edu.sv.panaderia.config.ProducionEstado;
+import ues.edu.sv.panaderia.config.TipoEvento;
+import ues.edu.sv.panaderia.config.TipoMoviento;
+import ues.edu.sv.panaderia.excepcion.ConflictoException;
+import ues.edu.sv.panaderia.modelo.dto.request.MovimientoInventarioRequest;
 import ues.edu.sv.panaderia.modelo.dto.request.ProduccionRequest;
+import ues.edu.sv.panaderia.modelo.dto.response.FormulaResponse;
 import ues.edu.sv.panaderia.modelo.dto.response.ProduccionResponse;
+import ues.edu.sv.panaderia.modelo.entity.Formula;
 import ues.edu.sv.panaderia.modelo.entity.Producto;
 import ues.edu.sv.panaderia.modelo.entity.Produccion;
+import ues.edu.sv.panaderia.modelo.mapper.MovimientoInventarioMapper;
 import ues.edu.sv.panaderia.modelo.mapper.ProduccionMapper;
+import ues.edu.sv.panaderia.repository.FormulaRepository;
 import ues.edu.sv.panaderia.repository.ProductoRepository;
 import ues.edu.sv.panaderia.repository.ProduccionRepository;
 
+import java.math.BigDecimal;
 import java.util.List;
+import java.util.Objects;
 
 @Service
 @RequiredArgsConstructor
@@ -19,10 +32,15 @@ public class ProduccionService {
 
     private final ProduccionRepository produccionRepository;
     private final ProductoRepository productoRepository;
+    private final FormulaRepository formulaRepository;
+    private final MovimientoInventarioService movimientoInventarioService;
+    private final MovimientoInventarioMapper movimientoInventarioMapper;
     private final ProduccionMapper produccionMapper;
+    private final LogService logService;
+    private final ObjectMapper objectMapper;
 
     @Transactional
-    public ProduccionResponse crear(ProduccionRequest request) {
+    public ProduccionResponse crear(ProduccionRequest request) throws JsonProcessingException {
 
         if (request.getCantidad() == null ||
                 request.getCantidad() <= 0) {
@@ -39,15 +57,28 @@ public class ProduccionService {
                         "El producto no existe"
                 ));
 
+        Formula formula = formulaRepository.findById(
+                request.getProductoId()
+        ).orElseThrow(() ->
+                new RuntimeException(
+                        "El producto no existe"
+                ));
+
         Produccion produccion =
                 produccionMapper.toEntity(
                         request,
-                        producto
+                        producto,
+                        formula
                 );
 
         produccion =
                 produccionRepository.save(produccion);
 
+        logService.guardar(
+                TipoEvento.REGISTRO_INFORMACION.name(),
+                "se ha registrado una producion para "+producto.getNombre() + " con la formula "+formula.getNombre(),
+                objectMapper.writeValueAsString(produccionMapper.toResponse(produccion))
+                );
         return produccionMapper.toResponse(produccion);
     }
 
@@ -101,7 +132,7 @@ public class ProduccionService {
     public ProduccionResponse cambiarEstado(
             Integer id,
             String estado
-    ) {
+    ) throws JsonProcessingException {
 
         Produccion produccion =
                 produccionRepository.findById(id)
@@ -110,11 +141,35 @@ public class ProduccionService {
                                         "La producción no existe"
                                 ));
 
+        //CANCELADO
+        if (Objects.equals(produccion.getEstado(), ProducionEstado.TERMINADO.name()) || Objects.equals(produccion.getEstado(), ProducionEstado.CANCELADO.name()) ){
+            throw new ConflictoException("No se puede cambiar de estado a una producion "+produccion.getEstado());
+        }
         produccion.setEstado(estado);
 
         produccion =
                 produccionRepository.save(produccion);
+        //MODIFICAR SALIDAS DE INVENTARIO
 
+        Produccion finalProduccion = produccion;
+        produccion.getFormula().getDetalles().forEach(d->{
+            MovimientoInventarioRequest mov=new MovimientoInventarioRequest();
+            mov.setInventarioId(d.getMateriaPrima().getInventario().getId());
+            mov.setTipo(TipoMoviento.SALIDA.name());
+            mov.setCantidad(d.getCantidad().multiply(BigDecimal.valueOf(finalProduccion.getCantidad())));
+            mov.setMotivo("por la creacion de "+ finalProduccion.getProducto().getNombre());
+
+            try {
+                movimientoInventarioService.crear(mov);
+            } catch (JsonProcessingException e) {
+                throw new RuntimeException(e);
+            }
+        });
+        logService.guardar(
+                TipoEvento.ACTUALIZACION_INFORMACION.name(),
+                "se ha cambiado el estado de la producion",
+                objectMapper.writeValueAsString(produccionMapper.toResponse(produccion))
+        );
         return produccionMapper.toResponse(produccion);
     }
 

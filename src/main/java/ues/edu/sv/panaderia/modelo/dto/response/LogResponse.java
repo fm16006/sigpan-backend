@@ -21,4 +21,6 @@ public class LogResponse {
     private String mensaje;
 
     private LocalDateTime fecha;
+
+    private String valor;
 }

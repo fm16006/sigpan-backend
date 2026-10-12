@@ -1,8 +1,11 @@
 package ues.edu.sv.panaderia.service;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import ues.edu.sv.panaderia.config.TipoEvento;
 import ues.edu.sv.panaderia.excepcion.RecursoNoEncontradoException;
 import ues.edu.sv.panaderia.excepcion.SolicitudInvalidaException;
 import ues.edu.sv.panaderia.modelo.dto.request.LineaVentaRequest;
@@ -42,9 +45,11 @@ public class VentaService {
     private final VentaDetalleRepository ventaDetalleRepository;
     private final VentaDetalleMapper ventaDetalleMapper;
     private final ProductoRepository productoRepository;
+    private final LogService logService;
+    private final ObjectMapper objectMapper;
 
     @Transactional
-    public VentaResponse crear(VentaRequest request) {
+    public VentaResponse crear(VentaRequest request) throws JsonProcessingException {
 
         Usuario usuario = null;
 
@@ -57,7 +62,9 @@ public class VentaService {
         Venta venta = ventaMapper.toEntity(request, usuario);
 
         venta = ventaRepository.save(venta);
-
+        logService.guardar(TipoEvento.REGISTRO_INFORMACION.name(),
+                "se ha registrado una nueva venta",
+                objectMapper.writeValueAsString(ventaMapper.toResponse(venta)));
         return ventaMapper.toResponse(venta);
     }
 
@@ -111,7 +118,7 @@ public class VentaService {
     public VentaResponse cambiarEstado(
             Integer id,
             String estado
-    ) {
+    ) throws JsonProcessingException {
 
         Venta venta = ventaRepository.findById(id)
                 .orElseThrow(() ->
@@ -120,7 +127,9 @@ public class VentaService {
         venta.setEstado(estado);
 
         venta = ventaRepository.save(venta);
-
+        logService.guardar(TipoEvento.ACTUALIZACION_INFORMACION.name(),
+                "se ha actualizado el estado de venta " ,
+                objectMapper.writeValueAsString(ventaMapper.toResponse(venta)));
         return ventaMapper.toResponse(venta);
     }
 
@@ -155,7 +164,7 @@ public class VentaService {
     }
 
     @Transactional
-    public VentaResponse cambiarEstadoPedido(Integer id, String estado) {
+    public VentaResponse cambiarEstadoPedido(Integer id, String estado) throws JsonProcessingException {
 
         if (!ESTADOS_PEDIDO.contains(estado)) {
             throw new SolicitudInvalidaException("Estado no valido: " + estado);
@@ -165,7 +174,9 @@ public class VentaService {
                 .orElseThrow(() -> new RecursoNoEncontradoException("La venta no existe."));
 
         venta.setEstado(estado);
-
+        logService.guardar(TipoEvento.ACTUALIZACION_INFORMACION.name(),
+                "se ha actualizado el estado de venta " ,
+                objectMapper.writeValueAsString(ventaMapper.toResponse(venta)));
         return conDetalles(venta);
     }
 

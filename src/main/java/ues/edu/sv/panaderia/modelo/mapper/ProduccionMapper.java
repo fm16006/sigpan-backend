@@ -3,6 +3,7 @@ package ues.edu.sv.panaderia.modelo.mapper;
 import org.springframework.stereotype.Component;
 import ues.edu.sv.panaderia.modelo.dto.request.ProduccionRequest;
 import ues.edu.sv.panaderia.modelo.dto.response.ProduccionResponse;
+import ues.edu.sv.panaderia.modelo.entity.Formula;
 import ues.edu.sv.panaderia.modelo.entity.Producto;
 import ues.edu.sv.panaderia.modelo.entity.Produccion;
 
@@ -11,11 +12,13 @@ public class ProduccionMapper {
 
     public Produccion toEntity(
             ProduccionRequest request,
-            Producto producto
+            Producto producto,
+            Formula formula
     ) {
 
         return Produccion.builder()
                 .producto(producto)
+                .formula(formula)
                 .cantidad(request.getCantidad())
                 .comentario(request.getComentario())
                 .build();
@@ -33,6 +36,8 @@ public class ProduccionMapper {
                 .producto(
                         produccion.getProducto().getNombre()
                 )
+                .formulaId(produccion.getFormula().getId())
+                .formula(produccion.getFormula().getNombre())
                 .cantidad(produccion.getCantidad())
                 .estado(produccion.getEstado())
                 .fecha(produccion.getFecha())

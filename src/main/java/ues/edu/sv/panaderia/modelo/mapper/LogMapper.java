@@ -20,6 +20,7 @@ public class LogMapper {
                 .evento(evento)
                 .usuario(usuario)
                 .mensaje(request.getMensaje())
+                .valor(request.getValor())
                 .build();
     }
 
@@ -30,6 +31,7 @@ public class LogMapper {
                 .eventoTitulo(log.getEvento().getTitulo())
                 .usuarioId(log.getUsuario().getId())
                 .mensaje(log.getMensaje())
+                .valor(log.getValor())
                 .fecha(log.getFecha())
                 .build();
     }

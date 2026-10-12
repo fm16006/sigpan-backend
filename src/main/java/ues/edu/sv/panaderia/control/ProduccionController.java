@@ -1,5 +1,6 @@
 package ues.edu.sv.panaderia.control;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
@@ -27,7 +28,12 @@ public class ProduccionController {
 
     @Operation(
             summary = "Crear producción",
-            description = "Registra una nueva producción de un producto"
+            description = "Registra una nueva producción de un producto" +
+                    "Estado permitidos" +
+                    "1. CREADO(Estado inicial),\n" +
+                    "2. PRODUCION(se esta realizando),\n" +
+                    "3. TERMINADO(producion se ha realizado),\n" +
+                    "4. CANCELADO(producion no ha entrado en producion o se ha cancelado),"
     )
     @ApiResponses({
             @ApiResponse(
@@ -46,7 +52,7 @@ public class ProduccionController {
     @PostMapping
     public ResponseEntity<ProduccionResponse> crear(
             @RequestBody ProduccionRequest request
-    ) {
+    ) throws JsonProcessingException {
 
         return ResponseEntity
                 .status(HttpStatus.CREATED)
@@ -163,7 +169,7 @@ public class ProduccionController {
     public ResponseEntity<ProduccionResponse> cambiarEstado(
             @PathVariable Integer id,
             @RequestParam String estado
-    ) {
+    ) throws JsonProcessingException {
 
         return ResponseEntity.ok(
                 produccionService.cambiarEstado(id, estado)
