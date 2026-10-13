@@ -10,6 +10,8 @@ import ues.edu.sv.panaderia.modelo.entity.InventarioProducto;
 import ues.edu.sv.panaderia.modelo.entity.MovimientoInventario;
 import ues.edu.sv.panaderia.modelo.entity.MovimientoProducto;
 
+import java.math.BigDecimal;
+
 @Component
 public class MovimientoInventarioMapper {
 
@@ -23,6 +25,7 @@ public class MovimientoInventarioMapper {
                 .tipo(request.getTipo())
                 .cantidad(request.getCantidad())
                 .motivo(request.getMotivo())
+                .costoInicial(request.getCostoInicial())
                 .build();
     }
 
@@ -49,6 +52,8 @@ public class MovimientoInventarioMapper {
                 .cantidad(movimiento.getCantidad())
                 .fecha(movimiento.getFecha())
                 .motivo(movimiento.getMotivo())
+                .costoInicial(movimiento.getCostoInicial())
+                .costoFinal(movimiento.getCostoFinal())
                 .build();
     }
 
@@ -62,6 +67,7 @@ public class MovimientoInventarioMapper {
                 .tipo(request.getTipo())
                 .cantidad(request.getCantidad())
                 .motivo(request.getMotivo())
+                .costoInicial(request.getCostoInicial())
                 .build();
     }
 
@@ -88,6 +94,8 @@ public class MovimientoInventarioMapper {
                 .cantidad(movimiento.getCantidad())
                 .fecha(movimiento.getFecha())
                 .motivo(movimiento.getMotivo())
+                .costoInicial(movimiento.getCostoInicial())
+                .costoFinal(movimiento.getCostoFinal())
                 .build();
     }
 }

@@ -147,9 +147,6 @@ public class InventarioMateriaPrimaService {
             );
         }
 
-        inventario.setCantidadMinima(
-                request.getCantidadMinima()
-        );
 
         inventario.setFechaActualizacion(
                 LocalDateTime.now()

@@ -77,7 +77,7 @@ public class UsuarioService {
         if (!creadoPorAdmin) {
             enviarCorreoVerificacion(usuario);
         }
-        logService.guardar(TipoEvento.REGISTRO_INFORMACION.name(), "Se creo un nuevo usuario",objectMapper.writeValueAsString(usuario));
+        logService.guardar(TipoEvento.REGISTRO_INFORMACION.name(), "Se creo un nuevo usuario",objectMapper.writeValueAsString(usuarioMapper.toResponse(usuario)));
         return usuarioMapper.toResponse(usuario);
     }
 
@@ -177,7 +177,7 @@ public class UsuarioService {
 
         usuario = usuarioRepository.save(usuario);
 
-        logService.guardar(TipoEvento.ACTUALIZACION_INFORMACION.name(), "Se actualizo un usuario",objectMapper.writeValueAsString(usuario));
+        logService.guardar(TipoEvento.ACTUALIZACION_INFORMACION.name(), "Se actualizo un usuario",objectMapper.writeValueAsString(usuarioMapper.toResponse(usuario)));
         return usuarioMapper.toResponse(usuario);
     }
 
@@ -196,7 +196,7 @@ public class UsuarioService {
 
         tokenVerificacionRepository.deleteByUsuario(usuario);
         tokenRefrescoRepository.deleteByUsuario(usuario);
-        logService.guardar(TipoEvento.ELIMINAR_INFORMACION.name(), "Se elimino un usuario",objectMapper.writeValueAsString(usuario));
+        logService.guardar(TipoEvento.ELIMINAR_INFORMACION.name(), "Se elimino un usuario",objectMapper.writeValueAsString(usuarioMapper.toResponse(usuario)));
         usuarioRepository.delete(usuario);
     }
 

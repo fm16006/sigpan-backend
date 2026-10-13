@@ -154,10 +154,6 @@ public class InventarioProductoService {
             );
         }
 
-        inventario.setCantidadMinima(
-                request.getCantidadMinima()
-        );
-
         inventario.setFechaActualizacion(
                 LocalDateTime.now()
         );

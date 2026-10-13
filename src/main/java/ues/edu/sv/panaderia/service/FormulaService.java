@@ -50,7 +50,7 @@ public class FormulaService {
         );
 
         formula = formulaRepository.save(formula);
-        logService.guardar(TipoEvento.REGISTRO_INFORMACION.name(), "se ha creado una nueva formula",objectMapper.writeValueAsString(formula));
+        logService.guardar(TipoEvento.REGISTRO_INFORMACION.name(), "se ha creado una nueva formula",objectMapper.writeValueAsString(formulaMapper.toResponse(formula)));
         return formulaMapper.toResponse(formula);
     }
 
@@ -112,7 +112,7 @@ public class FormulaService {
         );
 
         formula = formulaRepository.save(formula);
-        logService.guardar(TipoEvento.ACTUALIZACION_INFORMACION.name(), "se ha modificado una formula",objectMapper.writeValueAsString(formula));
+        logService.guardar(TipoEvento.ACTUALIZACION_INFORMACION.name(), "se ha modificado una formula",objectMapper.writeValueAsString(formulaMapper.toResponse(formula)));
         return formulaMapper.toResponse(formula);
     }
 
@@ -123,7 +123,7 @@ public class FormulaService {
                 .orElseThrow(() -> new RuntimeException(
                         "La fórmula no existe"
                 ));
-        logService.guardar(TipoEvento.ELIMINAR_INFORMACION.name(), "se ha eliminado una formula",objectMapper.writeValueAsString(formula));
+        logService.guardar(TipoEvento.ELIMINAR_INFORMACION.name(), "se ha eliminado una formula",objectMapper.writeValueAsString(formulaMapper.toResponse(formula)));
         formulaRepository.delete(formula);
     }
 }

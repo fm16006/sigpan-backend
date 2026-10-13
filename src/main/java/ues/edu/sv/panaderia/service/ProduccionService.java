@@ -3,6 +3,7 @@ package ues.edu.sv.panaderia.service;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import ues.edu.sv.panaderia.config.ProducionEstado;
@@ -10,19 +11,18 @@ import ues.edu.sv.panaderia.config.TipoEvento;
 import ues.edu.sv.panaderia.config.TipoMoviento;
 import ues.edu.sv.panaderia.excepcion.ConflictoException;
 import ues.edu.sv.panaderia.modelo.dto.request.MovimientoInventarioRequest;
+import ues.edu.sv.panaderia.modelo.dto.request.MovimientoProductoRequest;
 import ues.edu.sv.panaderia.modelo.dto.request.ProduccionRequest;
 import ues.edu.sv.panaderia.modelo.dto.response.FormulaResponse;
+import ues.edu.sv.panaderia.modelo.dto.response.MovimientoInventarioResponse;
 import ues.edu.sv.panaderia.modelo.dto.response.ProduccionResponse;
-import ues.edu.sv.panaderia.modelo.entity.Formula;
-import ues.edu.sv.panaderia.modelo.entity.Producto;
-import ues.edu.sv.panaderia.modelo.entity.Produccion;
+import ues.edu.sv.panaderia.modelo.entity.*;
 import ues.edu.sv.panaderia.modelo.mapper.MovimientoInventarioMapper;
 import ues.edu.sv.panaderia.modelo.mapper.ProduccionMapper;
-import ues.edu.sv.panaderia.repository.FormulaRepository;
-import ues.edu.sv.panaderia.repository.ProductoRepository;
-import ues.edu.sv.panaderia.repository.ProduccionRepository;
+import ues.edu.sv.panaderia.repository.*;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.List;
 import java.util.Objects;
 
@@ -32,9 +32,9 @@ public class ProduccionService {
 
     private final ProduccionRepository produccionRepository;
     private final ProductoRepository productoRepository;
+    private final MovimientoInventarioRepository movimientoInventarioRepository;
     private final FormulaRepository formulaRepository;
     private final MovimientoInventarioService movimientoInventarioService;
-    private final MovimientoInventarioMapper movimientoInventarioMapper;
     private final ProduccionMapper produccionMapper;
     private final LogService logService;
     private final ObjectMapper objectMapper;
@@ -44,7 +44,6 @@ public class ProduccionService {
 
         if (request.getCantidad() == null ||
                 request.getCantidad() <= 0) {
-
             throw new RuntimeException(
                     "La cantidad debe ser mayor que cero"
             );
@@ -58,10 +57,10 @@ public class ProduccionService {
                 ));
 
         Formula formula = formulaRepository.findById(
-                request.getProductoId()
+                request.getFormulaId()
         ).orElseThrow(() ->
                 new RuntimeException(
-                        "El producto no existe"
+                        "La formula no existe"
                 ));
 
         Produccion produccion =
@@ -149,8 +148,7 @@ public class ProduccionService {
 
         produccion =
                 produccionRepository.save(produccion);
-        //MODIFICAR SALIDAS DE INVENTARIO
-
+        //MODIFICAR SALIDAS DE INVENTARIO DE INVENTARIO
         Produccion finalProduccion = produccion;
         produccion.getFormula().getDetalles().forEach(d->{
             MovimientoInventarioRequest mov=new MovimientoInventarioRequest();
@@ -165,6 +163,15 @@ public class ProduccionService {
                 throw new RuntimeException(e);
             }
         });
+        //MODIFICAR ENTRADAS DE INVENTARIO DE PRODUCTO
+        MovimientoProductoRequest req=new MovimientoProductoRequest();
+        req.setInventarioId(produccion.getProducto().getInventario().getId());
+        req.setTipo("ENTRADA");
+        req.setCantidad(BigDecimal.valueOf(produccion.getCantidad()).multiply(produccion.getFormula().getCantidadProduccion()));
+        req.setMotivo("Producion");
+        req.setCostoInicial(calculoDeCosto(produccion.getFormula()));
+
+        movimientoInventarioService.crear(req);
         logService.guardar(
                 TipoEvento.ACTUALIZACION_INFORMACION.name(),
                 "se ha cambiado el estado de la producion",
@@ -184,5 +191,37 @@ public class ProduccionService {
                                 ));
 
         produccionRepository.delete(produccion);
+    }
+
+    protected BigDecimal calculoDeCosto(Formula formula) {
+
+        BigDecimal costo = BigDecimal.ZERO;
+
+        for (var d : formula.getDetalles()) {
+
+            System.out.println(d.getMateriaPrima().getNombre());
+            MovimientoInventario mov = movimientoInventarioRepository
+                    .findLastMovimientoByInventarioId(
+                            d.getMateriaPrima().getInventario().getId(),
+                            PageRequest.of(0, 1)
+                    )
+                    .stream()
+                    .findFirst()
+                    .orElse(null);
+
+
+            BigDecimal costoPorMateriaPrima=mov.getCostoFinal();
+            System.out.println("ID inventario: " + d.getMateriaPrima().getInventario().getId());
+            System.out.println("Costo final: " + costoPorMateriaPrima);
+
+            BigDecimal materiaNecesaria = d.getCantidad();
+
+            BigDecimal costoMateriaPrima = materiaNecesaria
+                    .multiply(costoPorMateriaPrima);
+
+            costo = costo.add(costoMateriaPrima);
+        }
+        costo= costo.divide(formula.getCantidadProduccion(),4, RoundingMode.HALF_UP);
+        return costo;
     }
 }

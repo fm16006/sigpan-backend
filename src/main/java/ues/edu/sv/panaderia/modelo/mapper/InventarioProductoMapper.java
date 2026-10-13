@@ -20,7 +20,6 @@ public class InventarioProductoMapper {
 
         return InventarioProducto.builder()
                 .producto(producto)
-                .cantidadMinima(request.getCantidadMinima())
                 .build();
     }
 
@@ -38,9 +37,6 @@ public class InventarioProductoMapper {
                 )
                 .cantidad(
                         inventario.getCantidad()
-                )
-                .cantidadMinima(
-                        inventario.getCantidadMinima()
                 )
                 .fechaActualizacion(
                         inventario.getFechaActualizacion()

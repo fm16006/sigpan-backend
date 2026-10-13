@@ -3,6 +3,7 @@ package ues.edu.sv.panaderia.service;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import ues.edu.sv.panaderia.config.TipoEvento;
@@ -21,6 +22,7 @@ import ues.edu.sv.panaderia.repository.MovimientoInventarioRepository;
 import ues.edu.sv.panaderia.repository.MovimientoProductoRepository;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -106,18 +108,50 @@ public class MovimientoInventarioService {
                 LocalDateTime.now()
         );
 
-        MovimientoInventario movimiento=mapper.toEntity(
+        MovimientoInventario movimiento = mapper.toEntity(
                 request,
                 inventario
         );
+        //calcular el costo
+
+        MovimientoInventario ultimo = movimientoRepository
+                .findLastMovimientoByInventarioId(
+                        inventario.getId(),
+                        PageRequest.of(0, 1)
+                )
+                .stream()
+                .findFirst()
+                .orElse(null);
+
+        if (ultimo != null && request.getTipo().equals("ENTRADA")) {
+            //unidades y costo final del ultimo
+            BigDecimal cantidadAnterior = ultimo.getCantidad();
+            BigDecimal costoFinalAnterior = ultimo.getCostoFinal();
+
+            BigDecimal constoFinalActual = BigDecimal.ZERO;
+            if (!inventario.getCantidad().equals(BigDecimal.ZERO)) {
+                constoFinalActual = costoFinalAnterior.multiply(cantidadAnterior)
+                        .add(movimiento.getCostoInicial().multiply(movimiento.getCantidad()))
+                        .divide(cantidadAnterior.add(movimiento.getCantidad()), 4,
+                                RoundingMode.HALF_UP);
+            }
+
+            movimiento.setCostoFinal(constoFinalActual);
+        } else if (ultimo != null && request.getTipo().equals("SALIDA")) {
+            movimiento.setCostoInicial(ultimo.getCostoFinal());
+            movimiento.setCostoFinal(ultimo.getCostoFinal());
+        }else{
+            movimiento.setCostoFinal(movimiento.getCostoInicial());
+        }
+
+
         movimientoRepository.save(
                 movimiento
         );
-
         inventarioRepository.save(inventario);
 
         logService.guardar(TipoEvento.REGISTRO_INFORMACION.name()
-                , "se ha hecho "+movimiento.getTipo()+"para "+inventario.getMateriaPrima().getNombre()
+                , "se ha hecho " + movimiento.getTipo() + "para " + inventario.getMateriaPrima().getNombre()
                 , objectMapper.writeValueAsString(mapper.toResponse(movimiento))
         );
         return mapper.toResponse(movimiento);
@@ -243,10 +277,41 @@ public class MovimientoInventarioService {
                 LocalDateTime.now()
         );
 
-        MovimientoProducto movimiento= mapper.toEntity(
+        MovimientoProducto movimiento = mapper.toEntity(
                 request,
                 inventario
         );
+
+        //calcular el costo
+        MovimientoInventario ultimo = movimientoProductoRepository
+                .findLastMovimientoByInventarioId(
+                        inventario.getId(),
+                        PageRequest.of(0, 1)
+                )
+                .stream()
+                .findFirst()
+                .orElse(null);
+
+        if (ultimo != null && request.getTipo().equals("ENTRADA")) {
+            //unidades y costo final del ultimo
+            BigDecimal cantidadAnterior = ultimo.getCantidad();
+            BigDecimal costoFinalAnterior = ultimo.getCostoFinal();
+
+            BigDecimal constoFinalActual = BigDecimal.ZERO;
+            if (!inventario.getCantidad().equals(BigDecimal.ZERO)) {
+                constoFinalActual = costoFinalAnterior.multiply(cantidadAnterior)
+                        .add(movimiento.getCostoInicial().multiply(movimiento.getCantidad()))
+                        .divide(cantidadAnterior.add(movimiento.getCantidad()), 4,
+                                RoundingMode.HALF_UP);
+            }
+
+            movimiento.setCostoFinal(constoFinalActual);
+        } else if (ultimo != null && request.getTipo().equals("SALIDA")) {
+            movimiento.setCostoInicial(ultimo.getCostoFinal());
+            movimiento.setCostoFinal(ultimo.getCostoFinal());
+        }else{
+            movimiento.setCostoFinal(movimiento.getCostoInicial());
+        }
 
         movimientoProductoRepository.save(
                 movimiento
@@ -255,7 +320,7 @@ public class MovimientoInventarioService {
         inventarioProductoRepository.save(inventario);
 
         logService.guardar(TipoEvento.REGISTRO_INFORMACION.name()
-                , "se ha hecho "+movimiento.getTipo()+"para "+inventario.getProducto().getNombre()
+                , "se ha hecho " + movimiento.getTipo() + "para " + inventario.getProducto().getNombre()
                 , objectMapper.writeValueAsString(mapper.toResponse(movimiento))
         );
         return mapper.toResponse(movimiento);

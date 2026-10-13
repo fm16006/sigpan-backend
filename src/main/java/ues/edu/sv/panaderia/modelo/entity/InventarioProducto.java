@@ -29,9 +29,6 @@ public class InventarioProducto {
     @Builder.Default
     private BigDecimal cantidad = BigDecimal.ZERO;
 
-    @Column(nullable = false, precision = 10, scale = 3)
-    @Builder.Default
-    private BigDecimal cantidadMinima = BigDecimal.ZERO;
 
     @Column(nullable = false)
     @Builder.Default

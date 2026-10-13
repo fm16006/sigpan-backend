@@ -2,6 +2,7 @@ package ues.edu.sv.panaderia.modelo.entity;
 
 import jakarta.persistence.*;
 import lombok.*;
+import org.hibernate.annotations.ColumnDefault;
 
 import java.math.BigDecimal;
 
@@ -26,6 +27,14 @@ public class MateriaPrima {
 
     @Column(name = "descripcion", nullable = false)
     private String descripcion;
+
+    @Column(name = "stock_minimo", nullable = false)
+    @Builder.Default
+    private Integer stockMinimo = 0;
+
+    @Column(name = "stock", nullable = false)
+    @Builder.Default
+    private Integer stock = 0;
 
     @Column(precision = 10, scale = 2)
     @Builder.Default

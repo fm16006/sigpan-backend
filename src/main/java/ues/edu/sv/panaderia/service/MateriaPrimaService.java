@@ -12,6 +12,7 @@ import ues.edu.sv.panaderia.modelo.entity.MateriaPrima;
 import ues.edu.sv.panaderia.modelo.mapper.MateriaPrimaMapper;
 import ues.edu.sv.panaderia.repository.MateriaPrimaRepository;
 
+import java.math.BigDecimal;
 import java.util.List;
 
 @Service
@@ -33,7 +34,7 @@ public class MateriaPrimaService {
 
         materiaPrima =
                 materiaPrimaRepository.save(materiaPrima);
-        logService.guardar(TipoEvento.REGISTRO_INFORMACION.name(), "se creo un nuevo registro de materia prima",objectMapper.writeValueAsString(materiaPrima));
+        logService.guardar(TipoEvento.REGISTRO_INFORMACION.name(), "se creo un nuevo registro de materia prima",objectMapper.writeValueAsString(materiaPrimaMapper.toResponse(materiaPrima)));
         return materiaPrimaMapper.toResponse(materiaPrima);
     }
 
@@ -77,11 +78,14 @@ public class MateriaPrimaService {
                 .stream()
                 .filter(materiaPrima ->
                         materiaPrima.getActivo()
-                                && materiaPrima.getInventario().getCantidad().compareTo(materiaPrima.getInventario().getCantidadMinima()) <= 0
+                                && materiaPrima.getInventario() != null
+                                && materiaPrima.getInventario().getCantidad()
+                                .compareTo(BigDecimal.valueOf(materiaPrima.getStockMinimo())) <= 0
                 )
                 .map(materiaPrimaMapper::toResponse)
                 .toList();
     }
+
 
     @Transactional
     public MateriaPrimaResponse actualizar(
@@ -102,7 +106,7 @@ public class MateriaPrimaService {
 
         materiaPrima =
                 materiaPrimaRepository.save(materiaPrima);
-        logService.guardar(TipoEvento.ACTUALIZACION_INFORMACION.name(), "se actualizo una materia prima",objectMapper.writeValueAsString(materiaPrima));
+        logService.guardar(TipoEvento.ACTUALIZACION_INFORMACION.name(), "se actualizo una materia prima",objectMapper.writeValueAsString(materiaPrimaMapper.toResponse(materiaPrima)));
         return materiaPrimaMapper.toResponse(materiaPrima);
     }
 
@@ -114,7 +118,7 @@ public class MateriaPrimaService {
                         .orElseThrow(() -> new RuntimeException(
                                 "La materia prima no existe"
                         ));
-        logService.guardar(TipoEvento.ELIMINAR_INFORMACION.name(), "se elimino una materia prima",objectMapper.writeValueAsString(materiaPrima));
+        logService.guardar(TipoEvento.ELIMINAR_INFORMACION.name(), "se elimino una materia prima",objectMapper.writeValueAsString(materiaPrimaMapper.toResponse(materiaPrima)));
         materiaPrimaRepository.delete(materiaPrima);
     }
 }

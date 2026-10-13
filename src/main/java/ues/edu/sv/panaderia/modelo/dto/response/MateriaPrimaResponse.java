@@ -26,5 +26,8 @@ public class MateriaPrimaResponse {
     private BigDecimal precio;
 
     private Boolean activo;
+
+    private Integer stockMinimo;
+
 }
 

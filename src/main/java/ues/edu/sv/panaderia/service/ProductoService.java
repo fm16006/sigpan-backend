@@ -42,7 +42,7 @@ public class ProductoService {
         Producto producto = productoMapper.toEntity(request, categoria);
 
         producto = productoRepository.save(producto);
-        logService.guardar(TipoEvento.REGISTRO_INFORMACION.name(), "Se creo un nuevo producto", objectMapper.writeValueAsString(producto));
+        logService.guardar(TipoEvento.REGISTRO_INFORMACION.name(), "Se creo un nuevo producto", objectMapper.writeValueAsString(productoMapper.toResponse(producto)));
         return productoMapper.toResponse(producto);
     }
 
@@ -120,7 +120,7 @@ public class ProductoService {
         );
 
         producto = productoRepository.save(producto);
-        logService.guardar(TipoEvento.ACTUALIZACION_INFORMACION.name(), "Se actualizo un  producto", objectMapper.writeValueAsString(producto));
+        logService.guardar(TipoEvento.ACTUALIZACION_INFORMACION.name(), "Se actualizo un  producto", objectMapper.writeValueAsString(productoMapper.toResponse(producto)));
         return productoMapper.toResponse(producto);
     }
 
@@ -131,7 +131,7 @@ public class ProductoService {
                 .orElseThrow(() -> new RuntimeException(
                         "El producto no existe"
                 ));
-        logService.guardar(TipoEvento.ACTUALIZACION_INFORMACION.name(), "Se elimino un  producto", objectMapper.writeValueAsString(producto));
+        logService.guardar(TipoEvento.ACTUALIZACION_INFORMACION.name(), "Se elimino un  producto", objectMapper.writeValueAsString(productoMapper.toResponse(producto)));
         productoRepository.delete(producto);
     }
 }

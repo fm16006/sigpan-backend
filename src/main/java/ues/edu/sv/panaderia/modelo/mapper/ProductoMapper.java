@@ -21,6 +21,7 @@ public class ProductoMapper {
                 .precio(request.getPrecio())
                 .categoria(categoria)
                 .activo(true)
+                .stockMinimo(request.getStockMinimo())
                 .build();
     }
 
@@ -34,6 +35,7 @@ public class ProductoMapper {
         producto.setDescripcion(request.getDescripcion());
         producto.setPrecio(request.getPrecio());
         producto.setCategoria(categoria);
+        producto.setStock(request.getStockMinimo());
     }
 
     public ProductoResponse toResponse(Producto producto) {
@@ -47,6 +49,7 @@ public class ProductoMapper {
                 .categoria(producto.getCategoria().getNombre())
                 .activo(producto.getActivo())
                 .imagenUrl(producto.getImagenUrl())
+                .stockMinimo(producto.getStockMinimo())
                 .build();
     }
 
@@ -62,6 +65,7 @@ public class ProductoMapper {
                 .activo(producto.getActivo())
                 .imagenUrl(producto.getImagenUrl())
                 .disponible(inventarioProducto.getCantidad().intValue())
+                . stockMinimo(producto.getStockMinimo())
                 .build();
     }
 }

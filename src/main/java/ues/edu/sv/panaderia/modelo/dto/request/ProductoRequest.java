@@ -22,5 +22,7 @@ public class ProductoRequest {
     private BigDecimal precio;
 
     private Integer categoriaId;
+
+    private Integer stockMinimo;
 }
 

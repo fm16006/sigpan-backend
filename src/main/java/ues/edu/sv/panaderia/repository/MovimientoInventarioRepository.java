@@ -1,9 +1,11 @@
 package ues.edu.sv.panaderia.repository;
 
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import ues.edu.sv.panaderia.modelo.entity.MovimientoInventario;
-
+import java.math.BigDecimal;
 import java.util.List;
 
 public interface MovimientoInventarioRepository
@@ -21,4 +23,16 @@ public interface MovimientoInventarioRepository
     List<MovimientoInventario> findByMateriaPrima(
             Integer inventarioId
     );
+
+    @Query("""
+    SELECT m
+    FROM MovimientoInventario m
+    WHERE m.inventario.id = :inventarioId
+    ORDER BY m.fecha DESC, m.id DESC
+    """)
+    List<MovimientoInventario> findLastMovimientoByInventarioId(
+            @Param("inventarioId") Integer inventarioId,
+            Pageable pageable
+    );
+
 }

@@ -21,7 +21,7 @@ public class RolService {
 
     private final RolRepository rolRepository;
     private final RolMapper rolMapper;
-    private final LogService rolService;
+    private final LogService logService;
     private final ObjectMapper objectMapper;
 
 
@@ -34,7 +34,7 @@ public class RolService {
         Rol rol = rolMapper.toEntity(request);
 
         rol = rolRepository.save(rol);
-        rolService.guardar(TipoEvento.REGISTRO_INFORMACION.name(),"rol creado",objectMapper.writeValueAsString(rol));
+        logService.guardar(TipoEvento.REGISTRO_INFORMACION.name(),"rol creado",objectMapper.writeValueAsString(rolMapper.toResponse(rol)));
         return rolMapper.toResponse(rol);
     }
 
@@ -87,7 +87,7 @@ public class RolService {
         rolMapper.updateEntity(rol, request);
 
         rol = rolRepository.save(rol);
-        rolService.guardar(TipoEvento.ACTUALIZACION_INFORMACION.name(),"rol actualizado",objectMapper.writeValueAsString(rol));
+        logService.guardar(TipoEvento.ACTUALIZACION_INFORMACION.name(),"rol actualizado",objectMapper.writeValueAsString(rolMapper.toResponse(rol)));
         return rolMapper.toResponse(rol);
     }
 
@@ -103,7 +103,7 @@ public class RolService {
                 .orElseThrow(() -> new RuntimeException(
                         "El rol no existe"
                 ));
-        rolService.guardar(TipoEvento.ELIMINAR_INFORMACION.name(),"rol eliminado",objectMapper.writeValueAsString(rol));
+        logService.guardar(TipoEvento.ELIMINAR_INFORMACION.name(),"rol eliminado",objectMapper.writeValueAsString(rolMapper.toResponse(rol)));
         rolRepository.delete(rol);
     }
 }

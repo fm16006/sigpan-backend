@@ -29,7 +29,7 @@ public class CategoriaService {
         Categoria categoria = categoriaMapper.toEntity(request);
 
         categoria = categoriaRepository.save(categoria);
-        logService.guardar(TipoEvento.REGISTRO_INFORMACION.name(), "se creo una nueva categoria", objectMapper.writeValueAsString(categoria));
+        logService.guardar(TipoEvento.REGISTRO_INFORMACION.name(), "se creo una nueva categoria", objectMapper.writeValueAsString(categoriaMapper.toResponse(categoria)));
         return categoriaMapper.toResponse(categoria);
     }
 
@@ -67,7 +67,7 @@ public class CategoriaService {
         categoriaMapper.updateEntity(categoria, request);
 
         categoria = categoriaRepository.save(categoria);
-        logService.guardar(TipoEvento.ACTUALIZACION_INFORMACION.name(), "se actualizo una categoria", objectMapper.writeValueAsString(categoria));
+        logService.guardar(TipoEvento.ACTUALIZACION_INFORMACION.name(), "se actualizo una categoria", objectMapper.writeValueAsString(categoriaMapper.toResponse(categoria)));
         return categoriaMapper.toResponse(categoria);
     }
 
@@ -78,7 +78,7 @@ public class CategoriaService {
                 .orElseThrow(() -> new RuntimeException(
                         "La categoría no existe"
                 ));
-        logService.guardar(TipoEvento.ELIMINAR_INFORMACION.name(), "se elimino una categoria", objectMapper.writeValueAsString(categoria));
+        logService.guardar(TipoEvento.ELIMINAR_INFORMACION.name(), "se elimino una categoria", objectMapper.writeValueAsString(categoriaMapper.toResponse(categoria)));
         categoriaRepository.delete(categoria);
     }
 }

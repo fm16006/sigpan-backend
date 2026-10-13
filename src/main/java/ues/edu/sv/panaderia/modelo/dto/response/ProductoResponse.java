@@ -32,4 +32,6 @@ public class ProductoResponse {
     private String imagenUrl;
 
     private Integer disponible;
+
+    private Integer stockMinimo;
 }

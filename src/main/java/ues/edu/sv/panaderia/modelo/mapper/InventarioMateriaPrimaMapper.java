@@ -16,7 +16,6 @@ public class InventarioMateriaPrimaMapper {
 
         return InventarioMateriaPrima.builder()
                 .materiaPrima(materiaPrima)
-                .cantidadMinima(request.getCantidadMinima())
                 .build();
     }
 
@@ -34,9 +33,6 @@ public class InventarioMateriaPrimaMapper {
                 )
                 .cantidad(
                         inventario.getCantidad()
-                )
-                .cantidadMinima(
-                        inventario.getCantidadMinima()
                 )
                 .fechaActualizacion(
                         inventario.getFechaActualizacion()

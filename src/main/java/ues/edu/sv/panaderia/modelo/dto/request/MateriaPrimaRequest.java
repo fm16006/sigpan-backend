@@ -1,5 +1,6 @@
 package ues.edu.sv.panaderia.modelo.dto.request;
 
+import jakarta.persistence.Column;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
@@ -22,5 +23,7 @@ public class MateriaPrimaRequest {
     private String unidadMedida;
 
     private BigDecimal precio;
+
+    private Integer stockMinimo;
 }
 

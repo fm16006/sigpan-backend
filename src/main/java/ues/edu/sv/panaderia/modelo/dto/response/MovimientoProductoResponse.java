@@ -27,4 +27,8 @@ public class MovimientoProductoResponse {
     private LocalDateTime fecha;
 
     private String motivo;
+
+    private  BigDecimal costoInicial;
+
+    private  BigDecimal costoFinal;
 }

@@ -18,4 +18,7 @@ public class MovimientoInventarioRequest {
     private BigDecimal cantidad;
 
     private String motivo;
+
+    private  BigDecimal costoInicial;
+
 }

@@ -53,7 +53,8 @@ public class FormulaDetalleService {
         );
 
         detalle = formulaDetalleRepository.save(detalle);
-        logService.guardar(TipoEvento.REGISTRO_INFORMACION.name(), "se ha agregado informacion a la formula "+formula.getNombre(),objectMapper.writeValueAsString(formulaDetalleMapper.toResponse(detalle)));
+        logService.guardar(TipoEvento.REGISTRO_INFORMACION.name(), "se ha agregado informacion a la formula "+formula.getNombre(),
+                objectMapper.writeValueAsString(formulaDetalleMapper.toResponse(detalle)));
         return formulaDetalleMapper.toResponse(detalle);
     }
 

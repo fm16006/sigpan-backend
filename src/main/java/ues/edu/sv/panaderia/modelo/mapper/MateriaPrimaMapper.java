@@ -16,6 +16,7 @@ public class MateriaPrimaMapper {
                 .unidadMedida(request.getUnidadMedida())
                 .precio(request.getPrecio())
                 .activo(true)
+                .stockMinimo(request.getStockMinimo())
                 .build();
     }
 
@@ -28,6 +29,7 @@ public class MateriaPrimaMapper {
         materiaPrima.setDescripcion(request.getDescripcion());
         materiaPrima.setUnidadMedida(request.getUnidadMedida());
         materiaPrima.setPrecio(request.getPrecio());
+        materiaPrima.setStockMinimo(materiaPrima.getStockMinimo());
     }
 
     public MateriaPrimaResponse toResponse(
@@ -41,6 +43,7 @@ public class MateriaPrimaMapper {
                 .unidadMedida(materiaPrima.getUnidadMedida())
                 .precio(materiaPrima.getPrecio())
                 .activo(materiaPrima.getActivo())
+                .stockMinimo(materiaPrima.getStockMinimo())
                 .build();
     }
 }

@@ -54,4 +54,7 @@ public class Producto {
 
     @OneToOne(mappedBy = "producto", fetch = FetchType.LAZY)
     private InventarioProducto inventario;
+
+    @Column(name = "stock_minimo", nullable = false)
+    private Integer stockMinimo;
 }

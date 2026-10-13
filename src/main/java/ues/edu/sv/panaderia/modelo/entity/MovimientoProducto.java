@@ -35,4 +35,12 @@ public class MovimientoProducto {
 
     @Column(length = 255)
     private String motivo;
+
+    @Column(nullable = false, precision = 10, scale = 3)
+    @Builder.Default
+    private BigDecimal costoInicial = BigDecimal.ZERO;
+
+    @Column(nullable = false, precision = 10, scale = 3)
+    @Builder.Default
+    private BigDecimal costoFinal = BigDecimal.ZERO;
 }
