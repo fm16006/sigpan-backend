@@ -29,7 +29,9 @@ public class MateriaPrimaMapper {
         materiaPrima.setDescripcion(request.getDescripcion());
         materiaPrima.setUnidadMedida(request.getUnidadMedida());
         materiaPrima.setPrecio(request.getPrecio());
-        materiaPrima.setStockMinimo(materiaPrima.getStockMinimo());
+        if (request.getStockMinimo() != null) {
+            materiaPrima.setStockMinimo(request.getStockMinimo());
+        }
     }
 
     public MateriaPrimaResponse toResponse(

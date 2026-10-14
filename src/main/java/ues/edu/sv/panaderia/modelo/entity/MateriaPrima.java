@@ -32,10 +32,6 @@ public class MateriaPrima {
     @Builder.Default
     private Integer stockMinimo = 0;
 
-    @Column(name = "stock", nullable = false)
-    @Builder.Default
-    private Integer stock = 0;
-
     @Column(precision = 10, scale = 2)
     @Builder.Default
     private BigDecimal precio = BigDecimal.ZERO;
