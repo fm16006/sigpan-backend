@@ -1,5 +1,6 @@
 package ues.edu.sv.panaderia.service;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -51,6 +52,9 @@ class VentaServiceTest {
     @Mock
     private ProductoRepository productoRepository;
 
+    @Mock
+    private LogService logService;
+
     private VentaService service;
 
     private final Usuario cliente = Usuario.builder().id(7).nombre("Ana").build();
@@ -58,7 +62,8 @@ class VentaServiceTest {
     @BeforeEach
     void preparar() {
         service = new VentaService(ventaRepository, usuarioRepository, new VentaMapper(),
-                ventaDetalleRepository, new VentaDetalleMapper(), productoRepository);
+                ventaDetalleRepository, new VentaDetalleMapper(), productoRepository,
+                logService, new ObjectMapper().findAndRegisterModules());
 
         lenient().when(usuarioRepository.findById(7)).thenReturn(Optional.of(cliente));
         lenient().when(ventaRepository.save(any(Venta.class))).thenAnswer(invocacion -> {
