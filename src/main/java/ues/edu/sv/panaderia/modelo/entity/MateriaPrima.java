@@ -28,9 +28,9 @@ public class MateriaPrima {
     @Column(name = "descripcion", nullable = false)
     private String descripcion;
 
-    @Column(name = "stock_minimo", nullable = false)
+    @Column(name = "stock_minimo", nullable = false, precision = 10, scale = 3)
     @Builder.Default
-    private Integer stockMinimo = 0;
+    private BigDecimal stockMinimo = BigDecimal.ZERO;
 
     @Column(precision = 10, scale = 2)
     @Builder.Default

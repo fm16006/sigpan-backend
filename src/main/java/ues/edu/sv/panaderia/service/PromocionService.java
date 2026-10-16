@@ -1,5 +1,7 @@
 package ues.edu.sv.panaderia.service;
 
+import ues.edu.sv.panaderia.excepcion.RecursoNoEncontradoException;
+
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
@@ -79,9 +81,7 @@ public class PromocionService {
 
         Promocion promocion =
                 promocionRepository.findById(id)
-                        .orElseThrow(() -> new RuntimeException(
-                                "La promoción no existe"
-                        ));
+                        .orElseThrow(() -> new RecursoNoEncontradoException("La promoción no existe"));
 
         return promocionMapper.toResponse(promocion);
     }
@@ -94,9 +94,7 @@ public class PromocionService {
 
         Promocion promocion =
                 promocionRepository.findById(id)
-                        .orElseThrow(() -> new RuntimeException(
-                                "La promoción no existe"
-                        ));
+                        .orElseThrow(() -> new RecursoNoEncontradoException("La promoción no existe"));
 
         promocionMapper.updateEntity(
                 promocion,
@@ -114,9 +112,7 @@ public class PromocionService {
 
         Promocion promocion =
                 promocionRepository.findById(id)
-                        .orElseThrow(() -> new RuntimeException(
-                                "La promoción no existe"
-                        ));
+                        .orElseThrow(() -> new RecursoNoEncontradoException("La promoción no existe"));
 
         logService.guardar(TipoEvento.ELIMINAR_INFORMACION.name(), "se ha eliminado una promocion",objectMapper.writeValueAsString(promocionMapper.toResponse(promocion)));
         promocionRepository.delete(promocion);

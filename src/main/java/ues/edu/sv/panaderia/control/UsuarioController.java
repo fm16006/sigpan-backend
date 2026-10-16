@@ -18,6 +18,7 @@ import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
 
 import ues.edu.sv.panaderia.config.Roles;
+import ues.edu.sv.panaderia.modelo.dto.request.LoginGoogleRequest;
 import ues.edu.sv.panaderia.modelo.dto.request.LoginRequest;
 import ues.edu.sv.panaderia.modelo.dto.request.ReenvioVerificacionRequest;
 import ues.edu.sv.panaderia.modelo.dto.request.UsuarioCreateRequest;
@@ -161,7 +162,7 @@ public class UsuarioController {
     @PutMapping("/{id}")
     public ResponseEntity<UsuarioResponse> actualizar(
             @PathVariable Integer id,
-            @RequestBody UsuarioUpdateRequest request
+            @Valid @RequestBody UsuarioUpdateRequest request
     ) throws JsonProcessingException {
 
         return ResponseEntity.ok(
@@ -280,6 +281,30 @@ public class UsuarioController {
     ) {
 
         SesionService.SesionEmitida emitida = sesionService.iniciar(request);
+
+        return ResponseEntity.ok()
+                .header(HttpHeaders.SET_COOKIE, emitida.cookie().toString())
+                .body(emitida.sesion());
+    }
+
+    @Operation(
+            summary = "Iniciar sesion con Google",
+            description = "Valida el ID token de Google Identity Services y emite la sesion. "
+                    + "Si el correo no existe crea una cuenta de cliente"
+    )
+    @SecurityRequirements
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Sesion iniciada"),
+            @ApiResponse(responseCode = "401", description = "La credencial de Google no es valida"),
+            @ApiResponse(responseCode = "403", description = "La cuenta esta desactivada"),
+            @ApiResponse(responseCode = "503", description = "Google no esta configurado en el servidor")
+    })
+    @PostMapping("/login/google")
+    public ResponseEntity<SesionResponse> loginGoogle(
+            @Valid @RequestBody LoginGoogleRequest request
+    ) {
+
+        SesionService.SesionEmitida emitida = sesionService.iniciarConGoogle(request.getCredencial());
 
         return ResponseEntity.ok()
                 .header(HttpHeaders.SET_COOKIE, emitida.cookie().toString())

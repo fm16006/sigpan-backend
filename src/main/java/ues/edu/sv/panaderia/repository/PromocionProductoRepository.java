@@ -10,4 +10,6 @@ public interface PromocionProductoRepository extends JpaRepository<PromocionProd
 
     List<PromocionProducto> findByPromocionId(Integer promocionId);
 
+    boolean existsByPromocionIdAndProductoIdAndIdNot(Integer promocionId, Integer productoId, Integer id);
+
 }

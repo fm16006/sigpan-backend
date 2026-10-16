@@ -1,5 +1,9 @@
 package ues.edu.sv.panaderia.service;
 
+import ues.edu.sv.panaderia.excepcion.ConflictoException;
+
+import ues.edu.sv.panaderia.excepcion.RecursoNoEncontradoException;
+
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
@@ -36,15 +40,13 @@ public class PromocionProductoService {
 
         Promocion promocion = promocionRepository.findById(
                 request.getPromocionId()
-        ).orElseThrow(() -> new RuntimeException(
-                "La promoción no existe"
-        ));
+        ).orElseThrow(() -> new RecursoNoEncontradoException("La promoción no existe"));
 
         Producto producto = productoRepository.findById(
                 request.getProductoId()
-        ).orElseThrow(() -> new RuntimeException(
-                "El producto no existe"
-        ));
+        ).orElseThrow(() -> new RecursoNoEncontradoException("El producto no existe"));
+
+        validarDuplicado(promocion, producto, 0);
 
         PromocionProducto promocionProducto =
                 mapper.toEntity(
@@ -79,9 +81,7 @@ public class PromocionProductoService {
 
         PromocionProducto promocionProducto =
                 repository.findById(id)
-                        .orElseThrow(() -> new RuntimeException(
-                                "La relación promoción-producto no existe"
-                        ));
+                        .orElseThrow(() -> new RecursoNoEncontradoException("La relación promoción-producto no existe"));
 
         return mapper.toResponse(promocionProducto);
     }
@@ -116,21 +116,17 @@ public class PromocionProductoService {
 
         PromocionProducto promocionProducto =
                 repository.findById(id)
-                        .orElseThrow(() -> new RuntimeException(
-                                "La relación promoción-producto no existe"
-                        ));
+                        .orElseThrow(() -> new RecursoNoEncontradoException("La relación promoción-producto no existe"));
 
         Promocion promocion = promocionRepository.findById(
                 request.getPromocionId()
-        ).orElseThrow(() -> new RuntimeException(
-                "La promoción no existe"
-        ));
+        ).orElseThrow(() -> new RecursoNoEncontradoException("La promoción no existe"));
 
         Producto producto = productoRepository.findById(
                 request.getProductoId()
-        ).orElseThrow(() -> new RuntimeException(
-                "El producto no existe"
-        ));
+        ).orElseThrow(() -> new RecursoNoEncontradoException("El producto no existe"));
+
+        validarDuplicado(promocion, producto, promocionProducto.getId());
 
         mapper.updateEntity(
                 promocionProducto,
@@ -154,13 +150,17 @@ public class PromocionProductoService {
 
         PromocionProducto promocionProducto =
                 repository.findById(id)
-                        .orElseThrow(() -> new RuntimeException(
-                                "La relación promoción-producto no existe"
-                        ));
+                        .orElseThrow(() -> new RecursoNoEncontradoException("La relación promoción-producto no existe"));
         logService.guardar(TipoEvento.ELIMINAR_INFORMACION.name()
                 , "Se ha actualizado la promocion "+promocionProducto.getPromocion().getNombre() +" ha el producto "+promocionProducto.getProducto().getNombre()
                 ,objectMapper.writeValueAsString(mapper.toResponse(promocionProducto)));
         repository.delete(promocionProducto);
     }
-}
 
+    private void validarDuplicado(Promocion promocion, Producto producto, Integer id) {
+
+        if (repository.existsByPromocionIdAndProductoIdAndIdNot(promocion.getId(), producto.getId(), id)) {
+            throw new ConflictoException("El producto '" + producto.getNombre() + "' ya esta en la promocion");
+        }
+    }
+}

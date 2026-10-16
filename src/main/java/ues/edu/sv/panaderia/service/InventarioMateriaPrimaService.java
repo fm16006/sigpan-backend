@@ -1,5 +1,11 @@
 package ues.edu.sv.panaderia.service;
 
+import ues.edu.sv.panaderia.excepcion.SolicitudInvalidaException;
+
+import ues.edu.sv.panaderia.excepcion.RecursoNoEncontradoException;
+
+import ues.edu.sv.panaderia.excepcion.ConflictoException;
+
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
@@ -34,36 +40,28 @@ public class InventarioMateriaPrimaService {
     ) throws JsonProcessingException {
 
         if (request.getMateriaPrimaId() == null) {
-            throw new RuntimeException(
-                    "Debe indicar la materia prima"
-            );
+            throw new SolicitudInvalidaException("Debe indicar la materia prima");
         }
 
         if (request.getCantidadMinima() == null ||
                 request.getCantidadMinima()
                         .compareTo(BigDecimal.ZERO) < 0) {
 
-            throw new RuntimeException(
-                    "La cantidad mínima no puede ser negativa"
-            );
+            throw new SolicitudInvalidaException("La cantidad mínima no puede ser negativa");
         }
 
         if (inventarioRepository
                 .findByMateriaPrimaId(request.getMateriaPrimaId())
                 .isPresent()) {
 
-            throw new RuntimeException(
-                    "La materia prima ya tiene un inventario"
-            );
+            throw new ConflictoException("La materia prima ya tiene un inventario");
         }
 
         MateriaPrima materiaPrima =
                 materiaPrimaRepository.findById(
                         request.getMateriaPrimaId()
                 ).orElseThrow(() ->
-                        new RuntimeException(
-                                "La materia prima no existe"
-                        ));
+                        new RecursoNoEncontradoException("La materia prima no existe"));
 
         InventarioMateriaPrima inventario =
                 mapper.toEntity(
@@ -102,9 +100,7 @@ public class InventarioMateriaPrimaService {
         InventarioMateriaPrima inventario =
                 inventarioRepository.findById(id)
                         .orElseThrow(() ->
-                                new RuntimeException(
-                                        "El inventario no existe"
-                                ));
+                                new RecursoNoEncontradoException("El inventario no existe"));
 
         return mapper.toResponse(inventario);
     }
@@ -118,9 +114,7 @@ public class InventarioMateriaPrimaService {
                 inventarioRepository.findByMateriaPrimaId(
                         materiaPrimaId
                 ).orElseThrow(() ->
-                        new RuntimeException(
-                                "La materia prima no tiene inventario"
-                        ));
+                        new SolicitudInvalidaException("La materia prima no tiene inventario"));
 
         return mapper.toResponse(inventario);
     }
@@ -134,17 +128,13 @@ public class InventarioMateriaPrimaService {
         InventarioMateriaPrima inventario =
                 inventarioRepository.findById(id)
                         .orElseThrow(() ->
-                                new RuntimeException(
-                                        "El inventario no existe"
-                                ));
+                                new RecursoNoEncontradoException("El inventario no existe"));
 
         if (request.getCantidadMinima() == null ||
                 request.getCantidadMinima()
                         .compareTo(BigDecimal.ZERO) < 0) {
 
-            throw new RuntimeException(
-                    "La cantidad mínima no puede ser negativa"
-            );
+            throw new SolicitudInvalidaException("La cantidad mínima no puede ser negativa");
         }
 
 
@@ -167,12 +157,14 @@ public class InventarioMateriaPrimaService {
         InventarioMateriaPrima inventario =
                 inventarioRepository.findById(id)
                         .orElseThrow(() ->
-                                new RuntimeException(
-                                        "El inventario no existe"
-                                ));
+                                new RecursoNoEncontradoException("El inventario no existe"));
 
-        logService.guardar(TipoEvento.ACTUALIZACION_INFORMACION.name(),
-                "se creo elimino informacion de materia prima para "+inventario.getMateriaPrima().getNombre()
+        if (!inventario.getMovimientos().isEmpty() || inventario.getCantidad().signum() != 0) {
+            throw new ConflictoException("No se puede eliminar un inventario con existencias o movimientos");
+        }
+
+        logService.guardar(TipoEvento.ELIMINAR_INFORMACION.name(),
+                "se elimino informacion de materia prima para "+inventario.getMateriaPrima().getNombre()
                 ,objectMapper.writeValueAsString(mapper.toResponse(inventario)));
         inventarioRepository.delete(inventario);
     }

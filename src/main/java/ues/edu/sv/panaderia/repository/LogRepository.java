@@ -7,13 +7,12 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import ues.edu.sv.panaderia.modelo.entity.Log;
 
-import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 
-public interface LogRepository extends JpaRepository<Log, Long> {
+public interface LogRepository extends JpaRepository<Log, Integer> {
 
-    List<Log> findByEventoId(Long eventoId);
+    List<Log> findByEventoId(Integer eventoId);
     @Query("""
     SELECT l FROM Log l
     WHERE l.fecha >= :desde
@@ -21,8 +20,8 @@ public interface LogRepository extends JpaRepository<Log, Long> {
     ORDER BY l.fecha DESC
     """)
     List<Log> buscarPorFecha(
-            @Param("desde") LocalDate desde,
-            @Param("hasta") LocalDate hasta,
+            @Param("desde") LocalDateTime desde,
+            @Param("hasta") LocalDateTime hasta,
             Pageable pageable
     );
 }

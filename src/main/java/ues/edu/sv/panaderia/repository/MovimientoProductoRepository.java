@@ -4,7 +4,6 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
-import ues.edu.sv.panaderia.modelo.entity.MovimientoInventario;
 import ues.edu.sv.panaderia.modelo.entity.MovimientoProducto;
 
 import java.util.List;
@@ -32,7 +31,7 @@ public interface MovimientoProductoRepository
     WHERE m.inventario.id = :productoId
     ORDER BY m.fecha DESC, m.id DESC
     """)
-    List<MovimientoInventario> findLastMovimientoByInventarioId(
+    List<MovimientoProducto> findLastMovimientoByInventarioId(
             @Param("productoId") Integer productoId,
             Pageable pageable
     );

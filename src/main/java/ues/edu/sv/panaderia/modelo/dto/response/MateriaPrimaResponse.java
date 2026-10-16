@@ -27,7 +27,7 @@ public class MateriaPrimaResponse {
 
     private Boolean activo;
 
-    private Integer stockMinimo;
+    private BigDecimal stockMinimo;
 
 }
 

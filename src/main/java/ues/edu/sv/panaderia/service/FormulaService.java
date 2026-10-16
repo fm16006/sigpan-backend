@@ -1,5 +1,9 @@
 package ues.edu.sv.panaderia.service;
 
+import ues.edu.sv.panaderia.excepcion.RecursoNoEncontradoException;
+
+import ues.edu.sv.panaderia.excepcion.ConflictoException;
+
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
@@ -31,17 +35,13 @@ public class FormulaService {
 
         Producto producto = productoRepository.findById(
                 request.getProductoId()
-        ).orElseThrow(() -> new RuntimeException(
-                "El producto no existe"
-        ));
+        ).orElseThrow(() -> new RecursoNoEncontradoException("El producto no existe"));
 
         if (formulaRepository.findByProductoId(
                 request.getProductoId()
         ).isPresent()) {
 
-            throw new RuntimeException(
-                    "El producto ya tiene una fórmula"
-            );
+            throw new ConflictoException("El producto ya tiene una fórmula");
         }
 
         Formula formula = formulaMapper.toEntity(
@@ -67,9 +67,7 @@ public class FormulaService {
     public FormulaResponse buscarPorId(Integer id) {
 
         Formula formula = formulaRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException(
-                        "La fórmula no existe"
-                ));
+                .orElseThrow(() -> new RecursoNoEncontradoException("La fórmula no existe"));
 
         return formulaMapper.toResponse(formula);
     }
@@ -81,9 +79,7 @@ public class FormulaService {
 
         Formula formula = formulaRepository
                 .findByProductoId(productoId)
-                .orElseThrow(() -> new RuntimeException(
-                        "El producto no tiene una fórmula"
-                ));
+                .orElseThrow(() -> new RecursoNoEncontradoException("El producto no tiene una fórmula"));
 
         return formulaMapper.toResponse(formula);
     }
@@ -95,15 +91,18 @@ public class FormulaService {
     ) throws JsonProcessingException {
 
         Formula formula = formulaRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException(
-                        "La fórmula no existe"
-                ));
+                .orElseThrow(() -> new RecursoNoEncontradoException("La fórmula no existe"));
 
         Producto producto = productoRepository.findById(
                 request.getProductoId()
-        ).orElseThrow(() -> new RuntimeException(
-                "El producto no existe"
-        ));
+        ).orElseThrow(() -> new RecursoNoEncontradoException("El producto no existe"));
+
+        Integer formulaId = formula.getId();
+        if (formulaRepository.findByProductoId(producto.getId())
+                .filter(otra -> !otra.getId().equals(formulaId))
+                .isPresent()) {
+            throw new ConflictoException("El producto ya tiene una fórmula");
+        }
 
         formulaMapper.updateEntity(
                 formula,
@@ -120,9 +119,7 @@ public class FormulaService {
     public void eliminar(Integer id) throws JsonProcessingException {
 
         Formula formula = formulaRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException(
-                        "La fórmula no existe"
-                ));
+                .orElseThrow(() -> new RecursoNoEncontradoException("La fórmula no existe"));
         logService.guardar(TipoEvento.ELIMINAR_INFORMACION.name(), "se ha eliminado una formula",objectMapper.writeValueAsString(formulaMapper.toResponse(formula)));
         formulaRepository.delete(formula);
     }

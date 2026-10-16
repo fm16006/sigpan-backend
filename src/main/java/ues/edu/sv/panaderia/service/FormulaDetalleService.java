@@ -1,5 +1,11 @@
 package ues.edu.sv.panaderia.service;
 
+import ues.edu.sv.panaderia.excepcion.SolicitudInvalidaException;
+
+import ues.edu.sv.panaderia.excepcion.ConflictoException;
+
+import ues.edu.sv.panaderia.excepcion.RecursoNoEncontradoException;
+
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
@@ -36,15 +42,13 @@ public class FormulaDetalleService {
 
         Formula formula = formulaRepository.findById(
                 request.getFormulaId()
-        ).orElseThrow(() -> new RuntimeException(
-                "La fórmula no existe"
-        ));
+        ).orElseThrow(() -> new RecursoNoEncontradoException("La fórmula no existe"));
 
         MateriaPrima materiaPrima = materiaPrimaRepository.findById(
                 request.getMateriaPrimaId()
-        ).orElseThrow(() -> new RuntimeException(
-                "La materia prima no existe"
-        ));
+        ).orElseThrow(() -> new RecursoNoEncontradoException("La materia prima no existe"));
+
+        validarInsumo(formula, materiaPrima, 0);
 
         FormulaDetalle detalle = formulaDetalleMapper.toEntity(
                 request,
@@ -73,9 +77,7 @@ public class FormulaDetalleService {
     ) {
 
         FormulaDetalle detalle = formulaDetalleRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException(
-                        "El detalle de fórmula no existe"
-                ));
+                .orElseThrow(() -> new RecursoNoEncontradoException("El detalle de fórmula no existe"));
 
         return formulaDetalleMapper.toResponse(detalle);
     }
@@ -111,22 +113,18 @@ public class FormulaDetalleService {
 
         FormulaDetalle detalle =
                 formulaDetalleRepository.findById(id)
-                        .orElseThrow(() -> new RuntimeException(
-                                "El detalle de fórmula no existe"
-                        ));
+                        .orElseThrow(() -> new RecursoNoEncontradoException("El detalle de fórmula no existe"));
 
         Formula formula = formulaRepository.findById(
                 request.getFormulaId()
-        ).orElseThrow(() -> new RuntimeException(
-                "La fórmula no existe"
-        ));
+        ).orElseThrow(() -> new RecursoNoEncontradoException("La fórmula no existe"));
 
         MateriaPrima materiaPrima =
                 materiaPrimaRepository.findById(
                         request.getMateriaPrimaId()
-                ).orElseThrow(() -> new RuntimeException(
-                        "La materia prima no existe"
-                ));
+                ).orElseThrow(() -> new RecursoNoEncontradoException("La materia prima no existe"));
+
+        validarInsumo(formula, materiaPrima, detalle.getId());
 
         formulaDetalleMapper.updateEntity(
                 detalle,
@@ -145,11 +143,19 @@ public class FormulaDetalleService {
 
         FormulaDetalle detalle =
                 formulaDetalleRepository.findById(id)
-                        .orElseThrow(() -> new RuntimeException(
-                                "El detalle de fórmula no existe"
-                        ));
+                        .orElseThrow(() -> new RecursoNoEncontradoException("El detalle de fórmula no existe"));
         logService.guardar(TipoEvento.ELIMINAR_INFORMACION.name(), "se ha eliminado un detalle de formula "+detalle.getFormula().getNombre(),objectMapper.writeValueAsString(formulaDetalleMapper.toResponse(detalle)));
         formulaDetalleRepository.delete(detalle);
     }
-}
 
+    private void validarInsumo(Formula formula, MateriaPrima materiaPrima, Integer detalleId) {
+
+        if (!Boolean.TRUE.equals(materiaPrima.getActivo())) {
+            throw new SolicitudInvalidaException("La materia prima '" + materiaPrima.getNombre() + "' esta inactiva");
+        }
+        if (formulaDetalleRepository.existsByFormulaIdAndMateriaPrimaIdAndIdNot(
+                formula.getId(), materiaPrima.getId(), detalleId)) {
+            throw new ConflictoException("La formula ya contiene la materia prima '" + materiaPrima.getNombre() + "'");
+        }
+    }
+}

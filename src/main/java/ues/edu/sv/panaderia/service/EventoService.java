@@ -1,6 +1,12 @@
 
 package ues.edu.sv.panaderia.service;
 
+import java.util.Arrays;
+
+import ues.edu.sv.panaderia.excepcion.ConflictoException;
+
+import ues.edu.sv.panaderia.excepcion.RecursoNoEncontradoException;
+
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -52,7 +58,7 @@ public class EventoService {
 
         Evento evento = eventoRepository.findById(id)
                 .orElseThrow(() ->
-                        new RuntimeException("Evento no encontrado"));
+                        new RecursoNoEncontradoException("Evento no encontrado"));
 
         return eventoMapper.toResponse(evento);
     }
@@ -77,7 +83,8 @@ public class EventoService {
 
         Evento evento = eventoRepository.findById(id)
                 .orElseThrow(() ->
-                        new RuntimeException("Evento no encontrado"));
+                        new RecursoNoEncontradoException("Evento no encontrado"));
+        validarNoEsDelSistema(evento);
 
 //        Usuario usuario = usuarioRepository.findById(request.getUsuarioId())
 //                .orElseThrow(() ->
@@ -95,8 +102,16 @@ public class EventoService {
 
         Evento evento = eventoRepository.findById(id)
                 .orElseThrow(() ->
-                        new RuntimeException("Evento no encontrado"));
+                        new RecursoNoEncontradoException("Evento no encontrado"));
+        validarNoEsDelSistema(evento);
 
         eventoRepository.delete(evento);
+    }
+
+    private void validarNoEsDelSistema(Evento evento) {
+
+        if (Arrays.stream(TipoEvento.values()).anyMatch(tipo -> tipo.name().equals(evento.getTitulo()))) {
+            throw new ConflictoException("El evento " + evento.getTitulo() + " es del sistema y no se puede modificar ni eliminar");
+        }
     }
 }

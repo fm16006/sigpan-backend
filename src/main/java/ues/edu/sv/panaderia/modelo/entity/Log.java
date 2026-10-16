@@ -31,7 +31,7 @@ public class Log {
     @Column(name = "mensaje", nullable = false, length = 1000)
     private String mensaje;
 
-    @Column(name = "valor", nullable = false, length = 1000)
+    @Column(name = "valor", length = 1000)
     private String valor;
 
     @Column(name = "fecha", nullable = false)

@@ -1,5 +1,7 @@
 package ues.edu.sv.panaderia.config;
 
+import java.util.List;
+
 public final class Roles {
 
     public static final String ADMINISTRADOR = "ADMINISTRADOR";
@@ -8,6 +10,9 @@ public final class Roles {
     public static final String CAJERO = "CAJERO";
     public static final String DESPACHADOR = "DESPACHADOR";
     public static final String CLIENTE = "CLIENTE";
+
+    public static final List<String> BASE =
+            List.of(ADMINISTRADOR, JEFE_PRODUCCION, BODEGUERO, CAJERO, DESPACHADOR, CLIENTE);
 
     private Roles() {
     }

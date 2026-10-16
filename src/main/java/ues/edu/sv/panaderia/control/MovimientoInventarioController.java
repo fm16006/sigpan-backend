@@ -1,5 +1,7 @@
 package ues.edu.sv.panaderia.control;
 
+import jakarta.validation.Valid;
+
 import com.fasterxml.jackson.core.JsonProcessingException;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -13,7 +15,6 @@ import ues.edu.sv.panaderia.modelo.dto.request.MovimientoInventarioRequest;
 import ues.edu.sv.panaderia.modelo.dto.request.MovimientoProductoRequest;
 import ues.edu.sv.panaderia.modelo.dto.response.MovimientoInventarioResponse;
 import ues.edu.sv.panaderia.modelo.dto.response.MovimientoProductoResponse;
-import ues.edu.sv.panaderia.modelo.entity.MovimientoProducto;
 import ues.edu.sv.panaderia.service.MovimientoInventarioService;
 
 import java.util.List;
@@ -49,7 +50,7 @@ public class MovimientoInventarioController {
     })
     @PostMapping("/materia-prima")
     public ResponseEntity<MovimientoInventarioResponse> crear(
-            @RequestBody MovimientoInventarioRequest request
+            @Valid @RequestBody MovimientoInventarioRequest request
     ) throws JsonProcessingException {
 
         return ResponseEntity
@@ -149,7 +150,7 @@ public class MovimientoInventarioController {
     })
     @PostMapping("/producto")
     public ResponseEntity<MovimientoProductoResponse> crear(
-            @RequestBody MovimientoProductoRequest request
+            @Valid @RequestBody MovimientoProductoRequest request
     ) throws JsonProcessingException {
 
         return ResponseEntity

@@ -31,4 +31,6 @@ public class SeguridadProperties {
     private String cookieSameSite = "None";
 
     private boolean cookieSegura = true;
+
+    private String googleClientId;
 }

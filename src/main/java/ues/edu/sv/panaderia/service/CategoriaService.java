@@ -1,5 +1,7 @@
 package ues.edu.sv.panaderia.service;
 
+import ues.edu.sv.panaderia.excepcion.RecursoNoEncontradoException;
+
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
@@ -46,9 +48,7 @@ public class CategoriaService {
     public CategoriaResponse buscarPorId(Integer id) {
 
         Categoria categoria = categoriaRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException(
-                        "La categoría no existe"
-                ));
+                .orElseThrow(() -> new RecursoNoEncontradoException("La categoría no existe"));
 
         return categoriaMapper.toResponse(categoria);
     }
@@ -60,9 +60,7 @@ public class CategoriaService {
     ) throws JsonProcessingException {
 
         Categoria categoria = categoriaRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException(
-                        "La categoría no existe"
-                ));
+                .orElseThrow(() -> new RecursoNoEncontradoException("La categoría no existe"));
 
         categoriaMapper.updateEntity(categoria, request);
 
@@ -75,9 +73,7 @@ public class CategoriaService {
     public void eliminar(Integer id) throws JsonProcessingException {
 
         Categoria categoria = categoriaRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException(
-                        "La categoría no existe"
-                ));
+                .orElseThrow(() -> new RecursoNoEncontradoException("La categoría no existe"));
         logService.guardar(TipoEvento.ELIMINAR_INFORMACION.name(), "se elimino una categoria", objectMapper.writeValueAsString(categoriaMapper.toResponse(categoria)));
         categoriaRepository.delete(categoria);
     }

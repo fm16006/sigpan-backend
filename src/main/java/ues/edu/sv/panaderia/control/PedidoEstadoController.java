@@ -8,7 +8,6 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
-import ues.edu.sv.panaderia.modelo.dto.request.PedidoEstadoRequest;
 import ues.edu.sv.panaderia.modelo.dto.response.PedidoEstadoResponse;
 import ues.edu.sv.panaderia.service.PedidoEstadoService;
 
@@ -24,34 +23,6 @@ import java.util.List;
 public class PedidoEstadoController {
 
     private final PedidoEstadoService estadoService;
-
-    @Operation(
-            summary = "Crear estado de pedido",
-            description = "Registra un nuevo estado asociado a un pedido o venta"
-    )
-    @ApiResponses({
-            @ApiResponse(
-                    responseCode = "201",
-                    description = "Estado de pedido creado correctamente"
-            ),
-            @ApiResponse(
-                    responseCode = "400",
-                    description = "Los datos enviados son inválidos"
-            ),
-            @ApiResponse(
-                    responseCode = "404",
-                    description = "La venta o pedido asociado no existe"
-            )
-    })
-    @PostMapping
-    public ResponseEntity<PedidoEstadoResponse> crear(
-            @RequestBody PedidoEstadoRequest request
-    ) {
-
-        return ResponseEntity
-                .status(HttpStatus.CREATED)
-                .body(estadoService.crear(request));
-    }
 
     @Operation(
             summary = "Listar estados de pedidos",
@@ -115,29 +86,5 @@ public class PedidoEstadoController {
         return ResponseEntity.ok(
                 estadoService.listarPorVenta(ventaId)
         );
-    }
-
-    @Operation(
-            summary = "Eliminar estado de pedido",
-            description = "Elimina un estado de pedido mediante su identificador"
-    )
-    @ApiResponses({
-            @ApiResponse(
-                    responseCode = "204",
-                    description = "Estado de pedido eliminado correctamente"
-            ),
-            @ApiResponse(
-                    responseCode = "404",
-                    description = "Estado de pedido no encontrado"
-            )
-    })
-    @DeleteMapping("/{id}")
-    public ResponseEntity<Void> eliminar(
-            @PathVariable Integer id
-    ) {
-
-        estadoService.eliminar(id);
-
-        return ResponseEntity.noContent().build();
     }
 }

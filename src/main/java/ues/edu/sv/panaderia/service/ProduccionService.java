@@ -1,5 +1,9 @@
 package ues.edu.sv.panaderia.service;
 
+import ues.edu.sv.panaderia.excepcion.SolicitudInvalidaException;
+
+import ues.edu.sv.panaderia.excepcion.RecursoNoEncontradoException;
+
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
@@ -13,22 +17,32 @@ import ues.edu.sv.panaderia.excepcion.ConflictoException;
 import ues.edu.sv.panaderia.modelo.dto.request.MovimientoInventarioRequest;
 import ues.edu.sv.panaderia.modelo.dto.request.MovimientoProductoRequest;
 import ues.edu.sv.panaderia.modelo.dto.request.ProduccionRequest;
-import ues.edu.sv.panaderia.modelo.dto.response.FormulaResponse;
-import ues.edu.sv.panaderia.modelo.dto.response.MovimientoInventarioResponse;
 import ues.edu.sv.panaderia.modelo.dto.response.ProduccionResponse;
 import ues.edu.sv.panaderia.modelo.entity.*;
-import ues.edu.sv.panaderia.modelo.mapper.MovimientoInventarioMapper;
 import ues.edu.sv.panaderia.modelo.mapper.ProduccionMapper;
 import ues.edu.sv.panaderia.repository.*;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.List;
-import java.util.Objects;
+import java.util.Map;
+import java.util.Set;
 
 @Service
 @RequiredArgsConstructor
 public class ProduccionService {
+
+    private static final Map<ProducionEstado, Set<ProducionEstado>> TRANSICIONES = Map.of(
+            ProducionEstado.PENDIENTE, EnumSet.of(ProducionEstado.CREADO, ProducionEstado.PRODUCION,
+                    ProducionEstado.TERMINADO, ProducionEstado.CANCELADO),
+            ProducionEstado.CREADO, EnumSet.of(ProducionEstado.PRODUCION,
+                    ProducionEstado.TERMINADO, ProducionEstado.CANCELADO),
+            ProducionEstado.PRODUCION, EnumSet.of(ProducionEstado.TERMINADO, ProducionEstado.CANCELADO),
+            ProducionEstado.TERMINADO, EnumSet.noneOf(ProducionEstado.class),
+            ProducionEstado.CANCELADO, EnumSet.noneOf(ProducionEstado.class)
+    );
 
     private final ProduccionRepository produccionRepository;
     private final ProductoRepository productoRepository;
@@ -44,7 +58,7 @@ public class ProduccionService {
 
         if (request.getCantidad() == null ||
                 request.getCantidad() <= 0) {
-            throw new RuntimeException(
+            throw new SolicitudInvalidaException(
                     "La cantidad debe ser mayor que cero"
             );
         }
@@ -52,16 +66,22 @@ public class ProduccionService {
         Producto producto = productoRepository.findById(
                 request.getProductoId()
         ).orElseThrow(() ->
-                new RuntimeException(
+                new RecursoNoEncontradoException(
                         "El producto no existe"
                 ));
 
         Formula formula = formulaRepository.findById(
                 request.getFormulaId()
         ).orElseThrow(() ->
-                new RuntimeException(
+                new RecursoNoEncontradoException(
                         "La formula no existe"
                 ));
+
+        if (!formula.getProducto().getId().equals(producto.getId())) {
+            throw new SolicitudInvalidaException(
+                    "La formula '" + formula.getNombre() + "' no corresponde al producto '"
+                            + producto.getNombre() + "'");
+        }
 
         Produccion produccion =
                 produccionMapper.toEntity(
@@ -69,6 +89,7 @@ public class ProduccionService {
                         producto,
                         formula
                 );
+        produccion.setEstado(ProducionEstado.PENDIENTE.name());
 
         produccion =
                 produccionRepository.save(produccion);
@@ -93,14 +114,7 @@ public class ProduccionService {
     @Transactional(readOnly = true)
     public ProduccionResponse buscarPorId(Integer id) {
 
-        Produccion produccion =
-                produccionRepository.findById(id)
-                        .orElseThrow(() ->
-                                new RuntimeException(
-                                        "La producción no existe"
-                                ));
-
-        return produccionMapper.toResponse(produccion);
+        return produccionMapper.toResponse(buscar(id));
     }
 
     @Transactional(readOnly = true)
@@ -133,48 +147,26 @@ public class ProduccionService {
             String estado
     ) throws JsonProcessingException {
 
-        Produccion produccion =
-                produccionRepository.findById(id)
-                        .orElseThrow(() ->
-                                new RuntimeException(
-                                        "La producción no existe"
-                                ));
+        Produccion produccion = buscar(id);
 
-        //CANCELADO
-        if (Objects.equals(produccion.getEstado(), ProducionEstado.TERMINADO.name()) || Objects.equals(produccion.getEstado(), ProducionEstado.CANCELADO.name()) ){
-            throw new ConflictoException("No se puede cambiar de estado a una producion "+produccion.getEstado());
+        ProducionEstado actual = estadoDe(produccion.getEstado());
+        ProducionEstado destino = estadoDe(estado);
+
+        if (!TRANSICIONES.get(actual).contains(destino)) {
+            throw new ConflictoException(
+                    "No se puede pasar una produccion de " + actual + " a " + destino);
         }
-        produccion.setEstado(estado);
 
-        produccion =
-                produccionRepository.save(produccion);
-        //MODIFICAR SALIDAS DE INVENTARIO DE INVENTARIO
-        Produccion finalProduccion = produccion;
-        produccion.getFormula().getDetalles().forEach(d->{
-            MovimientoInventarioRequest mov=new MovimientoInventarioRequest();
-            mov.setInventarioId(d.getMateriaPrima().getInventario().getId());
-            mov.setTipo(TipoMoviento.SALIDA.name());
-            mov.setCantidad(d.getCantidad().multiply(BigDecimal.valueOf(finalProduccion.getCantidad())));
-            mov.setMotivo("por la creacion de "+ finalProduccion.getProducto().getNombre());
+        if (destino == ProducionEstado.TERMINADO) {
+            registrarInventario(produccion);
+        }
 
-            try {
-                movimientoInventarioService.crear(mov);
-            } catch (JsonProcessingException e) {
-                throw new RuntimeException(e);
-            }
-        });
-        //MODIFICAR ENTRADAS DE INVENTARIO DE PRODUCTO
-        MovimientoProductoRequest req=new MovimientoProductoRequest();
-        req.setInventarioId(produccion.getProducto().getInventario().getId());
-        req.setTipo("ENTRADA");
-        req.setCantidad(BigDecimal.valueOf(produccion.getCantidad()).multiply(produccion.getFormula().getCantidadProduccion()));
-        req.setMotivo("Producion");
-        req.setCostoInicial(calculoDeCosto(produccion.getFormula()));
+        produccion.setEstado(destino.name());
+        produccion = produccionRepository.save(produccion);
 
-        movimientoInventarioService.crear(req);
         logService.guardar(
                 TipoEvento.ACTUALIZACION_INFORMACION.name(),
-                "se ha cambiado el estado de la producion",
+                "se ha cambiado el estado de la producion de " + actual + " a " + destino,
                 objectMapper.writeValueAsString(produccionMapper.toResponse(produccion))
         );
         return produccionMapper.toResponse(produccion);
@@ -183,45 +175,122 @@ public class ProduccionService {
     @Transactional
     public void eliminar(Integer id) {
 
-        Produccion produccion =
-                produccionRepository.findById(id)
-                        .orElseThrow(() ->
-                                new RuntimeException(
-                                        "La producción no existe"
-                                ));
+        Produccion produccion = buscar(id);
+
+        if (ProducionEstado.TERMINADO.name().equals(produccion.getEstado())) {
+            throw new ConflictoException(
+                    "No se puede eliminar una produccion terminada: ya movio el inventario");
+        }
 
         produccionRepository.delete(produccion);
+    }
+
+    private void registrarInventario(Produccion produccion) throws JsonProcessingException {
+
+        Formula formula = produccion.getFormula();
+        BigDecimal lotes = BigDecimal.valueOf(produccion.getCantidad());
+
+        InventarioProducto inventarioProducto = produccion.getProducto().getInventario();
+        if (inventarioProducto == null) {
+            throw new SolicitudInvalidaException(
+                    "El producto '" + produccion.getProducto().getNombre() + "' no tiene inventario");
+        }
+
+        verificarFactibilidad(formula, lotes);
+
+        BigDecimal costoUnitario = calculoDeCosto(formula);
+
+        for (FormulaDetalle detalle : formula.getDetalles()) {
+            MovimientoInventarioRequest salida = new MovimientoInventarioRequest();
+            salida.setInventarioId(detalle.getMateriaPrima().getInventario().getId());
+            salida.setTipo(TipoMoviento.SALIDA.name());
+            salida.setCantidad(detalle.getCantidad().multiply(lotes));
+            salida.setMotivo("Produccion #" + produccion.getId() + " de " + produccion.getProducto().getNombre());
+            movimientoInventarioService.crear(salida);
+
+            produccion.getDetalles().add(ProduccionDetalle.builder()
+                    .produccion(produccion)
+                    .materiaPrima(detalle.getMateriaPrima())
+                    .cantidad(salida.getCantidad())
+                    .build());
+        }
+
+        MovimientoProductoRequest entrada = new MovimientoProductoRequest();
+        entrada.setInventarioId(inventarioProducto.getId());
+        entrada.setTipo(TipoMoviento.ENTRADA.name());
+        entrada.setCantidad(lotes.multiply(formula.getCantidadProduccion()));
+        entrada.setMotivo("Produccion #" + produccion.getId());
+        entrada.setCostoInicial(costoUnitario);
+        movimientoInventarioService.crear(entrada);
+    }
+
+    private void verificarFactibilidad(Formula formula, BigDecimal lotes) {
+
+        if (formula.getDetalles().isEmpty()) {
+            throw new SolicitudInvalidaException(
+                    "La formula '" + formula.getNombre() + "' no tiene insumos");
+        }
+
+        List<String> faltantes = new ArrayList<>();
+
+        for (FormulaDetalle detalle : formula.getDetalles()) {
+            MateriaPrima materia = detalle.getMateriaPrima();
+            BigDecimal requerido = detalle.getCantidad().multiply(lotes);
+            BigDecimal disponible = materia.getInventario() == null
+                    ? BigDecimal.ZERO
+                    : materia.getInventario().getCantidad();
+
+            if (materia.getInventario() == null) {
+                faltantes.add(materia.getNombre() + " (sin inventario)");
+            } else if (disponible.compareTo(requerido) < 0) {
+                faltantes.add(materia.getNombre() + " (faltan "
+                        + requerido.subtract(disponible).stripTrailingZeros().toPlainString()
+                        + " " + materia.getUnidadMedida() + ")");
+            }
+        }
+
+        if (!faltantes.isEmpty()) {
+            throw new SolicitudInvalidaException(
+                    "Insumos insuficientes: " + String.join(", ", faltantes));
+        }
     }
 
     protected BigDecimal calculoDeCosto(Formula formula) {
 
         BigDecimal costo = BigDecimal.ZERO;
 
-        for (var d : formula.getDetalles()) {
+        for (FormulaDetalle d : formula.getDetalles()) {
 
-            System.out.println(d.getMateriaPrima().getNombre());
-            MovimientoInventario mov = movimientoInventarioRepository
-                    .findLastMovimientoByInventarioId(
-                            d.getMateriaPrima().getInventario().getId(),
-                            PageRequest.of(0, 1)
-                    )
-                    .stream()
-                    .findFirst()
-                    .orElse(null);
+            InventarioMateriaPrima inventario = d.getMateriaPrima().getInventario();
 
+            BigDecimal costoVigente = inventario == null
+                    ? BigDecimal.ZERO
+                    : movimientoInventarioRepository
+                            .findLastMovimientoByInventarioId(inventario.getId(), PageRequest.of(0, 1))
+                            .stream()
+                            .findFirst()
+                            .map(MovimientoInventario::getCostoFinal)
+                            .orElse(BigDecimal.ZERO);
 
-            BigDecimal costoPorMateriaPrima=mov.getCostoFinal();
-            System.out.println("ID inventario: " + d.getMateriaPrima().getInventario().getId());
-            System.out.println("Costo final: " + costoPorMateriaPrima);
-
-            BigDecimal materiaNecesaria = d.getCantidad();
-
-            BigDecimal costoMateriaPrima = materiaNecesaria
-                    .multiply(costoPorMateriaPrima);
-
-            costo = costo.add(costoMateriaPrima);
+            costo = costo.add(d.getCantidad().multiply(costoVigente));
         }
-        costo= costo.divide(formula.getCantidadProduccion(),4, RoundingMode.HALF_UP);
-        return costo;
+
+        return costo.divide(formula.getCantidadProduccion(), 4, RoundingMode.HALF_UP);
+    }
+
+    private Produccion buscar(Integer id) {
+
+        return produccionRepository.findById(id)
+                .orElseThrow(() -> new RecursoNoEncontradoException("La producción no existe"));
+    }
+
+    private ProducionEstado estadoDe(String estado) {
+
+        try {
+            return ProducionEstado.valueOf(estado == null ? "" : estado.trim().toUpperCase());
+        } catch (IllegalArgumentException ex) {
+            throw new SolicitudInvalidaException(
+                    "Estado no valido: " + estado + ". Use uno de " + List.of(ProducionEstado.values()));
+        }
     }
 }

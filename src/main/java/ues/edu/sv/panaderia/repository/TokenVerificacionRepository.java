@@ -12,4 +12,6 @@ public interface TokenVerificacionRepository extends JpaRepository<TokenVerifica
 
     /** Para invalidar los anteriores cuando se reenvia el correo. */
     void deleteByUsuario(Usuario usuario);
+
+    boolean existsByUsuarioAndUsadoEnIsNull(Usuario usuario);
 }

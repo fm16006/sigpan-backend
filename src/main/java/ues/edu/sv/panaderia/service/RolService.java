@@ -1,5 +1,11 @@
 package ues.edu.sv.panaderia.service;
 
+import ues.edu.sv.panaderia.config.Roles;
+
+import ues.edu.sv.panaderia.excepcion.ConflictoException;
+
+import ues.edu.sv.panaderia.excepcion.RecursoNoEncontradoException;
+
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -61,9 +67,7 @@ public class RolService {
     public RolResponse buscarPorId(Integer id) {
 
         Rol rol = rolRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException(
-                        "El rol no existe"
-                ));
+                .orElseThrow(() -> new RecursoNoEncontradoException("El rol no existe"));
 
         return rolMapper.toResponse(rol);
     }
@@ -80,9 +84,8 @@ public class RolService {
     ) throws JsonProcessingException {
 
         Rol rol = rolRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException(
-                        "El rol no existe"
-                ));
+                .orElseThrow(() -> new RecursoNoEncontradoException("El rol no existe"));
+        validarNoEsBase(rol);
 
         rolMapper.updateEntity(rol, request);
 
@@ -100,11 +103,16 @@ public class RolService {
     public void eliminar(Integer id) throws JsonProcessingException {
 
         Rol rol = rolRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException(
-                        "El rol no existe"
-                ));
+                .orElseThrow(() -> new RecursoNoEncontradoException("El rol no existe"));
+        validarNoEsBase(rol);
         logService.guardar(TipoEvento.ELIMINAR_INFORMACION.name(),"rol eliminado",objectMapper.writeValueAsString(rolMapper.toResponse(rol)));
         rolRepository.delete(rol);
     }
-}
 
+    private void validarNoEsBase(Rol rol) {
+
+        if (Roles.BASE.contains(rol.getNombre())) {
+            throw new ConflictoException("El rol " + rol.getNombre() + " es del sistema y no se puede modificar ni eliminar");
+        }
+    }
+}

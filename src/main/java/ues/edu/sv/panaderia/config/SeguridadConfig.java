@@ -50,7 +50,7 @@ public class SeguridadConfig {
     };
 
     private static final String[] RUTAS_USUARIO_PUBLICAS = {
-            "/usuarios/login", "/usuarios/renovar-token", "/usuarios/logout",
+            "/usuarios/login", "/usuarios/login/google", "/usuarios/renovar-token", "/usuarios/logout",
             "/usuarios/reenviar-verificacion"
     };
 

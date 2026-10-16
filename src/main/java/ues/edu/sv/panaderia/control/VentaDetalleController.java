@@ -8,7 +8,6 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
-import ues.edu.sv.panaderia.modelo.dto.request.VentaDetalleRequest;
 import ues.edu.sv.panaderia.modelo.dto.response.VentaDetalleResponse;
 import ues.edu.sv.panaderia.service.VentaDetalleService;
 
@@ -24,34 +23,6 @@ import java.util.List;
 public class VentaDetalleController {
 
     private final VentaDetalleService detalleService;
-
-    @Operation(
-            summary = "Crear detalle de venta",
-            description = "Registra un nuevo detalle asociado a una venta"
-    )
-    @ApiResponses({
-            @ApiResponse(
-                    responseCode = "201",
-                    description = "Detalle de venta creado correctamente"
-            ),
-            @ApiResponse(
-                    responseCode = "400",
-                    description = "Datos inválidos"
-            ),
-            @ApiResponse(
-                    responseCode = "404",
-                    description = "Venta o producto no encontrado"
-            )
-    })
-    @PostMapping
-    public ResponseEntity<VentaDetalleResponse> crear(
-            @RequestBody VentaDetalleRequest request
-    ) {
-
-        return ResponseEntity
-                .status(HttpStatus.CREATED)
-                .body(detalleService.crear(request));
-    }
 
     @Operation(
             summary = "Listar detalles de venta",
@@ -115,58 +86,5 @@ public class VentaDetalleController {
         return ResponseEntity.ok(
                 detalleService.listarPorVenta(ventaId)
         );
-    }
-
-    @Operation(
-            summary = "Actualizar detalle de venta",
-            description = "Actualiza los datos de un detalle de venta existente"
-    )
-    @ApiResponses({
-            @ApiResponse(
-                    responseCode = "200",
-                    description = "Detalle de venta actualizado correctamente"
-            ),
-            @ApiResponse(
-                    responseCode = "400",
-                    description = "Datos inválidos"
-            ),
-            @ApiResponse(
-                    responseCode = "404",
-                    description = "Detalle de venta no encontrado"
-            )
-    })
-    @PutMapping("/{id}")
-    public ResponseEntity<VentaDetalleResponse> actualizar(
-            @PathVariable Integer id,
-            @RequestBody VentaDetalleRequest request
-    ) {
-
-        return ResponseEntity.ok(
-                detalleService.actualizar(id, request)
-        );
-    }
-
-    @Operation(
-            summary = "Eliminar detalle de venta",
-            description = "Elimina un detalle de venta utilizando su identificador"
-    )
-    @ApiResponses({
-            @ApiResponse(
-                    responseCode = "204",
-                    description = "Detalle de venta eliminado correctamente"
-            ),
-            @ApiResponse(
-                    responseCode = "404",
-                    description = "Detalle de venta no encontrado"
-            )
-    })
-    @DeleteMapping("/{id}")
-    public ResponseEntity<Void> eliminar(
-            @PathVariable Integer id
-    ) {
-
-        detalleService.eliminar(id);
-
-        return ResponseEntity.noContent().build();
     }
 }

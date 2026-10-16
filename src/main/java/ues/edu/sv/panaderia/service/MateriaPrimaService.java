@@ -1,5 +1,10 @@
 package ues.edu.sv.panaderia.service;
 
+import ues.edu.sv.panaderia.modelo.entity.InventarioMateriaPrima;
+import ues.edu.sv.panaderia.repository.InventarioMateriaPrimaRepository;
+
+import ues.edu.sv.panaderia.excepcion.RecursoNoEncontradoException;
+
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
@@ -23,6 +28,7 @@ public class MateriaPrimaService {
     private final MateriaPrimaMapper materiaPrimaMapper;
     private final LogService logService;
     private final ObjectMapper objectMapper;
+    private final InventarioMateriaPrimaRepository inventarioMateriaPrimaRepository;
 
     @Transactional
     public MateriaPrimaResponse crear(
@@ -34,6 +40,11 @@ public class MateriaPrimaService {
 
         materiaPrima =
                 materiaPrimaRepository.save(materiaPrima);
+        InventarioMateriaPrima inventario = inventarioMateriaPrimaRepository.save(
+                InventarioMateriaPrima.builder()
+                        .materiaPrima(materiaPrima)
+                        .build());
+        materiaPrima.setInventario(inventario);
         logService.guardar(TipoEvento.REGISTRO_INFORMACION.name(), "se creo un nuevo registro de materia prima",objectMapper.writeValueAsString(materiaPrimaMapper.toResponse(materiaPrima)));
         return materiaPrimaMapper.toResponse(materiaPrima);
     }
@@ -63,9 +74,7 @@ public class MateriaPrimaService {
 
         MateriaPrima materiaPrima =
                 materiaPrimaRepository.findById(id)
-                        .orElseThrow(() -> new RuntimeException(
-                                "La materia prima no existe"
-                        ));
+                        .orElseThrow(() -> new RecursoNoEncontradoException("La materia prima no existe"));
 
         return materiaPrimaMapper.toResponse(materiaPrima);
     }
@@ -80,7 +89,7 @@ public class MateriaPrimaService {
                         materiaPrima.getActivo()
                                 && materiaPrima.getInventario() != null
                                 && materiaPrima.getInventario().getCantidad()
-                                .compareTo(BigDecimal.valueOf(materiaPrima.getStockMinimo())) <= 0
+                                .compareTo(materiaPrima.getStockMinimo()) <= 0
                 )
                 .map(materiaPrimaMapper::toResponse)
                 .toList();
@@ -95,9 +104,7 @@ public class MateriaPrimaService {
 
         MateriaPrima materiaPrima =
                 materiaPrimaRepository.findById(id)
-                        .orElseThrow(() -> new RuntimeException(
-                                "La materia prima no existe"
-                        ));
+                        .orElseThrow(() -> new RecursoNoEncontradoException("La materia prima no existe"));
 
         materiaPrimaMapper.updateEntity(
                 materiaPrima,
@@ -115,10 +122,8 @@ public class MateriaPrimaService {
 
         MateriaPrima materiaPrima =
                 materiaPrimaRepository.findById(id)
-                        .orElseThrow(() -> new RuntimeException(
-                                "La materia prima no existe"
-                        ));
-        logService.guardar(TipoEvento.ELIMINAR_INFORMACION.name(), "se elimino una materia prima",objectMapper.writeValueAsString(materiaPrimaMapper.toResponse(materiaPrima)));
-        materiaPrimaRepository.delete(materiaPrima);
+                        .orElseThrow(() -> new RecursoNoEncontradoException("La materia prima no existe"));
+        materiaPrima.setActivo(false);
+        logService.guardar(TipoEvento.ELIMINAR_INFORMACION.name(), "se desactivo una materia prima",objectMapper.writeValueAsString(materiaPrimaMapper.toResponse(materiaPrima)));
     }
 }
