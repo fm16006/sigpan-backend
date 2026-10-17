@@ -1,27 +1,14 @@
 package ues.edu.sv.panaderia.modelo.mapper;
 
 import org.springframework.stereotype.Component;
-import ues.edu.sv.panaderia.modelo.dto.request.VentaRequest;
 import ues.edu.sv.panaderia.modelo.dto.response.VentaDetalleResponse;
 import ues.edu.sv.panaderia.modelo.dto.response.VentaResponse;
-import ues.edu.sv.panaderia.modelo.entity.Usuario;
 import ues.edu.sv.panaderia.modelo.entity.Venta;
 
 import java.util.List;
 
 @Component
 public class VentaMapper {
-
-    public Venta toEntity(
-            VentaRequest request,
-            Usuario usuario
-    ) {
-
-        return Venta.builder()
-                .usuario(usuario)
-                .tipo(request.getTipo())
-                .build();
-    }
 
     public VentaResponse toResponse(Venta venta) {
 

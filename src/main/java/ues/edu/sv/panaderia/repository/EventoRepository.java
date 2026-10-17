@@ -13,4 +13,6 @@ public interface EventoRepository extends JpaRepository<Evento, Integer> {
 
     Optional<Evento> findByTitulo(String titulo);
 
+    Optional<Evento> findFirstByTituloOrderByIdAsc(String titulo);
+
 }

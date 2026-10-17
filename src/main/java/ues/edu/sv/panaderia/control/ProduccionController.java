@@ -1,5 +1,7 @@
 package ues.edu.sv.panaderia.control;
 
+import jakarta.validation.Valid;
+
 import com.fasterxml.jackson.core.JsonProcessingException;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -51,7 +53,7 @@ public class ProduccionController {
     })
     @PostMapping
     public ResponseEntity<ProduccionResponse> crear(
-            @RequestBody ProduccionRequest request
+            @Valid @RequestBody ProduccionRequest request
     ) throws JsonProcessingException {
 
         return ResponseEntity

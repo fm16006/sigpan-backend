@@ -6,6 +6,11 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
+import org.mockito.ArgumentCaptor;
+import ues.edu.sv.panaderia.excepcion.ConflictoException;
+import ues.edu.sv.panaderia.modelo.dto.request.MovimientoProductoRequest;
+import ues.edu.sv.panaderia.modelo.entity.InventarioProducto;
+import ues.edu.sv.panaderia.repository.PedidoEstadoRepository;
 import org.mockito.junit.jupiter.MockitoExtension;
 import ues.edu.sv.panaderia.excepcion.SolicitudInvalidaException;
 import ues.edu.sv.panaderia.modelo.dto.request.LineaVentaRequest;
@@ -31,10 +36,14 @@ import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -55,6 +64,12 @@ class VentaServiceTest {
     @Mock
     private LogService logService;
 
+    @Mock
+    private MovimientoInventarioService movimientoInventarioService;
+
+    @Mock
+    private PedidoEstadoRepository pedidoEstadoRepository;
+
     private VentaService service;
 
     private final Usuario cliente = Usuario.builder().id(7).nombre("Ana").build();
@@ -63,7 +78,8 @@ class VentaServiceTest {
     void preparar() {
         service = new VentaService(ventaRepository, usuarioRepository, new VentaMapper(),
                 ventaDetalleRepository, new VentaDetalleMapper(), productoRepository,
-                logService, new ObjectMapper().findAndRegisterModules());
+                logService, new ObjectMapper().findAndRegisterModules(),
+                movimientoInventarioService, pedidoEstadoRepository);
 
         lenient().when(usuarioRepository.findById(7)).thenReturn(Optional.of(cliente));
         lenient().when(ventaRepository.save(any(Venta.class))).thenAnswer(invocacion -> {
@@ -74,8 +90,19 @@ class VentaServiceTest {
     }
 
     private Producto producto(int id, String precio, boolean activo) {
-        return Producto.builder().id(id).nombre("Producto " + id)
+        return producto(id, precio, activo, "100");
+    }
+
+    private Producto producto(int id, String precio, boolean activo, String existencia) {
+        Producto producto = Producto.builder().id(id).nombre("Producto " + id)
                 .precio(new BigDecimal(precio)).activo(activo).build();
+        producto.setInventario(InventarioProducto.builder().id(id * 10).producto(producto)
+                .cantidad(new BigDecimal(existencia)).build());
+        return producto;
+    }
+
+    private Venta pedido(String estado) {
+        return Venta.builder().id(50).usuario(cliente).tipo(VentaService.TIPO_EN_LINEA).estado(estado).build();
     }
 
     private RegistroVentaRequest lineas(int... productoYCantidad) {
@@ -88,7 +115,7 @@ class VentaServiceTest {
 
     @Test
     @DisplayName("el pedido suma las lineas con el precio vigente del producto")
-    void pedidoCalculaTotal() {
+    void pedidoCalculaTotal() throws Exception {
         when(productoRepository.findById(1)).thenReturn(Optional.of(producto(1, "0.25", true)));
         when(productoRepository.findById(2)).thenReturn(Optional.of(producto(2, "12.50", true)));
 
@@ -104,7 +131,7 @@ class VentaServiceTest {
 
     @Test
     @DisplayName("la venta de mostrador queda completada y a nombre del cajero")
-    void mostradorQuedaCompletada() {
+    void mostradorQuedaCompletada() throws Exception {
         when(productoRepository.findById(1)).thenReturn(Optional.of(producto(1, "2.00", true)));
 
         VentaResponse venta = service.registrarMostrador(lineas(1, 3), 7);
@@ -121,6 +148,86 @@ class VentaServiceTest {
 
         assertThrows(SolicitudInvalidaException.class,
                 () -> service.registrarPedido(lineas(1, 1), 7));
+    }
+
+    @Test
+    @DisplayName("no se vende mas de lo que hay en existencia")
+    void rechazaSinExistencia() {
+        when(productoRepository.findById(1)).thenReturn(Optional.of(producto(1, "1.00", true, "3")));
+
+        SolicitudInvalidaException error = assertThrows(SolicitudInvalidaException.class,
+                () -> service.registrarMostrador(lineas(1, 2, 1, 2), 7));
+
+        assertTrue(error.getMessage().contains("disponible 3, solicitado 4"), error.getMessage());
+        verify(ventaRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("la venta descuenta la existencia con una salida por producto")
+    void ventaDescuentaInventario() throws Exception {
+        when(productoRepository.findById(1)).thenReturn(Optional.of(producto(1, "1.00", true, "10")));
+
+        service.registrarMostrador(lineas(1, 2, 1, 3), 7);
+
+        ArgumentCaptor<MovimientoProductoRequest> salida = ArgumentCaptor.forClass(MovimientoProductoRequest.class);
+        verify(movimientoInventarioService, times(1)).crear(salida.capture());
+        assertEquals("SALIDA", salida.getValue().getTipo());
+        assertEquals(0, new BigDecimal("5").compareTo(salida.getValue().getCantidad()));
+    }
+
+    @Test
+    @DisplayName("un pedido no salta estados ni vuelve atras")
+    void transicionInvalida() {
+        when(ventaRepository.findById(50)).thenReturn(Optional.of(pedido("ENTREGADO")));
+
+        assertThrows(ConflictoException.class, () -> service.cambiarEstadoPedido(50, "PENDIENTE"));
+    }
+
+    @Test
+    @DisplayName("una venta de mostrador no cambia de estado como pedido")
+    void mostradorNoCambiaEstado() {
+        Venta venta = pedido("COMPLETADA");
+        venta.setTipo(VentaService.TIPO_MOSTRADOR);
+        when(ventaRepository.findById(50)).thenReturn(Optional.of(venta));
+
+        assertThrows(ConflictoException.class, () -> service.cambiarEstadoPedido(50, "CANCELADO"));
+    }
+
+    @Test
+    @DisplayName("cancelar un pedido devuelve el producto al inventario y queda en el historial")
+    void cancelarDevuelveInventario() throws Exception {
+        Venta venta = pedido("EN_PREPARACION");
+        when(ventaRepository.findById(50)).thenReturn(Optional.of(venta));
+        when(ventaDetalleRepository.findByVentaId(50)).thenReturn(List.of(
+                VentaDetalle.builder().id(1).venta(venta).producto(producto(1, "1.00", true))
+                        .cantidad(4).precio(BigDecimal.ONE).subtotal(new BigDecimal("4.00")).build()));
+        when(movimientoInventarioService.costoVigenteProducto(10)).thenReturn(new BigDecimal("0.40"));
+
+        service.cambiarEstadoPedido(50, "CANCELADO");
+
+        ArgumentCaptor<MovimientoProductoRequest> entrada = ArgumentCaptor.forClass(MovimientoProductoRequest.class);
+        verify(movimientoInventarioService).crear(entrada.capture());
+        assertEquals("ENTRADA", entrada.getValue().getTipo());
+        assertEquals(0, new BigDecimal("0.40").compareTo(entrada.getValue().getCostoInicial()));
+        assertEquals("CANCELADO", venta.getEstado());
+        verify(pedidoEstadoRepository).save(any());
+    }
+
+    @Test
+    @DisplayName("el corte no cuenta ventas canceladas")
+    void corteSinCanceladas() {
+        Venta valida = Venta.builder().id(1).usuario(cliente).tipo(VentaService.TIPO_MOSTRADOR)
+                .estado("COMPLETADA").total(new BigDecimal("5.00")).build();
+        Venta cancelada = Venta.builder().id(2).usuario(cliente).tipo(VentaService.TIPO_MOSTRADOR)
+                .estado("CANCELADO").total(new BigDecimal("9.00")).build();
+        when(ventaRepository.findByTipoAndUsuarioIdAndFechaBetweenOrderByFechaDesc(
+                eq(VentaService.TIPO_MOSTRADOR), eq(7), any(), any()))
+                .thenReturn(List.of(valida, cancelada));
+
+        CorteCajaResponse corte = service.corte(LocalDate.of(2026, 10, 10), 7);
+
+        assertEquals(1, corte.getCantidadVentas());
+        assertEquals(0, new BigDecimal("5.00").compareTo(corte.getTotal()));
     }
 
     @Test

@@ -1,5 +1,9 @@
 package ues.edu.sv.panaderia.service;
 
+import ues.edu.sv.panaderia.excepcion.ConflictoException;
+
+import ues.edu.sv.panaderia.excepcion.RecursoNoEncontradoException;
+
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
@@ -28,6 +32,7 @@ public class ComboDetalleService {
     private final ComboDetalleMapper mapper;
     private final LogService logService;
     private final ObjectMapper objectMapper;
+    private final ComboService comboService;
 
     @Transactional
     public ComboDetalleResponse crear(
@@ -36,15 +41,13 @@ public class ComboDetalleService {
 
         Combo combo = comboRepository.findById(
                 request.getComboId()
-        ).orElseThrow(() -> new RuntimeException(
-                "El combo no existe"
-        ));
+        ).orElseThrow(() -> new RecursoNoEncontradoException("El combo no existe"));
 
         Producto producto = productoRepository.findById(
                 request.getProductoId()
-        ).orElseThrow(() -> new RuntimeException(
-                "El producto no existe"
-        ));
+        ).orElseThrow(() -> new RecursoNoEncontradoException("El producto no existe"));
+
+        validarDuplicado(combo, producto, 0);
 
         ComboDetalle detalle = mapper.toEntity(
                 request,
@@ -53,6 +56,7 @@ public class ComboDetalleService {
         );
 
         detalle = repository.save(detalle);
+        comboService.validarPrecio(combo);
         logService.guardar(TipoEvento.REGISTRO_INFORMACION.name(),
                 "se ha agrego un detalle al combo "+detalle.getCombo().getNombre(),
                 objectMapper.writeValueAsString(mapper.toResponse(detalle)));
@@ -74,9 +78,7 @@ public class ComboDetalleService {
     ) {
 
         ComboDetalle detalle = repository.findById(id)
-                .orElseThrow(() -> new RuntimeException(
-                        "El detalle del combo no existe"
-                ));
+                .orElseThrow(() -> new RecursoNoEncontradoException("El detalle del combo no existe"));
 
         return mapper.toResponse(detalle);
     }
@@ -110,21 +112,17 @@ public class ComboDetalleService {
     ) throws JsonProcessingException {
 
         ComboDetalle detalle = repository.findById(id)
-                .orElseThrow(() -> new RuntimeException(
-                        "El detalle del combo no existe"
-                ));
+                .orElseThrow(() -> new RecursoNoEncontradoException("El detalle del combo no existe"));
 
         Combo combo = comboRepository.findById(
                 request.getComboId()
-        ).orElseThrow(() -> new RuntimeException(
-                "El combo no existe"
-        ));
+        ).orElseThrow(() -> new RecursoNoEncontradoException("El combo no existe"));
 
         Producto producto = productoRepository.findById(
                 request.getProductoId()
-        ).orElseThrow(() -> new RuntimeException(
-                "El producto no existe"
-        ));
+        ).orElseThrow(() -> new RecursoNoEncontradoException("El producto no existe"));
+
+        validarDuplicado(combo, producto, detalle.getId());
 
         mapper.updateEntity(
                 detalle,
@@ -134,6 +132,7 @@ public class ComboDetalleService {
         );
 
         detalle = repository.save(detalle);
+        comboService.validarPrecio(combo);
         logService.guardar(TipoEvento.ACTUALIZACION_INFORMACION.name(),
                 "se ha actualizo un detalle al combo "+detalle.getCombo().getNombre(),
                 objectMapper.writeValueAsString(mapper.toResponse(detalle)));
@@ -144,12 +143,17 @@ public class ComboDetalleService {
     public void eliminar(Integer id) throws JsonProcessingException {
 
         ComboDetalle detalle = repository.findById(id)
-                .orElseThrow(() -> new RuntimeException(
-                        "El detalle del combo no existe"
-                ));
+                .orElseThrow(() -> new RecursoNoEncontradoException("El detalle del combo no existe"));
         logService.guardar(TipoEvento.ELIMINAR_INFORMACION.name(),
                 "se ha elimino un detalle al combo "+detalle.getCombo().getNombre(),
                 objectMapper.writeValueAsString(mapper.toResponse(detalle)));
         repository.delete(detalle);
+    }
+
+    private void validarDuplicado(Combo combo, Producto producto, Integer id) {
+
+        if (repository.existsByComboIdAndProductoIdAndIdNot(combo.getId(), producto.getId(), id)) {
+            throw new ConflictoException("El producto '" + producto.getNombre() + "' ya esta en el combo");
+        }
     }
 }

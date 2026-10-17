@@ -6,19 +6,24 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import ues.edu.sv.panaderia.config.TipoEvento;
+import ues.edu.sv.panaderia.config.TipoMoviento;
+import ues.edu.sv.panaderia.excepcion.ConflictoException;
 import ues.edu.sv.panaderia.excepcion.RecursoNoEncontradoException;
 import ues.edu.sv.panaderia.excepcion.SolicitudInvalidaException;
 import ues.edu.sv.panaderia.modelo.dto.request.LineaVentaRequest;
+import ues.edu.sv.panaderia.modelo.dto.request.MovimientoProductoRequest;
 import ues.edu.sv.panaderia.modelo.dto.request.RegistroVentaRequest;
-import ues.edu.sv.panaderia.modelo.dto.request.VentaRequest;
 import ues.edu.sv.panaderia.modelo.dto.response.CorteCajaResponse;
 import ues.edu.sv.panaderia.modelo.dto.response.VentaResponse;
+import ues.edu.sv.panaderia.modelo.entity.InventarioProducto;
+import ues.edu.sv.panaderia.modelo.entity.PedidoEstado;
 import ues.edu.sv.panaderia.modelo.entity.Producto;
 import ues.edu.sv.panaderia.modelo.entity.Usuario;
 import ues.edu.sv.panaderia.modelo.entity.Venta;
 import ues.edu.sv.panaderia.modelo.entity.VentaDetalle;
 import ues.edu.sv.panaderia.modelo.mapper.VentaDetalleMapper;
 import ues.edu.sv.panaderia.modelo.mapper.VentaMapper;
+import ues.edu.sv.panaderia.repository.PedidoEstadoRepository;
 import ues.edu.sv.panaderia.repository.ProductoRepository;
 import ues.edu.sv.panaderia.repository.UsuarioRepository;
 import ues.edu.sv.panaderia.repository.VentaDetalleRepository;
@@ -27,7 +32,9 @@ import ues.edu.sv.panaderia.repository.VentaRepository;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 @Service
@@ -36,8 +43,19 @@ public class VentaService {
 
     public static final String TIPO_MOSTRADOR = "MOSTRADOR";
     public static final String TIPO_EN_LINEA = "EN_LINEA";
+    public static final String COMPLETADA = "COMPLETADA";
+    public static final String PENDIENTE = "PENDIENTE";
+    public static final String CANCELADO = "CANCELADO";
     public static final Set<String> ESTADOS_PEDIDO =
-            Set.of("PENDIENTE", "EN_PREPARACION", "LISTO", "ENTREGADO", "CANCELADO");
+            Set.of(PENDIENTE, "EN_PREPARACION", "LISTO", "ENTREGADO", CANCELADO);
+
+    private static final Map<String, Set<String>> TRANSICIONES_PEDIDO = Map.of(
+            PENDIENTE, Set.of("EN_PREPARACION", CANCELADO),
+            "EN_PREPARACION", Set.of("LISTO", CANCELADO),
+            "LISTO", Set.of("ENTREGADO", CANCELADO),
+            "ENTREGADO", Set.of(),
+            CANCELADO, Set.of()
+    );
 
     private final VentaRepository ventaRepository;
     private final UsuarioRepository usuarioRepository;
@@ -47,26 +65,8 @@ public class VentaService {
     private final ProductoRepository productoRepository;
     private final LogService logService;
     private final ObjectMapper objectMapper;
-
-    @Transactional
-    public VentaResponse crear(VentaRequest request) throws JsonProcessingException {
-
-        Usuario usuario = null;
-
-        if (request.getUsuarioId() != null) {
-            usuario = usuarioRepository.findById(request.getUsuarioId())
-                    .orElseThrow(() ->
-                            new RuntimeException("El usuario no existe"));
-        }
-
-        Venta venta = ventaMapper.toEntity(request, usuario);
-
-        venta = ventaRepository.save(venta);
-        logService.guardar(TipoEvento.REGISTRO_INFORMACION.name(),
-                "se ha registrado una nueva venta",
-                objectMapper.writeValueAsString(ventaMapper.toResponse(venta)));
-        return ventaMapper.toResponse(venta);
-    }
+    private final MovimientoInventarioService movimientoInventarioService;
+    private final PedidoEstadoRepository pedidoEstadoRepository;
 
     @Transactional(readOnly = true)
     public List<VentaResponse> listar() {
@@ -82,7 +82,7 @@ public class VentaService {
 
         Venta venta = ventaRepository.findById(id)
                 .orElseThrow(() ->
-                        new RuntimeException("La venta no existe"));
+                        new RecursoNoEncontradoException("La venta no existe"));
 
         return ventaMapper.toResponse(venta);
     }
@@ -115,34 +115,17 @@ public class VentaService {
     }
 
     @Transactional
-    public VentaResponse cambiarEstado(
-            Integer id,
-            String estado
-    ) throws JsonProcessingException {
+    public VentaResponse registrarPedido(RegistroVentaRequest request, Integer usuarioId)
+            throws JsonProcessingException {
 
-        Venta venta = ventaRepository.findById(id)
-                .orElseThrow(() ->
-                        new RuntimeException("La venta no existe"));
-
-        venta.setEstado(estado);
-
-        venta = ventaRepository.save(venta);
-        logService.guardar(TipoEvento.ACTUALIZACION_INFORMACION.name(),
-                "se ha actualizado el estado de venta " ,
-                objectMapper.writeValueAsString(ventaMapper.toResponse(venta)));
-        return ventaMapper.toResponse(venta);
+        return registrar(request, usuarioId, TIPO_EN_LINEA, PENDIENTE);
     }
 
     @Transactional
-    public VentaResponse registrarPedido(RegistroVentaRequest request, Integer usuarioId) {
+    public VentaResponse registrarMostrador(RegistroVentaRequest request, Integer usuarioId)
+            throws JsonProcessingException {
 
-        return registrar(request, usuarioId, TIPO_EN_LINEA, "PENDIENTE");
-    }
-
-    @Transactional
-    public VentaResponse registrarMostrador(RegistroVentaRequest request, Integer usuarioId) {
-
-        return registrar(request, usuarioId, TIPO_MOSTRADOR, "COMPLETADA");
+        return registrar(request, usuarioId, TIPO_MOSTRADOR, COMPLETADA);
     }
 
     @Transactional(readOnly = true)
@@ -166,16 +149,31 @@ public class VentaService {
     @Transactional
     public VentaResponse cambiarEstadoPedido(Integer id, String estado) throws JsonProcessingException {
 
-        if (!ESTADOS_PEDIDO.contains(estado)) {
+        if (estado == null || !ESTADOS_PEDIDO.contains(estado)) {
             throw new SolicitudInvalidaException("Estado no valido: " + estado);
         }
 
         Venta venta = ventaRepository.findById(id)
                 .orElseThrow(() -> new RecursoNoEncontradoException("La venta no existe."));
 
+        if (!TIPO_EN_LINEA.equals(venta.getTipo())) {
+            throw new ConflictoException("Solo los pedidos en linea cambian de estado.");
+        }
+
+        if (!TRANSICIONES_PEDIDO.getOrDefault(venta.getEstado(), Set.of()).contains(estado)) {
+            throw new ConflictoException(
+                    "No se puede pasar un pedido de " + venta.getEstado() + " a " + estado + ".");
+        }
+
+        if (CANCELADO.equals(estado)) {
+            devolverInventario(venta);
+        }
+
         venta.setEstado(estado);
-        logService.guardar(TipoEvento.ACTUALIZACION_INFORMACION.name(),
-                "se ha actualizado el estado de venta " ,
+        registrarHistorial(venta, estado);
+
+        logService.guardar(TipoEvento.PEDIDO_ACTUALIZADO.name(),
+                "se ha actualizado el estado del pedido " + venta.getId() + " a " + estado,
                 objectMapper.writeValueAsString(ventaMapper.toResponse(venta)));
         return conDetalles(venta);
     }
@@ -186,10 +184,13 @@ public class VentaService {
         var desde = fecha.atStartOfDay();
         var hasta = fecha.plusDays(1).atStartOfDay();
 
-        List<Venta> ventas = usuarioId == null
+        List<Venta> ventas = (usuarioId == null
                 ? ventaRepository.findByTipoAndFechaBetweenOrderByFechaDesc(TIPO_MOSTRADOR, desde, hasta)
                 : ventaRepository.findByTipoAndUsuarioIdAndFechaBetweenOrderByFechaDesc(
-                        TIPO_MOSTRADOR, usuarioId, desde, hasta);
+                        TIPO_MOSTRADOR, usuarioId, desde, hasta))
+                .stream()
+                .filter(venta -> !CANCELADO.equals(venta.getEstado()))
+                .toList();
 
         List<VentaResponse> detalle = ventas.stream().map(this::conDetalles).toList();
 
@@ -216,10 +217,47 @@ public class VentaService {
             Integer usuarioId,
             String tipo,
             String estado
-    ) {
+    ) throws JsonProcessingException {
 
         Usuario usuario = usuarioRepository.findById(usuarioId)
                 .orElseThrow(() -> new RecursoNoEncontradoException("El usuario no existe."));
+
+        Map<Integer, Integer> cantidades = new LinkedHashMap<>();
+        for (LineaVentaRequest linea : request.getLineas()) {
+            cantidades.merge(linea.getProductoId(), linea.getCantidad(), Integer::sum);
+        }
+
+        Map<Producto, Integer> lineas = new LinkedHashMap<>();
+        List<String> faltantes = new ArrayList<>();
+
+        for (Map.Entry<Integer, Integer> entrada : cantidades.entrySet()) {
+
+            Producto producto = productoRepository.findById(entrada.getKey())
+                    .orElseThrow(() -> new RecursoNoEncontradoException(
+                            "El producto " + entrada.getKey() + " no existe."));
+
+            if (!Boolean.TRUE.equals(producto.getActivo())) {
+                throw new SolicitudInvalidaException(
+                        "El producto '" + producto.getNombre() + "' no esta disponible.");
+            }
+
+            BigDecimal disponible = producto.getInventario() == null
+                    ? BigDecimal.ZERO
+                    : producto.getInventario().getCantidad();
+
+            if (disponible.compareTo(BigDecimal.valueOf(entrada.getValue())) < 0) {
+                faltantes.add(producto.getNombre() + " (disponible "
+                        + disponible.stripTrailingZeros().toPlainString()
+                        + ", solicitado " + entrada.getValue() + ")");
+            }
+
+            lineas.put(producto, entrada.getValue());
+        }
+
+        if (!faltantes.isEmpty()) {
+            throw new SolicitudInvalidaException(
+                    "No hay existencia suficiente: " + String.join(", ", faltantes) + ".");
+        }
 
         Venta venta = ventaRepository.save(Venta.builder()
                 .usuario(usuario)
@@ -230,30 +268,25 @@ public class VentaService {
         List<VentaDetalle> detalles = new ArrayList<>();
         BigDecimal subtotal = BigDecimal.ZERO;
 
-        for (LineaVentaRequest linea : request.getLineas()) {
+        for (Map.Entry<Producto, Integer> linea : lineas.entrySet()) {
 
-            Producto producto = productoRepository.findById(linea.getProductoId())
-                    .orElseThrow(() -> new RecursoNoEncontradoException(
-                            "El producto " + linea.getProductoId() + " no existe."));
-
-            if (!Boolean.TRUE.equals(producto.getActivo())) {
-                throw new SolicitudInvalidaException(
-                        "El producto '" + producto.getNombre() + "' no esta disponible.");
-            }
-
+            Producto producto = linea.getKey();
             BigDecimal importe = producto.getPrecio()
-                    .multiply(BigDecimal.valueOf(linea.getCantidad()));
+                    .multiply(BigDecimal.valueOf(linea.getValue()));
 
             detalles.add(VentaDetalle.builder()
                     .venta(venta)
                     .producto(producto)
-                    .cantidad(linea.getCantidad())
+                    .cantidad(linea.getValue())
                     .precio(producto.getPrecio())
                     .descuento(BigDecimal.ZERO)
                     .subtotal(importe)
                     .build());
 
             subtotal = subtotal.add(importe);
+
+            moverInventario(producto.getInventario(), TipoMoviento.SALIDA,
+                    linea.getValue(), "Venta #" + venta.getId());
         }
 
         ventaDetalleRepository.saveAll(detalles);
@@ -262,9 +295,52 @@ public class VentaService {
         venta.setDescuento(BigDecimal.ZERO);
         venta.setTotal(subtotal);
 
+        if (TIPO_EN_LINEA.equals(tipo)) {
+            registrarHistorial(venta, estado);
+        }
+
+        logService.guardar(
+                TIPO_EN_LINEA.equals(tipo) ? TipoEvento.PETICION_PEDIDO.name() : TipoEvento.REGISTRO_INFORMACION.name(),
+                "se ha registrado la venta " + venta.getId(),
+                objectMapper.writeValueAsString(ventaMapper.toResponse(venta)));
+
         return ventaMapper.toResponse(venta, detalles.stream()
                 .map(ventaDetalleMapper::toResponse)
                 .toList());
+    }
+
+    private void devolverInventario(Venta venta) throws JsonProcessingException {
+
+        for (VentaDetalle detalle : ventaDetalleRepository.findByVentaId(venta.getId())) {
+            moverInventario(detalle.getProducto().getInventario(), TipoMoviento.ENTRADA,
+                    detalle.getCantidad(), "Cancelacion del pedido #" + venta.getId());
+        }
+    }
+
+    private void moverInventario(
+            InventarioProducto inventario,
+            TipoMoviento tipo,
+            Integer cantidad,
+            String motivo
+    ) throws JsonProcessingException {
+
+        MovimientoProductoRequest movimiento = new MovimientoProductoRequest();
+        movimiento.setInventarioId(inventario.getId());
+        movimiento.setTipo(tipo.name());
+        movimiento.setCantidad(BigDecimal.valueOf(cantidad));
+        movimiento.setMotivo(motivo);
+        if (tipo == TipoMoviento.ENTRADA) {
+            movimiento.setCostoInicial(movimientoInventarioService.costoVigenteProducto(inventario.getId()));
+        }
+        movimientoInventarioService.crear(movimiento);
+    }
+
+    private void registrarHistorial(Venta venta, String estado) {
+
+        pedidoEstadoRepository.save(PedidoEstado.builder()
+                .venta(venta)
+                .estado(estado)
+                .build());
     }
 
     private VentaResponse conDetalles(Venta venta) {

@@ -8,7 +8,6 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
-import ues.edu.sv.panaderia.modelo.dto.request.ProduccionDetalleRequest;
 import ues.edu.sv.panaderia.modelo.dto.response.ProduccionDetalleResponse;
 import ues.edu.sv.panaderia.service.ProduccionDetalleService;
 
@@ -24,34 +23,6 @@ import java.util.List;
 public class ProduccionDetalleController {
 
     private final ProduccionDetalleService detalleService;
-
-    @Operation(
-            summary = "Crear detalle de producción",
-            description = "Registra una materia prima utilizada en una producción"
-    )
-    @ApiResponses({
-            @ApiResponse(
-                    responseCode = "201",
-                    description = "Detalle de producción creado correctamente"
-            ),
-            @ApiResponse(
-                    responseCode = "400",
-                    description = "Datos inválidos"
-            ),
-            @ApiResponse(
-                    responseCode = "404",
-                    description = "Producción o materia prima no encontrada"
-            )
-    })
-    @PostMapping
-    public ResponseEntity<ProduccionDetalleResponse> crear(
-            @RequestBody ProduccionDetalleRequest request
-    ) {
-
-        return ResponseEntity
-                .status(HttpStatus.CREATED)
-                .body(detalleService.crear(request));
-    }
 
     @Operation(
             summary = "Listar detalles de producción",
@@ -139,58 +110,5 @@ public class ProduccionDetalleController {
         return ResponseEntity.ok(
                 detalleService.listarPorMateriaPrima(materiaPrimaId)
         );
-    }
-
-    @Operation(
-            summary = "Actualizar detalle de producción",
-            description = "Actualiza los datos de un detalle de producción"
-    )
-    @ApiResponses({
-            @ApiResponse(
-                    responseCode = "200",
-                    description = "Detalle actualizado correctamente"
-            ),
-            @ApiResponse(
-                    responseCode = "400",
-                    description = "Datos inválidos"
-            ),
-            @ApiResponse(
-                    responseCode = "404",
-                    description = "Detalle, producción o materia prima no encontrada"
-            )
-    })
-    @PutMapping("/{id}")
-    public ResponseEntity<ProduccionDetalleResponse> actualizar(
-            @PathVariable Integer id,
-            @RequestBody ProduccionDetalleRequest request
-    ) {
-
-        return ResponseEntity.ok(
-                detalleService.actualizar(id, request)
-        );
-    }
-
-    @Operation(
-            summary = "Eliminar detalle de producción",
-            description = "Elimina un detalle de producción"
-    )
-    @ApiResponses({
-            @ApiResponse(
-                    responseCode = "204",
-                    description = "Detalle eliminado correctamente"
-            ),
-            @ApiResponse(
-                    responseCode = "404",
-                    description = "Detalle no encontrado"
-            )
-    })
-    @DeleteMapping("/{id}")
-    public ResponseEntity<Void> eliminar(
-            @PathVariable Integer id
-    ) {
-
-        detalleService.eliminar(id);
-
-        return ResponseEntity.noContent().build();
     }
 }

@@ -64,14 +64,36 @@ public class LogService {
         return logRepository.save(log);
     }
 
+    @Transactional
+    public Log guardar(String titulo, String mensaje, String valor) {
 
+        return guardarComo(usuarioAutenticado(), titulo, mensaje, valor);
+    }
 
     @Transactional
-    public Log guardar(String titulo, String mensaje,String valor) {
+    public Log guardarComo(Usuario usuario, String titulo, String mensaje, String valor) {
 
-        Evento evento = eventoRepository.findByTitulo(titulo)
-                .orElseThrow(() ->
-                        new IllegalArgumentException("Evento no encontrado: " + titulo));
+        Log log = Log.builder()
+                .usuario(usuario)
+                .evento(evento(titulo))
+                .mensaje(mensaje)
+                .valor(valor)
+                .build();
+
+        return logRepository.save(log);
+    }
+
+    private Evento evento(String titulo) {
+
+        return eventoRepository.findFirstByTituloOrderByIdAsc(titulo)
+                .orElseGet(() -> eventoRepository.save(Evento.builder()
+                        .titulo(titulo)
+                        .descripcion(titulo)
+                        .estado(true)
+                        .build()));
+    }
+
+    private Usuario usuarioAutenticado() {
 
         Authentication authentication =
                 SecurityContextHolder.getContext().getAuthentication();
@@ -85,25 +107,16 @@ public class LogService {
 
         Integer usuarioId = Math.toIntExact(Long.parseLong(jwt.getSubject()));
 
-        Usuario usuario = usuarioRepository.findById(usuarioId)
+        return usuarioRepository.findById(usuarioId)
                 .orElseThrow(() ->
                         new IllegalStateException("No se encontró el usuario autenticado"));
-
-        Log log = Log.builder()
-                .usuario(usuario)
-                .evento(evento)
-                .mensaje(mensaje)
-                .valor(valor)
-                .build();
-
-        return logRepository.save(log);
     }
 
     @Transactional(readOnly = true)
     public List<LogResponse> obtenerTodos(int init, int page, LocalDate desde, LocalDate hasta) {
         Pageable pageable = PageRequest.of(init, page);
 
-        return logRepository.buscarPorFecha(desde,hasta,pageable)
+        return logRepository.buscarPorFecha(desde.atStartOfDay(), hasta.plusDays(1).atStartOfDay(), pageable)
                 .stream()
                 .map(logMapper::toResponse)
                 .sorted(Comparator.comparing(

@@ -1,0 +1,171 @@
+package ues.edu.sv.panaderia.service;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import jakarta.persistence.EntityManager;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import ues.edu.sv.panaderia.excepcion.SolicitudInvalidaException;
+import ues.edu.sv.panaderia.modelo.dto.request.MovimientoInventarioRequest;
+import ues.edu.sv.panaderia.modelo.dto.request.MovimientoProductoRequest;
+import ues.edu.sv.panaderia.modelo.entity.InventarioMateriaPrima;
+import ues.edu.sv.panaderia.modelo.entity.InventarioProducto;
+import ues.edu.sv.panaderia.modelo.entity.MateriaPrima;
+import ues.edu.sv.panaderia.modelo.entity.MovimientoInventario;
+import ues.edu.sv.panaderia.modelo.entity.MovimientoProducto;
+import ues.edu.sv.panaderia.modelo.entity.Producto;
+import ues.edu.sv.panaderia.modelo.mapper.MovimientoInventarioMapper;
+import ues.edu.sv.panaderia.repository.InventarioMateriaPrimaRepository;
+import ues.edu.sv.panaderia.repository.InventarioProductoRepository;
+import ues.edu.sv.panaderia.repository.MovimientoInventarioRepository;
+import ues.edu.sv.panaderia.repository.MovimientoProductoRepository;
+
+import java.math.BigDecimal;
+import java.util.List;
+import java.util.Optional;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+@ExtendWith(MockitoExtension.class)
+class MovimientoInventarioServiceTest {
+
+    @Mock
+    private MovimientoInventarioRepository movimientoRepository;
+
+    @Mock
+    private InventarioMateriaPrimaRepository inventarioRepository;
+
+    @Mock
+    private MovimientoProductoRepository movimientoProductoRepository;
+
+    @Mock
+    private InventarioProductoRepository inventarioProductoRepository;
+
+    @Mock
+    private LogService logService;
+
+    @Mock
+    private EntityManager entityManager;
+
+    private MovimientoInventarioService service;
+
+    @BeforeEach
+    void preparar() {
+        service = new MovimientoInventarioService(
+                movimientoRepository,
+                inventarioRepository,
+                movimientoProductoRepository,
+                inventarioProductoRepository,
+                new MovimientoInventarioMapper(),
+                logService,
+                new ObjectMapper().findAndRegisterModules(),
+                entityManager
+        );
+    }
+
+    @Test
+    @DisplayName("El costo promedio pondera con el saldo en existencia, no con el ultimo movimiento")
+    void costoPromedioUsaSaldo() {
+        BigDecimal costo = MovimientoInventarioService.costoPromedio(
+                new BigDecimal("10"), new BigDecimal("1.00"),
+                new BigDecimal("10"), new BigDecimal("2.00"));
+
+        assertEquals(0, new BigDecimal("1.50").compareTo(costo));
+    }
+
+    @Test
+    @DisplayName("Con saldo cero el costo vigente es el de la entrada")
+    void costoPromedioSinSaldo() {
+        BigDecimal costo = MovimientoInventarioService.costoPromedio(
+                BigDecimal.ZERO, new BigDecimal("3.00"),
+                new BigDecimal("5"), new BigDecimal("1.25"));
+
+        assertEquals(0, new BigDecimal("1.25").compareTo(costo));
+    }
+
+    @Test
+    @DisplayName("Una entrada despues de una salida usa el saldo restante")
+    void entradaTrasSalida() throws Exception {
+        InventarioMateriaPrima inventario = inventario("10");
+        MovimientoInventario ultimaSalida = MovimientoInventario.builder()
+                .tipo("SALIDA").cantidad(new BigDecimal("90"))
+                .costoInicial(new BigDecimal("1.00")).costoFinal(new BigDecimal("1.00")).build();
+
+        when(inventarioRepository.findById(1)).thenReturn(Optional.of(inventario));
+        when(movimientoRepository.findLastMovimientoByInventarioId(eq(1), any()))
+                .thenReturn(List.of(ultimaSalida));
+
+        service.crear(MovimientoInventarioRequest.builder()
+                .inventarioId(1).tipo("ENTRADA")
+                .cantidad(new BigDecimal("10")).costoInicial(new BigDecimal("2.00")).build());
+
+        ArgumentCaptor<MovimientoInventario> guardado = ArgumentCaptor.forClass(MovimientoInventario.class);
+        verify(movimientoRepository).save(guardado.capture());
+        assertEquals(0, new BigDecimal("1.50").compareTo(guardado.getValue().getCostoFinal()));
+        assertEquals(0, new BigDecimal("20").compareTo(inventario.getCantidad()));
+    }
+
+    @Test
+    @DisplayName("Una entrada sin costo se rechaza")
+    void entradaSinCosto() {
+        assertThrows(SolicitudInvalidaException.class, () -> service.crear(
+                MovimientoInventarioRequest.builder()
+                        .inventarioId(1).tipo("ENTRADA").cantidad(BigDecimal.ONE).build()));
+    }
+
+    @Test
+    @DisplayName("Una salida mayor al saldo indica el insumo y lo disponible")
+    void salidaSinSaldo() {
+        when(inventarioRepository.findById(1)).thenReturn(Optional.of(inventario("2")));
+
+        SolicitudInvalidaException error = assertThrows(SolicitudInvalidaException.class,
+                () -> service.crear(MovimientoInventarioRequest.builder()
+                        .inventarioId(1).tipo("SALIDA").cantidad(new BigDecimal("5")).build()));
+
+        assertTrue(error.getMessage().contains("Harina"));
+        verify(movimientoRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("Una segunda entrada de producto terminado no rompe por el tipo del movimiento")
+    void segundaEntradaDeProducto() throws Exception {
+        InventarioProducto inventario = InventarioProducto.builder()
+                .id(3).cantidad(new BigDecimal("12"))
+                .producto(Producto.builder().id(9).nombre("Pan frances").build())
+                .build();
+        MovimientoProducto anterior = MovimientoProducto.builder()
+                .tipo("ENTRADA").cantidad(new BigDecimal("12"))
+                .costoInicial(new BigDecimal("0.10")).costoFinal(new BigDecimal("0.10")).build();
+
+        when(inventarioProductoRepository.findById(3)).thenReturn(Optional.of(inventario));
+        when(movimientoProductoRepository.findLastMovimientoByInventarioId(eq(3), any()))
+                .thenReturn(List.of(anterior));
+
+        service.crear(MovimientoProductoRequest.builder()
+                .inventarioId(3).tipo("ENTRADA")
+                .cantidad(new BigDecimal("12")).costoInicial(new BigDecimal("0.20")).build());
+
+        ArgumentCaptor<MovimientoProducto> guardado = ArgumentCaptor.forClass(MovimientoProducto.class);
+        verify(movimientoProductoRepository).save(guardado.capture());
+        assertEquals(0, new BigDecimal("0.15").compareTo(guardado.getValue().getCostoFinal()));
+    }
+
+    private InventarioMateriaPrima inventario(String cantidad) {
+        return InventarioMateriaPrima.builder()
+                .id(1)
+                .cantidad(new BigDecimal(cantidad))
+                .materiaPrima(MateriaPrima.builder().id(5).nombre("Harina").unidadMedida("kg").build())
+                .build();
+    }
+}

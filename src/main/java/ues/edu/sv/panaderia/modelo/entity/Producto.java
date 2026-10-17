@@ -33,9 +33,6 @@ public class Producto {
     @Column(nullable = false, precision = 10, scale = 2)
     private BigDecimal precio;
 
-    @Column(nullable = false)
-    @Builder.Default
-    private Integer stock = 0;
 
     @Column(nullable = false)
     @Builder.Default

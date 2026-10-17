@@ -12,4 +12,6 @@ public interface FormulaDetalleRepository extends JpaRepository<FormulaDetalle, 
     @Query("SELECT d FROM FormulaDetalle d WHERE d.formula.id = :formulaId")
     List<FormulaDetalle> findByFormulaId(@Param("formulaId") Integer formulaId);
     List<FormulaDetalle> findByMateriaPrimaId( Integer materiaPrimaId );
+
+    boolean existsByFormulaIdAndMateriaPrimaIdAndIdNot(Integer formulaId, Integer materiaPrimaId, Integer id);
 }

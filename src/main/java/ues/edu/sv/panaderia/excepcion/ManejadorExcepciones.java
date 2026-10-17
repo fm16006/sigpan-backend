@@ -1,9 +1,12 @@
 package ues.edu.sv.panaderia.excepcion;
 
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingRequestCookieException;
@@ -12,6 +15,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 import ues.edu.sv.panaderia.modelo.dto.response.ErrorResponse;
 
@@ -101,6 +105,36 @@ public class ManejadorExcepciones {
     @ExceptionHandler(MaxUploadSizeExceededException.class)
     public ResponseEntity<ErrorResponse> archivoGrande(MaxUploadSizeExceededException ex) {
         return respuesta(HttpStatus.PAYLOAD_TOO_LARGE, "La imagen supera el tamano permitido.", "FILE_TOO_LARGE");
+    }
+
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ResponseEntity<ErrorResponse> integridad(DataIntegrityViolationException ex) {
+        log.warn("Violacion de integridad: {}", ex.getMostSpecificCause().getMessage());
+        return respuesta(HttpStatus.CONFLICT,
+                "La operacion choca con datos existentes o relacionados.", "CONFLICT");
+    }
+
+    @ExceptionHandler(AccessDeniedException.class)
+    public ResponseEntity<ErrorResponse> sinPermisos(AccessDeniedException ex) {
+        return respuesta(HttpStatus.FORBIDDEN, "No tienes permisos para esta accion.", "FORBIDDEN");
+    }
+
+    @ExceptionHandler(AuthenticationException.class)
+    public ResponseEntity<ErrorResponse> sinSesion(AuthenticationException ex) {
+        return respuesta(HttpStatus.UNAUTHORIZED, "Debes iniciar sesion.", "UNAUTHORIZED");
+    }
+
+    @ExceptionHandler(ResponseStatusException.class)
+    public ResponseEntity<ErrorResponse> conEstado(ResponseStatusException ex) {
+        HttpStatus estado = HttpStatus.valueOf(ex.getStatusCode().value());
+        return respuesta(estado, ex.getReason() != null ? ex.getReason() : estado.getReasonPhrase(), estado.name());
+    }
+
+    @ExceptionHandler(Exception.class)
+    public ResponseEntity<ErrorResponse> inesperado(Exception ex) {
+        log.error("Error no controlado", ex);
+        return respuesta(HttpStatus.INTERNAL_SERVER_ERROR,
+                "Ocurrio un error inesperado. Intenta de nuevo.", "INTERNAL_ERROR");
     }
 
     private ResponseEntity<ErrorResponse> respuesta(HttpStatus estado, String mensaje, String codigo) {

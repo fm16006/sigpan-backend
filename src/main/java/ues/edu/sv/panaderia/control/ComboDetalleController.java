@@ -1,5 +1,7 @@
 package ues.edu.sv.panaderia.control;
 
+import jakarta.validation.Valid;
+
 import com.fasterxml.jackson.core.JsonProcessingException;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -46,7 +48,7 @@ public class ComboDetalleController {
     })
     @PostMapping
     public ResponseEntity<ComboDetalleResponse> crear(
-            @RequestBody ComboDetalleRequest request
+            @Valid @RequestBody ComboDetalleRequest request
     ) throws JsonProcessingException {
 
         return ResponseEntity
@@ -163,7 +165,7 @@ public class ComboDetalleController {
     @PutMapping("/{id}")
     public ResponseEntity<ComboDetalleResponse> actualizar(
             @PathVariable Integer id,
-            @RequestBody ComboDetalleRequest request
+            @Valid @RequestBody ComboDetalleRequest request
     ) throws JsonProcessingException {
 
         return ResponseEntity.ok(

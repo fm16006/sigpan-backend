@@ -16,7 +16,6 @@ import org.springframework.web.bind.annotation.*;
 import ues.edu.sv.panaderia.config.Roles;
 import ues.edu.sv.panaderia.config.SeguridadConfig;
 import ues.edu.sv.panaderia.modelo.dto.request.RegistroVentaRequest;
-import ues.edu.sv.panaderia.modelo.dto.request.VentaRequest;
 import ues.edu.sv.panaderia.modelo.dto.response.CorteCajaResponse;
 import ues.edu.sv.panaderia.modelo.dto.response.VentaResponse;
 import ues.edu.sv.panaderia.service.VentaService;
@@ -34,34 +33,6 @@ import java.util.List;
 public class VentaController {
 
     private final VentaService ventaService;
-
-    @Operation(
-            summary = "Crear venta",
-            description = "Registra una nueva venta en el sistema"
-    )
-    @ApiResponses({
-            @ApiResponse(
-                    responseCode = "201",
-                    description = "Venta creada correctamente"
-            ),
-            @ApiResponse(
-                    responseCode = "400",
-                    description = "Datos inválidos"
-            ),
-            @ApiResponse(
-                    responseCode = "404",
-                    description = "Usuario o información relacionada no encontrada"
-            )
-    })
-    @PostMapping
-    public ResponseEntity<VentaResponse> crear(
-            @RequestBody VentaRequest request
-    ) throws JsonProcessingException {
-
-        return ResponseEntity
-                .status(HttpStatus.CREATED)
-                .body(ventaService.crear(request));
-    }
 
     @Operation(
             summary = "Listar ventas",
@@ -204,7 +175,7 @@ public class VentaController {
     public ResponseEntity<VentaResponse> registrarPedido(
             @Valid @RequestBody RegistroVentaRequest request,
             @AuthenticationPrincipal Jwt jwt
-    ) {
+    ) throws JsonProcessingException {
 
         return ResponseEntity
                 .status(HttpStatus.CREATED)
@@ -223,7 +194,7 @@ public class VentaController {
     public ResponseEntity<VentaResponse> registrarMostrador(
             @Valid @RequestBody RegistroVentaRequest request,
             @AuthenticationPrincipal Jwt jwt
-    ) {
+    ) throws JsonProcessingException {
 
         return ResponseEntity
                 .status(HttpStatus.CREATED)

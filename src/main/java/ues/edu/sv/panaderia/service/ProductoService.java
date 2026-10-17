@@ -1,5 +1,7 @@
 package ues.edu.sv.panaderia.service;
 
+import ues.edu.sv.panaderia.excepcion.RecursoNoEncontradoException;
+
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
@@ -35,13 +37,14 @@ public class ProductoService {
     public ProductoResponse crear(ProductoRequest request) throws JsonProcessingException {
 
         Categoria categoria = categoriaRepository.findById(request.getCategoriaId())
-                .orElseThrow(() -> new RuntimeException(
-                        "La categoría no existe"
-                ));
+                .orElseThrow(() -> new RecursoNoEncontradoException("La categoría no existe"));
 
         Producto producto = productoMapper.toEntity(request, categoria);
 
         producto = productoRepository.save(producto);
+        inventarioProductoRepository.save(InventarioProducto.builder()
+                .producto(producto)
+                .build());
         logService.guardar(TipoEvento.REGISTRO_INFORMACION.name(), "Se creo un nuevo producto", objectMapper.writeValueAsString(productoMapper.toResponse(producto)));
         return productoMapper.toResponse(producto);
     }
@@ -59,9 +62,7 @@ public class ProductoService {
     public ProductoResponse buscarPorId(Integer id) {
 
         Producto producto = productoRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException(
-                        "El producto no existe"
-                ));
+                .orElseThrow(() -> new RecursoNoEncontradoException("El producto no existe"));
 
         Optional<InventarioProducto> inv = inventarioProductoRepository.findByProductoId(producto.getId());
         if (inv.isPresent()) {
@@ -99,9 +100,7 @@ public class ProductoService {
     ) throws JsonProcessingException {
 
         Producto producto = productoRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException(
-                        "El producto no existe"
-                ));
+                .orElseThrow(() -> new RecursoNoEncontradoException("El producto no existe"));
 
         if (!puedeCambiarPrecio && request.getPrecio() != null
                 && request.getPrecio().compareTo(producto.getPrecio()) != 0) {
@@ -109,9 +108,7 @@ public class ProductoService {
         }
 
         Categoria categoria = categoriaRepository.findById(request.getCategoriaId())
-                .orElseThrow(() -> new RuntimeException(
-                        "La categoría no existe"
-                ));
+                .orElseThrow(() -> new RecursoNoEncontradoException("La categoría no existe"));
 
         productoMapper.updateEntity(
                 producto,
@@ -128,11 +125,9 @@ public class ProductoService {
     public void eliminar(Integer id) throws JsonProcessingException {
 
         Producto producto = productoRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException(
-                        "El producto no existe"
-                ));
-        logService.guardar(TipoEvento.ACTUALIZACION_INFORMACION.name(), "Se elimino un  producto", objectMapper.writeValueAsString(productoMapper.toResponse(producto)));
-        productoRepository.delete(producto);
+                .orElseThrow(() -> new RecursoNoEncontradoException("El producto no existe"));
+        producto.setActivo(false);
+        logService.guardar(TipoEvento.ELIMINAR_INFORMACION.name(), "Se desactivo un producto", objectMapper.writeValueAsString(productoMapper.toResponse(producto)));
     }
 }
 

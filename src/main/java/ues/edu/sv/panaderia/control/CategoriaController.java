@@ -1,5 +1,7 @@
 package ues.edu.sv.panaderia.control;
 
+import jakarta.validation.Valid;
+
 import com.fasterxml.jackson.core.JsonProcessingException;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -42,7 +44,7 @@ public class CategoriaController {
     })
     @PostMapping
     public ResponseEntity<CategoriaResponse> crear(
-            @RequestBody CategoriaRequest request
+            @Valid @RequestBody CategoriaRequest request
     ) throws JsonProcessingException {
 
         return ResponseEntity
@@ -111,7 +113,7 @@ public class CategoriaController {
     @PutMapping("/{id}")
     public ResponseEntity<CategoriaResponse> actualizar(
             @PathVariable Integer id,
-            @RequestBody CategoriaRequest request
+            @Valid @RequestBody CategoriaRequest request
     ) throws JsonProcessingException {
 
         return ResponseEntity.ok(

@@ -5,25 +5,29 @@ import org.springframework.http.ResponseCookie;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.security.oauth2.jwt.JwsHeader;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtClaimsSet;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
+import ues.edu.sv.panaderia.config.RegistroProperties;
 import ues.edu.sv.panaderia.config.SeguridadConfig;
 import ues.edu.sv.panaderia.config.SeguridadProperties;
 import ues.edu.sv.panaderia.config.TipoEvento;
 import ues.edu.sv.panaderia.excepcion.AccesoDenegadoException;
 import ues.edu.sv.panaderia.excepcion.NoAutenticadoException;
+import ues.edu.sv.panaderia.excepcion.RecursoNoEncontradoException;
 import ues.edu.sv.panaderia.modelo.dto.request.LoginRequest;
 import ues.edu.sv.panaderia.modelo.dto.response.SesionResponse;
-import ues.edu.sv.panaderia.modelo.entity.Evento;
+import ues.edu.sv.panaderia.modelo.entity.Rol;
 import ues.edu.sv.panaderia.modelo.entity.TokenRefresco;
 import ues.edu.sv.panaderia.modelo.entity.Usuario;
 import ues.edu.sv.panaderia.modelo.mapper.UsuarioMapper;
-import ues.edu.sv.panaderia.repository.EventoRepository;
+import ues.edu.sv.panaderia.repository.RolRepository;
 import ues.edu.sv.panaderia.repository.TokenRefrescoRepository;
+import ues.edu.sv.panaderia.repository.TokenVerificacionRepository;
 import ues.edu.sv.panaderia.repository.UsuarioRepository;
 
 import java.time.Duration;
@@ -47,7 +51,10 @@ public class SesionService {
     private final GeneradorToken generadorToken;
     private final SeguridadProperties propiedades;
     private  final LogService logService;
-    private  final EventoRepository eventoRepository;
+    private final VerificadorGoogle verificadorGoogle;
+    private final RolRepository rolRepository;
+    private final RegistroProperties registroProperties;
+    private final TokenVerificacionRepository tokenVerificacionRepository;
 
     public record SesionEmitida(SesionResponse sesion, ResponseCookie cookie) {}
 
@@ -60,6 +67,32 @@ public class SesionService {
 
         if (!Boolean.TRUE.equals(usuario.getActivo())) {
             throw new AccesoDenegadoException("Confirma tu correo antes de iniciar sesion.");
+        }
+
+        return emitir(usuario);
+    }
+
+    @Transactional
+    public SesionEmitida iniciarConGoogle(String credencial) {
+
+        Jwt google = verificadorGoogle.verificar(credencial);
+
+        String email = google.getClaimAsString("email");
+        if (!StringUtils.hasText(email) || !Boolean.TRUE.equals(google.getClaimAsBoolean("email_verified"))) {
+            throw new NoAutenticadoException("Tu cuenta de Google no tiene un correo verificado.");
+        }
+        email = email.trim().toLowerCase();
+
+        Usuario usuario = usuarioRepository.findByEmail(email)
+                .orElseGet(() -> registrarConGoogle(google));
+
+        if (!Boolean.TRUE.equals(usuario.getActivo())) {
+            if (!tokenVerificacionRepository.existsByUsuarioAndUsadoEnIsNull(usuario)) {
+                throw new AccesoDenegadoException("Esta cuenta esta desactivada. Contacta a la administracion.");
+            }
+            tokenVerificacionRepository.deleteByUsuario(usuario);
+            usuario.setPassword(passwordEncoder.encode(generadorToken.generar()));
+            usuario.setActivo(true);
         }
 
         return emitir(usuario);
@@ -130,13 +163,32 @@ public class SesionService {
                 .usuario(usuarioMapper.toResponse(usuario))
                 .build();
 
-        Evento evento = eventoRepository.findByTitulo(TipoEvento.LOGIN.name())
-                .orElseThrow(() ->
-                        new IllegalArgumentException("Evento LOGIN no encontrado"));
-
-        logService.guardar(usuario, evento, "Inicio de sesión");
+        logService.guardarComo(usuario, TipoEvento.LOGIN.name(), "Inicio de sesión", null);
 
         return new SesionEmitida(sesion, cookie(tokenRefresco, vigencia));
+    }
+
+    private Usuario registrarConGoogle(Jwt google) {
+
+        Rol rol = rolRepository.findByNombre(registroProperties.getRolPorDefecto())
+                .orElseThrow(() -> new RecursoNoEncontradoException(
+                        "No existe el rol '" + registroProperties.getRolPorDefecto() + "'."));
+
+        String email = google.getClaimAsString("email").trim().toLowerCase();
+        String nombre = StringUtils.hasText(google.getClaimAsString("name"))
+                ? google.getClaimAsString("name").trim()
+                : email;
+
+        Usuario usuario = usuarioRepository.save(Usuario.builder()
+                .nombre(nombre.length() > 150 ? nombre.substring(0, 150) : nombre)
+                .email(email)
+                .password(passwordEncoder.encode(generadorToken.generar()))
+                .rol(rol)
+                .activo(true)
+                .build());
+
+        logService.guardarComo(usuario, TipoEvento.CREAR_CUENTA.name(), "Registro de cliente con Google", null);
+        return usuario;
     }
 
     private Optional<TokenRefresco> buscar(String tokenRefresco) {

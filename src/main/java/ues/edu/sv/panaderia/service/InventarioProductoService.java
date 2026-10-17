@@ -1,24 +1,23 @@
 package ues.edu.sv.panaderia.service;
 
+import ues.edu.sv.panaderia.excepcion.SolicitudInvalidaException;
+
+import ues.edu.sv.panaderia.excepcion.RecursoNoEncontradoException;
+
+import ues.edu.sv.panaderia.excepcion.ConflictoException;
+
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import ues.edu.sv.panaderia.config.TipoEvento;
-import ues.edu.sv.panaderia.modelo.dto.request.InventarioMateriaPrimaRequest;
 import ues.edu.sv.panaderia.modelo.dto.request.InventarioProductoRequest;
-import ues.edu.sv.panaderia.modelo.dto.response.InventarioMateriaPrimaResponse;
 import ues.edu.sv.panaderia.modelo.dto.response.InventarioProductoResponse;
-import ues.edu.sv.panaderia.modelo.entity.InventarioMateriaPrima;
 import ues.edu.sv.panaderia.modelo.entity.InventarioProducto;
-import ues.edu.sv.panaderia.modelo.entity.MateriaPrima;
 import ues.edu.sv.panaderia.modelo.entity.Producto;
-import ues.edu.sv.panaderia.modelo.mapper.InventarioMateriaPrimaMapper;
 import ues.edu.sv.panaderia.modelo.mapper.InventarioProductoMapper;
-import ues.edu.sv.panaderia.repository.InventarioMateriaPrimaRepository;
 import ues.edu.sv.panaderia.repository.InventarioProductoRepository;
-import ues.edu.sv.panaderia.repository.MateriaPrimaRepository;
 import ues.edu.sv.panaderia.repository.ProductoRepository;
 
 import java.math.BigDecimal;
@@ -41,36 +40,28 @@ public class InventarioProductoService {
     ) throws JsonProcessingException {
 
         if (request.getProductoId() == null) {
-            throw new RuntimeException(
-                    "Debe indicar el producto"
-            );
+            throw new SolicitudInvalidaException("Debe indicar el producto");
         }
 
         if (request.getCantidadMinima() == null ||
                 request.getCantidadMinima()
                         .compareTo(BigDecimal.ZERO) < 0) {
 
-            throw new RuntimeException(
-                    "La cantidad mínima no puede ser negativa"
-            );
+            throw new SolicitudInvalidaException("La cantidad mínima no puede ser negativa");
         }
 
         if (inventarioRepository
                 .findByProductoId(request.getProductoId())
                 .isPresent()) {
 
-            throw new RuntimeException(
-                    "La materia prima ya tiene un inventario"
-            );
+            throw new ConflictoException("La materia prima ya tiene un inventario");
         }
 
         Producto producto =
                 materiaPrimaRepository.findById(
                         request.getProductoId()
                 ).orElseThrow(() ->
-                        new RuntimeException(
-                                "Producto no existe"
-                        ));
+                        new RecursoNoEncontradoException("Producto no existe"));
 
         InventarioProducto inventario =
                 mapper.toEntity(
@@ -109,9 +100,7 @@ public class InventarioProductoService {
         InventarioProducto inventario =
                 inventarioRepository.findById(id)
                         .orElseThrow(() ->
-                                new RuntimeException(
-                                        "El inventario no existe"
-                                ));
+                                new RecursoNoEncontradoException("El inventario no existe"));
 
         return mapper.toResponse(inventario);
     }
@@ -125,9 +114,7 @@ public class InventarioProductoService {
                 inventarioRepository.findByProductoId(
                         productoId
                 ).orElseThrow(() ->
-                        new RuntimeException(
-                                "La materia prima no tiene inventario"
-                        ));
+                        new SolicitudInvalidaException("La materia prima no tiene inventario"));
 
         return mapper.toResponse(inventario);
     }
@@ -141,17 +128,13 @@ public class InventarioProductoService {
         InventarioProducto inventario =
                 inventarioRepository.findById(id)
                         .orElseThrow(() ->
-                                new RuntimeException(
-                                        "El inventario no existe"
-                                ));
+                                new RecursoNoEncontradoException("El inventario no existe"));
 
         if (request.getCantidadMinima() == null ||
                 request.getCantidadMinima()
                         .compareTo(BigDecimal.ZERO) < 0) {
 
-            throw new RuntimeException(
-                    "La cantidad mínima no puede ser negativa"
-            );
+            throw new SolicitudInvalidaException("La cantidad mínima no puede ser negativa");
         }
 
         inventario.setFechaActualizacion(
@@ -173,12 +156,14 @@ public class InventarioProductoService {
         InventarioProducto inventario =
                 inventarioRepository.findById(id)
                         .orElseThrow(() ->
-                                new RuntimeException(
-                                        "El inventario no existe"
-                                ));
+                                new RecursoNoEncontradoException("El inventario no existe"));
 
-        logService.guardar(TipoEvento.ACTUALIZACION_INFORMACION.name(),
-                "se creo elimino informacion de materia prima para "+inventario.getProducto().getNombre()
+        if (!inventario.getMovimientos().isEmpty() || inventario.getCantidad().signum() != 0) {
+            throw new ConflictoException("No se puede eliminar un inventario con existencias o movimientos");
+        }
+
+        logService.guardar(TipoEvento.ELIMINAR_INFORMACION.name(),
+                "se elimino informacion de inventario del producto "+inventario.getProducto().getNombre()
                 ,objectMapper.writeValueAsString(mapper.toResponse(inventario)));
         inventarioRepository.delete(inventario);
     }

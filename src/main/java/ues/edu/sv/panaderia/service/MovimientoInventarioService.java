@@ -1,12 +1,19 @@
 package ues.edu.sv.panaderia.service;
 
+import ues.edu.sv.panaderia.excepcion.SolicitudInvalidaException;
+
+import ues.edu.sv.panaderia.excepcion.RecursoNoEncontradoException;
+
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import ues.edu.sv.panaderia.config.TipoEvento;
+import ues.edu.sv.panaderia.config.TipoMoviento;
 import ues.edu.sv.panaderia.modelo.dto.request.MovimientoInventarioRequest;
 import ues.edu.sv.panaderia.modelo.dto.request.MovimientoProductoRequest;
 import ues.edu.sv.panaderia.modelo.dto.response.MovimientoInventarioResponse;
@@ -30,6 +37,9 @@ import java.util.List;
 @RequiredArgsConstructor
 public class MovimientoInventarioService {
 
+    private static final String ENTRADA = TipoMoviento.ENTRADA.name();
+    private static final String SALIDA = TipoMoviento.SALIDA.name();
+
     private final MovimientoInventarioRepository movimientoRepository;
     private final InventarioMateriaPrimaRepository inventarioRepository;
     private final MovimientoProductoRepository movimientoProductoRepository;
@@ -37,121 +47,55 @@ public class MovimientoInventarioService {
     private final MovimientoInventarioMapper mapper;
     private final LogService logService;
     private final ObjectMapper objectMapper;
+    private final EntityManager entityManager;
 
     @Transactional
     public MovimientoInventarioResponse crear(
             MovimientoInventarioRequest request
     ) throws JsonProcessingException {
 
-        if (request.getInventarioId() == null) {
-            throw new RuntimeException(
-                    "Debe indicar el inventario"
-            );
-        }
-
-        if (request.getCantidad() == null ||
-                request.getCantidad()
-                        .compareTo(BigDecimal.ZERO) <= 0) {
-
-            throw new RuntimeException(
-                    "La cantidad debe ser mayor que cero"
-            );
-        }
-
-        if (request.getTipo() == null ||
-                (!request.getTipo().equals("ENTRADA") &&
-                        !request.getTipo().equals("SALIDA"))) {
-
-            throw new RuntimeException(
-                    "El tipo debe ser ENTRADA o SALIDA"
-            );
-        }
+        validar(request.getInventarioId(), request.getTipo(),
+                request.getCantidad(), request.getCostoInicial());
 
         InventarioMateriaPrima inventario =
                 inventarioRepository.findById(
                         request.getInventarioId()
                 ).orElseThrow(() ->
-                        new RuntimeException(
+                        new RecursoNoEncontradoException(
                                 "El inventario no existe"
                         ));
+        entityManager.flush();
+        entityManager.refresh(inventario, LockModeType.PESSIMISTIC_WRITE);
 
-        BigDecimal cantidadActual =
-                inventario.getCantidad();
+        String nombre = inventario.getMateriaPrima().getNombre();
+        BigDecimal saldoAnterior = inventario.getCantidad();
 
-        BigDecimal cantidadMovimiento =
-                request.getCantidad();
+        inventario.setCantidad(nuevoSaldo(
+                saldoAnterior, request.getTipo(), request.getCantidad(), nombre));
+        inventario.setFechaActualizacion(LocalDateTime.now());
 
-        if (request.getTipo().equals("ENTRADA")) {
+        MovimientoInventario movimiento = mapper.toEntity(request, inventario);
 
-            inventario.setCantidad(
-                    cantidadActual.add(cantidadMovimiento)
-            );
-
-        } else {
-
-            if (cantidadActual.compareTo(
-                    cantidadMovimiento) < 0) {
-
-                throw new RuntimeException(
-                        "No hay suficiente inventario disponible"
-                );
-            }
-
-            inventario.setCantidad(
-                    cantidadActual.subtract(
-                            cantidadMovimiento
-                    )
-            );
-        }
-
-        inventario.setFechaActualizacion(
-                LocalDateTime.now()
-        );
-
-        MovimientoInventario movimiento = mapper.toEntity(
-                request,
-                inventario
-        );
-        //calcular el costo
-
-        MovimientoInventario ultimo = movimientoRepository
-                .findLastMovimientoByInventarioId(
-                        inventario.getId(),
-                        PageRequest.of(0, 1)
-                )
+        BigDecimal costoVigente = movimientoRepository
+                .findLastMovimientoByInventarioId(inventario.getId(), PageRequest.of(0, 1))
                 .stream()
                 .findFirst()
-                .orElse(null);
+                .map(MovimientoInventario::getCostoFinal)
+                .orElse(BigDecimal.ZERO);
 
-        if (ultimo != null && request.getTipo().equals("ENTRADA")) {
-            //unidades y costo final del ultimo
-            BigDecimal cantidadAnterior = ultimo.getCantidad();
-            BigDecimal costoFinalAnterior = ultimo.getCostoFinal();
-
-            BigDecimal constoFinalActual = BigDecimal.ZERO;
-            if (!inventario.getCantidad().equals(BigDecimal.ZERO)) {
-                constoFinalActual = costoFinalAnterior.multiply(cantidadAnterior)
-                        .add(movimiento.getCostoInicial().multiply(movimiento.getCantidad()))
-                        .divide(cantidadAnterior.add(movimiento.getCantidad()), 4,
-                                RoundingMode.HALF_UP);
-            }
-
-            movimiento.setCostoFinal(constoFinalActual);
-        } else if (ultimo != null && request.getTipo().equals("SALIDA")) {
-            movimiento.setCostoInicial(ultimo.getCostoFinal());
-            movimiento.setCostoFinal(ultimo.getCostoFinal());
-        }else{
-            movimiento.setCostoFinal(movimiento.getCostoInicial());
+        if (ENTRADA.equals(request.getTipo())) {
+            movimiento.setCostoFinal(costoPromedio(
+                    saldoAnterior, costoVigente, request.getCantidad(), request.getCostoInicial()));
+        } else {
+            movimiento.setCostoInicial(costoVigente);
+            movimiento.setCostoFinal(costoVigente);
         }
 
-
-        movimientoRepository.save(
-                movimiento
-        );
+        movimientoRepository.save(movimiento);
         inventarioRepository.save(inventario);
 
         logService.guardar(TipoEvento.REGISTRO_INFORMACION.name()
-                , "se ha hecho " + movimiento.getTipo() + "para " + inventario.getMateriaPrima().getNombre()
+                , "se ha hecho " + movimiento.getTipo() + " para " + nombre
                 , objectMapper.writeValueAsString(mapper.toResponse(movimiento))
         );
         return mapper.toResponse(movimiento);
@@ -174,9 +118,7 @@ public class MovimientoInventarioService {
         MovimientoInventario movimiento =
                 movimientoRepository.findById(id)
                         .orElseThrow(() ->
-                                new RuntimeException(
-                                        "El movimiento no existe"
-                                ));
+                                new RecursoNoEncontradoException("El movimiento no existe"));
 
         return mapper.toResponse(movimiento);
     }
@@ -212,115 +154,43 @@ public class MovimientoInventarioService {
             MovimientoProductoRequest request
     ) throws JsonProcessingException {
 
-        if (request.getInventarioId() == null) {
-            throw new RuntimeException(
-                    "Debe indicar el inventario"
-            );
-        }
-
-        if (request.getCantidad() == null ||
-                request.getCantidad()
-                        .compareTo(BigDecimal.ZERO) <= 0) {
-
-            throw new RuntimeException(
-                    "La cantidad debe ser mayor que cero"
-            );
-        }
-
-        if (request.getTipo() == null ||
-                (!request.getTipo().equals("ENTRADA") &&
-                        !request.getTipo().equals("SALIDA"))) {
-
-            throw new RuntimeException(
-                    "El tipo debe ser ENTRADA o SALIDA"
-            );
-        }
+        validar(request.getInventarioId(), request.getTipo(),
+                request.getCantidad(), request.getCostoInicial());
 
         InventarioProducto inventario =
                 inventarioProductoRepository.findById(
                         request.getInventarioId()
                 ).orElseThrow(() ->
-                        new RuntimeException(
+                        new RecursoNoEncontradoException(
                                 "El inventario no existe"
                         ));
+        entityManager.flush();
+        entityManager.refresh(inventario, LockModeType.PESSIMISTIC_WRITE);
 
-        BigDecimal cantidadActual =
-                inventario.getCantidad();
+        String nombre = inventario.getProducto().getNombre();
+        BigDecimal saldoAnterior = inventario.getCantidad();
 
-        BigDecimal cantidadMovimiento =
-                request.getCantidad();
+        inventario.setCantidad(nuevoSaldo(
+                saldoAnterior, request.getTipo(), request.getCantidad(), nombre));
+        inventario.setFechaActualizacion(LocalDateTime.now());
 
-        if (request.getTipo().equals("ENTRADA")) {
+        MovimientoProducto movimiento = mapper.toEntity(request, inventario);
 
-            inventario.setCantidad(
-                    cantidadActual.add(cantidadMovimiento)
-            );
+        BigDecimal costoVigente = costoVigenteProducto(inventario.getId());
 
+        if (ENTRADA.equals(request.getTipo())) {
+            movimiento.setCostoFinal(costoPromedio(
+                    saldoAnterior, costoVigente, request.getCantidad(), request.getCostoInicial()));
         } else {
-
-            if (cantidadActual.compareTo(
-                    cantidadMovimiento) < 0) {
-
-                throw new RuntimeException(
-                        "No hay suficiente inventario disponible"
-                );
-            }
-
-            inventario.setCantidad(
-                    cantidadActual.subtract(
-                            cantidadMovimiento
-                    )
-            );
+            movimiento.setCostoInicial(costoVigente);
+            movimiento.setCostoFinal(costoVigente);
         }
 
-        inventario.setFechaActualizacion(
-                LocalDateTime.now()
-        );
-
-        MovimientoProducto movimiento = mapper.toEntity(
-                request,
-                inventario
-        );
-
-        //calcular el costo
-        MovimientoInventario ultimo = movimientoProductoRepository
-                .findLastMovimientoByInventarioId(
-                        inventario.getId(),
-                        PageRequest.of(0, 1)
-                )
-                .stream()
-                .findFirst()
-                .orElse(null);
-
-        if (ultimo != null && request.getTipo().equals("ENTRADA")) {
-            //unidades y costo final del ultimo
-            BigDecimal cantidadAnterior = ultimo.getCantidad();
-            BigDecimal costoFinalAnterior = ultimo.getCostoFinal();
-
-            BigDecimal constoFinalActual = BigDecimal.ZERO;
-            if (!inventario.getCantidad().equals(BigDecimal.ZERO)) {
-                constoFinalActual = costoFinalAnterior.multiply(cantidadAnterior)
-                        .add(movimiento.getCostoInicial().multiply(movimiento.getCantidad()))
-                        .divide(cantidadAnterior.add(movimiento.getCantidad()), 4,
-                                RoundingMode.HALF_UP);
-            }
-
-            movimiento.setCostoFinal(constoFinalActual);
-        } else if (ultimo != null && request.getTipo().equals("SALIDA")) {
-            movimiento.setCostoInicial(ultimo.getCostoFinal());
-            movimiento.setCostoFinal(ultimo.getCostoFinal());
-        }else{
-            movimiento.setCostoFinal(movimiento.getCostoInicial());
-        }
-
-        movimientoProductoRepository.save(
-                movimiento
-        );
-
+        movimientoProductoRepository.save(movimiento);
         inventarioProductoRepository.save(inventario);
 
         logService.guardar(TipoEvento.REGISTRO_INFORMACION.name()
-                , "se ha hecho " + movimiento.getTipo() + "para " + inventario.getProducto().getNombre()
+                , "se ha hecho " + movimiento.getTipo() + " para " + nombre
                 , objectMapper.writeValueAsString(mapper.toResponse(movimiento))
         );
         return mapper.toResponse(movimiento);
@@ -359,5 +229,58 @@ public class MovimientoInventarioService {
                 .stream()
                 .map(mapper::toResponse)
                 .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public BigDecimal costoVigenteProducto(Integer inventarioId) {
+
+        return movimientoProductoRepository
+                .findLastMovimientoByInventarioId(inventarioId, PageRequest.of(0, 1))
+                .stream()
+                .findFirst()
+                .map(MovimientoProducto::getCostoFinal)
+                .orElse(BigDecimal.ZERO);
+    }
+
+    static BigDecimal costoPromedio(
+            BigDecimal saldoAnterior,
+            BigDecimal costoVigente,
+            BigDecimal cantidad,
+            BigDecimal costoEntrada
+    ) {
+        return saldoAnterior.multiply(costoVigente)
+                .add(cantidad.multiply(costoEntrada))
+                .divide(saldoAnterior.add(cantidad), 4, RoundingMode.HALF_UP);
+    }
+
+    private void validar(Integer inventarioId, String tipo, BigDecimal cantidad, BigDecimal costo) {
+
+        if (inventarioId == null) {
+            throw new SolicitudInvalidaException("Debe indicar el inventario");
+        }
+        if (cantidad == null || cantidad.signum() <= 0) {
+            throw new SolicitudInvalidaException("La cantidad debe ser mayor que cero");
+        }
+        if (!ENTRADA.equals(tipo) && !SALIDA.equals(tipo)) {
+            throw new SolicitudInvalidaException("El tipo debe ser ENTRADA o SALIDA");
+        }
+        if (ENTRADA.equals(tipo) && (costo == null || costo.signum() < 0)) {
+            throw new SolicitudInvalidaException(
+                    "Una entrada debe indicar el costo unitario y no puede ser negativo");
+        }
+    }
+
+    private BigDecimal nuevoSaldo(BigDecimal saldo, String tipo, BigDecimal cantidad, String nombre) {
+
+        if (ENTRADA.equals(tipo)) {
+            return saldo.add(cantidad);
+        }
+        if (saldo.compareTo(cantidad) < 0) {
+            throw new SolicitudInvalidaException(
+                    "No hay suficiente inventario de " + nombre
+                            + ": disponible " + saldo.stripTrailingZeros().toPlainString()
+                            + ", requerido " + cantidad.stripTrailingZeros().toPlainString());
+        }
+        return saldo.subtract(cantidad);
     }
 }

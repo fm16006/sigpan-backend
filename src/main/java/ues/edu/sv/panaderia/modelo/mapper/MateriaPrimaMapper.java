@@ -1,5 +1,7 @@
 package ues.edu.sv.panaderia.modelo.mapper;
 
+import java.math.BigDecimal;
+
 import org.springframework.stereotype.Component;
 import ues.edu.sv.panaderia.modelo.dto.request.MateriaPrimaRequest;
 import ues.edu.sv.panaderia.modelo.dto.response.MateriaPrimaResponse;
@@ -16,7 +18,7 @@ public class MateriaPrimaMapper {
                 .unidadMedida(request.getUnidadMedida())
                 .precio(request.getPrecio())
                 .activo(true)
-                .stockMinimo(request.getStockMinimo())
+                .stockMinimo(request.getStockMinimo() == null ? BigDecimal.ZERO : request.getStockMinimo())
                 .build();
     }
 
@@ -29,7 +31,9 @@ public class MateriaPrimaMapper {
         materiaPrima.setDescripcion(request.getDescripcion());
         materiaPrima.setUnidadMedida(request.getUnidadMedida());
         materiaPrima.setPrecio(request.getPrecio());
-        materiaPrima.setStockMinimo(materiaPrima.getStockMinimo());
+        if (request.getStockMinimo() != null) {
+            materiaPrima.setStockMinimo(request.getStockMinimo());
+        }
     }
 
     public MateriaPrimaResponse toResponse(

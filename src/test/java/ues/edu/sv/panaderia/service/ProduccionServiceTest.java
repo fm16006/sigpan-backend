@@ -1,0 +1,194 @@
+package ues.edu.sv.panaderia.service;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import ues.edu.sv.panaderia.excepcion.ConflictoException;
+import ues.edu.sv.panaderia.excepcion.SolicitudInvalidaException;
+import ues.edu.sv.panaderia.modelo.dto.request.MovimientoInventarioRequest;
+import ues.edu.sv.panaderia.modelo.dto.request.MovimientoProductoRequest;
+import ues.edu.sv.panaderia.modelo.dto.request.ProduccionRequest;
+import ues.edu.sv.panaderia.modelo.entity.Categoria;
+import ues.edu.sv.panaderia.modelo.entity.Formula;
+import ues.edu.sv.panaderia.modelo.entity.FormulaDetalle;
+import ues.edu.sv.panaderia.modelo.entity.InventarioMateriaPrima;
+import ues.edu.sv.panaderia.modelo.entity.InventarioProducto;
+import ues.edu.sv.panaderia.modelo.entity.MateriaPrima;
+import ues.edu.sv.panaderia.modelo.entity.Produccion;
+import ues.edu.sv.panaderia.modelo.entity.Producto;
+import ues.edu.sv.panaderia.modelo.mapper.ProduccionMapper;
+import ues.edu.sv.panaderia.repository.FormulaRepository;
+import ues.edu.sv.panaderia.repository.MovimientoInventarioRepository;
+import ues.edu.sv.panaderia.repository.ProduccionRepository;
+import ues.edu.sv.panaderia.repository.ProductoRepository;
+
+import java.math.BigDecimal;
+import java.util.List;
+import java.util.Optional;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+@ExtendWith(MockitoExtension.class)
+class ProduccionServiceTest {
+
+    @Mock
+    private ProduccionRepository produccionRepository;
+
+    @Mock
+    private ProductoRepository productoRepository;
+
+    @Mock
+    private MovimientoInventarioRepository movimientoInventarioRepository;
+
+    @Mock
+    private FormulaRepository formulaRepository;
+
+    @Mock
+    private MovimientoInventarioService movimientoInventarioService;
+
+    @Mock
+    private LogService logService;
+
+    private ProduccionService service;
+
+    private Producto producto;
+    private Formula formula;
+    private MateriaPrima harina;
+
+    @BeforeEach
+    void preparar() {
+        service = new ProduccionService(
+                produccionRepository,
+                productoRepository,
+                movimientoInventarioRepository,
+                formulaRepository,
+                movimientoInventarioService,
+                new ProduccionMapper(),
+                logService,
+                new ObjectMapper().findAndRegisterModules()
+        );
+
+        producto = Producto.builder().id(1).nombre("Pan frances")
+                .categoria(Categoria.builder().id(1).nombre("Pan").build()).build();
+        producto.setInventario(InventarioProducto.builder().id(30).producto(producto)
+                .cantidad(BigDecimal.ZERO).build());
+
+        harina = MateriaPrima.builder().id(5).nombre("Harina").unidadMedida("kg").build();
+        harina.setInventario(InventarioMateriaPrima.builder().id(50).materiaPrima(harina)
+                .cantidad(new BigDecimal("10")).build());
+
+        formula = Formula.builder().id(2).nombre("Pan frances base").producto(producto)
+                .cantidadProduccion(new BigDecimal("20")).build();
+        formula.getDetalles().add(FormulaDetalle.builder().formula(formula)
+                .materiaPrima(harina).cantidad(new BigDecimal("2")).build());
+
+        lenient().when(produccionRepository.save(any())).thenAnswer(i -> i.getArgument(0));
+    }
+
+    @Test
+    @DisplayName("Pasar a PRODUCION no mueve inventario")
+    void enProduccionNoMueveInventario() throws Exception {
+        when(produccionRepository.findById(7)).thenReturn(Optional.of(orden("PENDIENTE", 1)));
+
+        service.cambiarEstado(7, "PRODUCION");
+
+        verify(movimientoInventarioService, never()).crear(any(MovimientoInventarioRequest.class));
+        verify(movimientoInventarioService, never()).crear(any(MovimientoProductoRequest.class));
+    }
+
+    @Test
+    @DisplayName("Pasar a TERMINADO descarga insumos y da entrada al producto una sola vez")
+    void terminarMueveInventario() throws Exception {
+        when(produccionRepository.findById(7)).thenReturn(Optional.of(orden("PRODUCION", 2)));
+
+        service.cambiarEstado(7, "TERMINADO");
+
+        verify(movimientoInventarioService, times(1)).crear(any(MovimientoInventarioRequest.class));
+        verify(movimientoInventarioService, times(1)).crear(any(MovimientoProductoRequest.class));
+    }
+
+    @Test
+    @DisplayName("Una orden terminada o cancelada no cambia de estado")
+    void estadosFinales() {
+        when(produccionRepository.findById(7)).thenReturn(Optional.of(orden("TERMINADO", 1)));
+
+        assertThrows(ConflictoException.class, () -> service.cambiarEstado(7, "CANCELADO"));
+    }
+
+    @Test
+    @DisplayName("Cancelar no mueve inventario")
+    void cancelarNoMueveInventario() throws Exception {
+        when(produccionRepository.findById(7)).thenReturn(Optional.of(orden("PENDIENTE", 1)));
+
+        service.cambiarEstado(7, "CANCELADO");
+
+        verify(movimientoInventarioService, never()).crear(any(MovimientoInventarioRequest.class));
+    }
+
+    @Test
+    @DisplayName("Un estado inexistente se rechaza")
+    void estadoInvalido() {
+        when(produccionRepository.findById(7)).thenReturn(Optional.of(orden("PENDIENTE", 1)));
+
+        assertThrows(SolicitudInvalidaException.class, () -> service.cambiarEstado(7, "LISTO"));
+    }
+
+    @Test
+    @DisplayName("Si un insumo no alcanza se indica cual y cuanto falta, sin mover inventario")
+    void insumoInsuficiente() throws Exception {
+        when(produccionRepository.findById(7)).thenReturn(Optional.of(orden("PENDIENTE", 6)));
+
+        SolicitudInvalidaException error = assertThrows(SolicitudInvalidaException.class,
+                () -> service.cambiarEstado(7, "TERMINADO"));
+
+        assertTrue(error.getMessage().contains("Harina (faltan 2 kg)"), error.getMessage());
+        verify(movimientoInventarioService, never()).crear(any(MovimientoInventarioRequest.class));
+    }
+
+    @Test
+    @DisplayName("La formula debe pertenecer al producto de la orden")
+    void formulaDeOtroProducto() {
+        Producto otro = Producto.builder().id(99).nombre("Concha").build();
+        when(productoRepository.findById(99)).thenReturn(Optional.of(otro));
+        when(formulaRepository.findById(2)).thenReturn(Optional.of(formula));
+
+        assertThrows(SolicitudInvalidaException.class, () -> service.crear(
+                ProduccionRequest.builder().productoId(99).formulaId(2).cantidad(1).build()));
+    }
+
+    @Test
+    @DisplayName("No se elimina una orden terminada")
+    void noEliminaTerminada() {
+        when(produccionRepository.findById(7)).thenReturn(Optional.of(orden("TERMINADO", 1)));
+
+        assertThrows(ConflictoException.class, () -> service.eliminar(7));
+        verify(produccionRepository, never()).delete(any());
+    }
+
+    @Test
+    @DisplayName("El costo unitario reparte el costo de la formula entre lo producido")
+    void costoUnitario() {
+        when(movimientoInventarioRepository.findLastMovimientoByInventarioId(any(), any()))
+                .thenReturn(List.of(ues.edu.sv.panaderia.modelo.entity.MovimientoInventario.builder()
+                        .costoFinal(new BigDecimal("1.50")).build()));
+
+        assertEquals(0, new BigDecimal("0.15").compareTo(service.calculoDeCosto(formula)));
+    }
+
+    private Produccion orden(String estado, int lotes) {
+        return Produccion.builder().id(7).producto(producto).formula(formula)
+                .cantidad(lotes).estado(estado).build();
+    }
+}

@@ -1,5 +1,7 @@
 package ues.edu.sv.panaderia.service;
 
+import ues.edu.sv.panaderia.excepcion.AccesoDenegadoException;
+
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
@@ -77,7 +79,12 @@ public class UsuarioService {
         if (!creadoPorAdmin) {
             enviarCorreoVerificacion(usuario);
         }
-        logService.guardar(TipoEvento.REGISTRO_INFORMACION.name(), "Se creo un nuevo usuario",objectMapper.writeValueAsString(usuarioMapper.toResponse(usuario)));
+        String valor = objectMapper.writeValueAsString(usuarioMapper.toResponse(usuario));
+        if (creadoPorAdmin) {
+            logService.guardar(TipoEvento.CREAR_CUENTA.name(), "Se creo un nuevo usuario", valor);
+        } else {
+            logService.guardarComo(usuario, TipoEvento.CREAR_CUENTA.name(), "Registro de cliente", valor);
+        }
         return usuarioMapper.toResponse(usuario);
     }
 
@@ -109,6 +116,9 @@ public class UsuarioService {
 
         if (Boolean.TRUE.equals(usuario.getActivo())) {
             throw new SolicitudInvalidaException("Esta cuenta ya esta confirmada.");
+        }
+        if (!tokenVerificacionRepository.existsByUsuarioAndUsadoEnIsNull(usuario)) {
+            throw new AccesoDenegadoException("Esta cuenta esta desactivada. Contacta a la administracion.");
         }
 
         enviarCorreoVerificacion(usuario);
@@ -145,9 +155,7 @@ public class UsuarioService {
     public UsuarioResponse buscarPorId(Integer id) {
 
         Usuario usuario = usuarioRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException(
-                        "El usuario no existe"
-                ));
+                .orElseThrow(() -> new RecursoNoEncontradoException("El usuario no existe"));
 
         return usuarioMapper.toResponse(usuario);
     }
@@ -164,16 +172,22 @@ public class UsuarioService {
     ) throws JsonProcessingException {
 
         Usuario usuario = usuarioRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException(
-                        "El usuario no existe"
-                ));
+                .orElseThrow(() -> new RecursoNoEncontradoException("El usuario no existe"));
 
         Rol rol = rolRepository.findById(request.getRolId())
-                .orElseThrow(() -> new RuntimeException(
-                        "El rol no existe"
-                ));
+                .orElseThrow(() -> new RecursoNoEncontradoException("El rol no existe"));
+
+        String email = normalizar(request.getEmail());
+        Integer usuarioId = usuario.getId();
+        if (usuarioRepository.findByEmail(email).filter(otro -> !otro.getId().equals(usuarioId)).isPresent()) {
+            throw new ConflictoException("Ya existe una cuenta con este correo.");
+        }
+        request.setEmail(email);
 
         usuarioMapper.updateEntity(usuario, request, rol);
+        if (!usuario.getActivo()) {
+            tokenRefrescoRepository.revocarTodos(usuario, Instant.now());
+        }
 
         usuario = usuarioRepository.save(usuario);
 
@@ -190,14 +204,14 @@ public class UsuarioService {
     public void eliminar(Integer id) throws JsonProcessingException {
 
         Usuario usuario = usuarioRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException(
+                .orElseThrow(() -> new RecursoNoEncontradoException(
                         "El usuario no existe"
                 ));
 
+        usuario.setActivo(false);
         tokenVerificacionRepository.deleteByUsuario(usuario);
-        tokenRefrescoRepository.deleteByUsuario(usuario);
-        logService.guardar(TipoEvento.ELIMINAR_INFORMACION.name(), "Se elimino un usuario",objectMapper.writeValueAsString(usuarioMapper.toResponse(usuario)));
-        usuarioRepository.delete(usuario);
+        tokenRefrescoRepository.revocarTodos(usuario, Instant.now());
+        logService.guardar(TipoEvento.ELIMINAR_INFORMACION.name(), "Se desactivo un usuario",objectMapper.writeValueAsString(usuarioMapper.toResponse(usuario)));
     }
 
     private Rol rolPorDefecto() {

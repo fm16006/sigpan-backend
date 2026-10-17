@@ -10,4 +10,6 @@ public interface ComboDetalleRepository extends JpaRepository<ComboDetalle, Inte
     List<ComboDetalle> findByComboId(Integer comboId);
 
     List<ComboDetalle> findByProductoId(Integer productoId);
+
+    boolean existsByComboIdAndProductoIdAndIdNot(Integer comboId, Integer productoId, Integer id);
 }

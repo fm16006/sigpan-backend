@@ -86,6 +86,7 @@ class SeguridadConfigTest {
             "ANONIMO,         GET,   /productos,           200",
             "ANONIMO,         GET,   /ventas/pedidos,      401",
             "ANONIMO,         GET,   /usuarios,            401",
+            "ANONIMO,         POST,  /usuarios/login/google, 422",
             "CLIENTE,         GET,   /usuarios,            403",
             "CLIENTE,         POST,  /ventas/pedido,       201",
             "CLIENTE,         GET,   /ventas/mis-pedidos,  200",

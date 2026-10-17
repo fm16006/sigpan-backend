@@ -1,5 +1,10 @@
 package ues.edu.sv.panaderia.modelo.dto.request;
 
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.PositiveOrZero;
+
 import lombok.*;
 
 import java.math.BigDecimal;
@@ -11,14 +16,19 @@ import java.math.BigDecimal;
 @Builder
 public class MovimientoProductoRequest {
 
+    @NotNull(message = "El inventario es obligatorio")
     private Integer inventarioId;
 
+    @NotBlank(message = "El tipo es obligatorio")
     private String tipo;
 
+    @NotNull(message = "La cantidad es obligatoria")
+    @Positive(message = "La cantidad debe ser mayor que cero")
     private BigDecimal cantidad;
 
     private String motivo;
 
+    @PositiveOrZero(message = "El costo no puede ser negativo")
     private  BigDecimal costoInicial;
 
 }

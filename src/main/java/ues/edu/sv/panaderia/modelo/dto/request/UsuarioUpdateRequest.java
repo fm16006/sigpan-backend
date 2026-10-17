@@ -1,5 +1,9 @@
 package ues.edu.sv.panaderia.modelo.dto.request;
 
+import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+
 
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -14,14 +18,19 @@ import lombok.Setter;
 @Builder
 public class UsuarioUpdateRequest {
 
+    @NotBlank(message = "El nombre es obligatorio")
     private String nombre;
 
+    @NotBlank(message = "El correo es obligatorio")
+    @Email(message = "El correo no es valido")
     private String email;
 
     private String telefono;
 
+    @NotNull(message = "El rol es obligatorio")
     private Integer rolId;
 
+    @NotNull(message = "Indica si la cuenta esta activa")
     private Boolean activo;
 }
 
