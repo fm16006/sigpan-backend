@@ -29,6 +29,22 @@ jobs:
     environment:
       name: azure-dev
       url: ${{ steps.publicar.outputs.webapp-url }}
+    # Base de datos de pruebas: las pruebas de integración y las migraciones Flyway
+    # corren contra un PostgreSQL real antes de publicar.
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: sigpan
+          POSTGRES_USER: sigpan
+          POSTGRES_PASSWORD: prueba
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U sigpan -d sigpan"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     steps:
       - name: Descargar el codigo
         uses: actions/checkout@v4
@@ -40,10 +56,18 @@ jobs:
           java-version: "21"
           cache: maven
 
-      # PanaderiaApplicationTests levanta el contexto completo y necesita una base
-      # de datos, que en el runner no hay. Corren solo las pruebas unitarias.
-      - name: Pruebas unitarias
-        run: ./mvnw -B test -Dtest='!PanaderiaApplicationTests' -Dsurefire.failIfNoSpecifiedTests=false
+      # Todas las pruebas, unitarias y de integración, contra el PostgreSQL de servicio.
+      - name: Pruebas
+        run: ./mvnw -B test
+        env:
+          DB_HOST: localhost
+          DB_PORT: "5432"
+          DB_NAME: sigpan
+          DB_USER: sigpan
+          DB_PASSWORD: prueba
+          DB_SSLMODE: disable
+          JWT_SECRETO: clave-de-pruebas-del-ci-con-mas-de-32-caracteres
+          AZURE_EMAIL_HABILITADO: "false"
 
       - name: Empaquetar
         run: ./mvnw -B package -DskipTests
