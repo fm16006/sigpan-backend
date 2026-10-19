@@ -25,6 +25,8 @@ public class ProductoMapper {
                 .precio(request.getPrecio())
                 .categoria(categoria)
                 .activo(true)
+                .disponiblePos(request.getDisponiblePos() == null || request.getDisponiblePos())
+                .disponibleTienda(request.getDisponibleTienda() == null || request.getDisponibleTienda())
                 .stockMinimo(request.getStockMinimo() == null ? 0 : request.getStockMinimo())
                 .unidadVenta(request.getUnidadVenta())
                 .alergenos(request.getAlergenos())
@@ -52,6 +54,12 @@ public class ProductoMapper {
         producto.setEspecialidad(request.getEspecialidad());
         if (request.getTipo() != null) {
             producto.setTipo(request.getTipo());
+        }
+        if (request.getDisponiblePos() != null) {
+            producto.setDisponiblePos(request.getDisponiblePos());
+        }
+        if (request.getDisponibleTienda() != null) {
+            producto.setDisponibleTienda(request.getDisponibleTienda());
         }
     }
 
@@ -84,6 +92,8 @@ public class ProductoMapper {
                 .categoria(producto.getCategoria().getNombre())
                 .activo(producto.getActivo())
                 .imagenUrl(producto.getImagenUrl())
+                .disponiblePos(producto.getDisponiblePos())
+                .disponibleTienda(producto.getDisponibleTienda())
                 .disponible(disponible)
                 .sucursalId(sucursalId)
                 .agotado(disponible <= 0)

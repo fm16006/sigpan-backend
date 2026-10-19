@@ -104,6 +104,8 @@ public class SeguridadConfig {
                         .hasAnyRole(Roles.ADMINISTRADOR, Roles.JEFE_PRODUCCION)
                         .requestMatchers(HttpMethod.PUT, "/productos/*")
                         .hasAnyRole(Roles.ADMINISTRADOR, Roles.JEFE_PRODUCCION)
+                        .requestMatchers(HttpMethod.PATCH, "/productos/*/canales")
+                        .hasAnyRole(Roles.ADMINISTRADOR, Roles.JEFE_PRODUCCION)
                         .requestMatchers("/categorias", "/categorias/**")
                         .hasAnyRole(Roles.ADMINISTRADOR, Roles.JEFE_PRODUCCION)
 

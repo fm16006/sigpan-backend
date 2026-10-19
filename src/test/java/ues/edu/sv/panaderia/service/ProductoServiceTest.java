@@ -8,11 +8,15 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import ues.edu.sv.panaderia.config.CanalVenta;
 import ues.edu.sv.panaderia.config.Especialidad;
 import ues.edu.sv.panaderia.config.TipoProducto;
 import ues.edu.sv.panaderia.modelo.dto.response.ProductoResponse;
 import ues.edu.sv.panaderia.modelo.entity.Formula;
 import ues.edu.sv.panaderia.excepcion.ConflictoException;
+import ues.edu.sv.panaderia.excepcion.RecursoNoEncontradoException;
+import ues.edu.sv.panaderia.excepcion.SolicitudInvalidaException;
+import ues.edu.sv.panaderia.modelo.dto.request.CanalesProductoRequest;
 import ues.edu.sv.panaderia.modelo.dto.request.ProductoRequest;
 import ues.edu.sv.panaderia.modelo.entity.Categoria;
 import ues.edu.sv.panaderia.modelo.entity.Producto;
@@ -24,9 +28,13 @@ import ues.edu.sv.panaderia.repository.ProduccionRepository;
 import ues.edu.sv.panaderia.repository.ProductoRepository;
 
 import java.math.BigDecimal;
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
@@ -300,6 +308,170 @@ class ProductoServiceTest {
         service.actualizar(3, solicitud("GAS-03"), true);
 
         assertEquals(TipoProducto.REVENTA, existente.getTipo());
+    }
+
+    @Test
+    @DisplayName("Un producto nuevo queda habilitado en ambos canales si la solicitud no los indica")
+    void crearHabilitaAmbosCanalesPorDefecto() throws Exception {
+        when(productoRepository.existsByCodigo("PAN-02")).thenReturn(false);
+        when(categoriaRepository.findById(1)).thenReturn(Optional.of(categoria));
+
+        ProductoResponse respuesta = service.crear(solicitud("pan-02"));
+
+        assertTrue(respuesta.getDisponiblePos());
+        assertTrue(respuesta.getDisponibleTienda());
+    }
+
+    @Test
+    @DisplayName("Crear acepta los canales indicados")
+    void crearConCanales() throws Exception {
+        when(productoRepository.existsByCodigo("PAN-02")).thenReturn(false);
+        when(categoriaRepository.findById(1)).thenReturn(Optional.of(categoria));
+        ProductoRequest request = solicitud("pan-02");
+        request.setDisponiblePos(false);
+        request.setDisponibleTienda(true);
+
+        ProductoResponse respuesta = service.crear(request);
+
+        assertFalse(respuesta.getDisponiblePos());
+        assertTrue(respuesta.getDisponibleTienda());
+    }
+
+    @Test
+    @DisplayName("Editar sin indicar los canales los conserva; indicándolos, los cambia")
+    void actualizarCanalesEnLaEdicion() throws Exception {
+        Producto existente = Producto.builder().id(3).nombre("Concha").disponiblePos(false)
+                .categoria(categoria).precio(new BigDecimal("0.25")).build();
+        when(productoRepository.findById(3)).thenReturn(Optional.of(existente));
+        when(productoRepository.existsByCodigoAndIdNot(anyString(), eq(3))).thenReturn(false);
+        when(categoriaRepository.findById(1)).thenReturn(Optional.of(categoria));
+
+        service.actualizar(3, solicitud("PAN-03"), true);
+        assertFalse(existente.getDisponiblePos());
+        assertTrue(existente.getDisponibleTienda());
+
+        ProductoRequest request = solicitud("PAN-03");
+        request.setDisponiblePos(true);
+        request.setDisponibleTienda(false);
+        service.actualizar(3, request, true);
+        assertTrue(existente.getDisponiblePos());
+        assertFalse(existente.getDisponibleTienda());
+    }
+
+    @Test
+    @DisplayName("El PATCH de canales cambia solo el canal indicado y registra el valor anterior y el posterior")
+    void patchCanalesRegistraBitacora() throws Exception {
+        Producto existente = Producto.builder().id(3).nombre("Concha")
+                .categoria(categoria).precio(BigDecimal.ONE).build();
+        when(productoRepository.findById(3)).thenReturn(Optional.of(existente));
+
+        ProductoResponse respuesta = service.actualizarCanales(3,
+                CanalesProductoRequest.builder().disponibleTienda(false).build());
+
+        assertTrue(respuesta.getDisponiblePos());
+        assertFalse(respuesta.getDisponibleTienda());
+        assertTrue(existente.getDisponiblePos());
+        assertFalse(existente.getDisponibleTienda());
+        verify(productoRepository).save(existente);
+        verify(logService).registrarCambio(eq("ACTUALIZACION_INFORMACION"), eq("Se cambiaron los canales de venta del producto Concha"),
+                eq(Map.of("disponiblePos", true, "disponibleTienda", true)),
+                eq(Map.of("disponiblePos", true, "disponibleTienda", false)));
+    }
+
+    @Test
+    @DisplayName("El PATCH de canales puede cambiar ambos canales a la vez")
+    void patchAmbosCanales() throws Exception {
+        Producto existente = Producto.builder().id(3).nombre("Concha")
+                .categoria(categoria).precio(BigDecimal.ONE).build();
+        when(productoRepository.findById(3)).thenReturn(Optional.of(existente));
+
+        service.actualizarCanales(3, CanalesProductoRequest.builder().disponiblePos(false).disponibleTienda(false).build());
+
+        assertFalse(existente.getDisponiblePos());
+        assertFalse(existente.getDisponibleTienda());
+        verify(logService).registrarCambio(anyString(), anyString(),
+                eq(Map.of("disponiblePos", true, "disponibleTienda", true)),
+                eq(Map.of("disponiblePos", false, "disponibleTienda", false)));
+    }
+
+    @Test
+    @DisplayName("El PATCH de canales sin cambios reales no ensucia la bitacora")
+    void patchSinCambiosNoRegistra() throws Exception {
+        Producto existente = Producto.builder().id(3).nombre("Concha")
+                .categoria(categoria).precio(BigDecimal.ONE).build();
+        when(productoRepository.findById(3)).thenReturn(Optional.of(existente));
+
+        service.actualizarCanales(3, CanalesProductoRequest.builder().disponiblePos(true).build());
+
+        verify(logService, never()).registrarCambio(anyString(), anyString(), any(), any());
+    }
+
+    @Test
+    @DisplayName("El PATCH de canales exige al menos un canal")
+    void patchSinCanalesEsInvalido() {
+        assertThrows(SolicitudInvalidaException.class,
+                () -> service.actualizarCanales(3, new CanalesProductoRequest()));
+        verify(productoRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("El PATCH de canales de un producto inexistente responde 404")
+    void patchProductoInexistente() {
+        when(productoRepository.findById(99)).thenReturn(Optional.empty());
+
+        assertThrows(RecursoNoEncontradoException.class,
+                () -> service.actualizarCanales(99, CanalesProductoRequest.builder().disponiblePos(false).build()));
+    }
+
+    @Test
+    @DisplayName("Deshabilitar un canal no cambia si el producto esta activo")
+    void patchNoTocaElEstadoActivo() throws Exception {
+        Producto existente = Producto.builder().id(3).nombre("Concha").activo(true)
+                .categoria(categoria).precio(BigDecimal.ONE).build();
+        when(productoRepository.findById(3)).thenReturn(Optional.of(existente));
+
+        service.actualizarCanales(3, CanalesProductoRequest.builder().disponiblePos(false).disponibleTienda(false).build());
+
+        assertTrue(existente.getActivo());
+    }
+
+    @Test
+    @DisplayName("El catalogo publico (tienda) no devuelve los productos con la tienda deshabilitada")
+    void catalogoPublicoExcluyeTiendaDeshabilitada() {
+        Producto visible = Producto.builder().id(1).nombre("Pan").categoria(categoria).precio(BigDecimal.ONE).build();
+        Producto soloPos = Producto.builder().id(2).nombre("Concha").categoria(categoria).precio(BigDecimal.ONE)
+                .disponibleTienda(false).build();
+        when(productoRepository.findByActivoTrue()).thenReturn(List.of(visible, soloPos));
+
+        assertEquals(List.of("Pan"), service.listarActivos().stream().map(ProductoResponse::getNombre).toList());
+        assertEquals(List.of("Pan"), service.listarActivos(null, 1).stream().map(ProductoResponse::getNombre).toList());
+        assertEquals(List.of("Pan"),
+                service.listarActivos(null, 1, CanalVenta.TIENDA).stream().map(ProductoResponse::getNombre).toList());
+        assertEquals(List.of("Pan"),
+                service.listarActivos(null, 1, null).stream().map(ProductoResponse::getNombre).toList());
+    }
+
+    @Test
+    @DisplayName("El catalogo del punto de venta no devuelve los productos con el POS deshabilitado")
+    void catalogoPosExcluyePosDeshabilitado() {
+        Producto ambos = Producto.builder().id(1).nombre("Pan").categoria(categoria).precio(BigDecimal.ONE).build();
+        Producto soloTienda = Producto.builder().id(2).nombre("Concha").categoria(categoria).precio(BigDecimal.ONE)
+                .disponiblePos(false).build();
+        Producto soloPos = Producto.builder().id(3).nombre("Cuernito").categoria(categoria).precio(BigDecimal.ONE)
+                .disponibleTienda(false).build();
+        when(productoRepository.findByActivoTrue()).thenReturn(List.of(ambos, soloTienda, soloPos));
+
+        assertEquals(List.of("Pan", "Cuernito"),
+                service.listarActivos(null, 1, CanalVenta.POS).stream().map(ProductoResponse::getNombre).toList());
+    }
+
+    @Test
+    @DisplayName("Desactivar el producto lo saca de ambos canales aunque esten habilitados")
+    void inactivoNoApareceEnNingunCanal() {
+        when(productoRepository.findByActivoTrue()).thenReturn(List.of());
+
+        assertTrue(service.listarActivos(null, 1, CanalVenta.POS).isEmpty());
+        assertTrue(service.listarActivos(null, 1, CanalVenta.TIENDA).isEmpty());
     }
 
     private ProductoRequest solicitud(String codigo) {

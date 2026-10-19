@@ -44,6 +44,16 @@ public class Producto {
     @Builder.Default
     private Boolean activo = true;
 
+    /** Interruptor manual: el producto se ofrece en el punto de venta. Independiente de `activo`. */
+    @Column(name = "disponible_pos", nullable = false)
+    @Builder.Default
+    private Boolean disponiblePos = true;
+
+    /** Interruptor manual: el producto se ofrece en la tienda en linea. Independiente de `activo`. */
+    @Column(name = "disponible_tienda", nullable = false)
+    @Builder.Default
+    private Boolean disponibleTienda = true;
+
     @Column(name = "imagen_url", length = 500)
     private String imagenUrl;
 
