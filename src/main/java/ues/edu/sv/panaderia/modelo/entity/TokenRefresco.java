@@ -37,6 +37,9 @@ public class TokenRefresco {
     @Column(name = "expira_en", nullable = false)
     private Instant expiraEn;
 
+    @Column(name = "ultima_actividad", nullable = false)
+    private Instant ultimaActividad;
+
     @Column(name = "revocado_en")
     private Instant revocadoEn;
 

@@ -35,6 +35,8 @@ import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.time.Clock;
+import java.time.ZoneId;
 import java.util.List;
 
 @Configuration
@@ -144,6 +146,11 @@ public class SeguridadConfig {
 //
 //        return http.build();
 //    }
+
+    @Bean
+    public Clock reloj() {
+        return Clock.system(ZoneId.of("America/El_Salvador"));
+    }
 
     @Bean
     public PasswordEncoder passwordEncoder() {

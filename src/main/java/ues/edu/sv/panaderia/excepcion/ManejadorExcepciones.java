@@ -46,6 +46,11 @@ public class ManejadorExcepciones {
         return respuesta(HttpStatus.UNAUTHORIZED, ex.getMessage(), "UNAUTHORIZED");
     }
 
+    @ExceptionHandler(CuentaBloqueadaException.class)
+    public ResponseEntity<ErrorResponse> cuentaBloqueada(CuentaBloqueadaException ex) {
+        return respuesta(HttpStatus.LOCKED, ex.getMessage(), "LOCKED");
+    }
+
     @ExceptionHandler(AccesoDenegadoException.class)
     public ResponseEntity<ErrorResponse> accesoDenegado(AccesoDenegadoException ex) {
         return respuesta(HttpStatus.FORBIDDEN, ex.getMessage(), "FORBIDDEN");
