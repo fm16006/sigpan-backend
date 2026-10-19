@@ -28,6 +28,8 @@ public class MovimientoProductoResponse {
 
     private String motivo;
 
+    private String documento;
+
     private  BigDecimal costoInicial;
 
     private  BigDecimal costoFinal;

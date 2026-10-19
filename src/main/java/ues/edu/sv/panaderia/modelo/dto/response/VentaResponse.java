@@ -19,6 +19,15 @@ public class VentaResponse {
 
     private String usuario;
 
+    private Integer sucursalId;
+
+    private String sucursal;
+
+    /** Nulo en los pedidos en linea. */
+    private Integer cajaId;
+
+    private String caja;
+
     private String tipo;
 
     private String estado;

@@ -8,6 +8,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import ues.edu.sv.panaderia.config.TipoEvento;
+import ues.edu.sv.panaderia.config.TipoProducto;
 import ues.edu.sv.panaderia.excepcion.AccesoDenegadoException;
 import ues.edu.sv.panaderia.excepcion.ConflictoException;
 import ues.edu.sv.panaderia.modelo.dto.request.ProductoRequest;
@@ -17,6 +18,8 @@ import ues.edu.sv.panaderia.modelo.entity.InventarioProducto;
 import ues.edu.sv.panaderia.modelo.entity.Producto;
 import ues.edu.sv.panaderia.modelo.mapper.ProductoMapper;
 import ues.edu.sv.panaderia.repository.CategoriaRepository;
+import ues.edu.sv.panaderia.repository.FormulaRepository;
+import ues.edu.sv.panaderia.repository.ProduccionRepository;
 import ues.edu.sv.panaderia.repository.InventarioProductoRepository;
 import ues.edu.sv.panaderia.repository.ProductoRepository;
 
@@ -35,6 +38,9 @@ public class ProductoService {
     private final ProductoMapper productoMapper;
     private final LogService logService;
     private final ObjectMapper objectMapper;
+    private final FormulaRepository formulaRepository;
+    private final ProduccionRepository produccionRepository;
+    private final MovimientoInventarioService movimientoInventarioService;
 
     @Transactional
     public ProductoResponse crear(ProductoRequest request) throws JsonProcessingException {
@@ -54,15 +60,23 @@ public class ProductoService {
                 .producto(producto)
                 .build());
         logService.guardar(TipoEvento.REGISTRO_INFORMACION.name(), "Se creo un nuevo producto", objectMapper.writeValueAsString(productoMapper.toResponse(producto)));
-        return productoMapper.toResponse(producto);
+        return conCosto(producto);
     }
 
     @Transactional(readOnly = true)
     public List<ProductoResponse> listar() {
 
+        return listar(null);
+    }
+
+    /** Lista los productos; si se indica el tipo, solo los de ese tipo (HU-58). */
+    @Transactional(readOnly = true)
+    public List<ProductoResponse> listar(TipoProducto tipo) {
+
         return productoRepository.findAll()
                 .stream()
-                .map(productoMapper::toResponse)
+                .filter(p -> tipo == null || p.getTipo() == tipo)
+                .map(this::conCosto)
                 .toList();
     }
 
@@ -73,13 +87,11 @@ public class ProductoService {
                 .orElseThrow(() -> new RecursoNoEncontradoException("El producto no existe"));
 
         Optional<InventarioProducto> inv = inventarioProductoRepository.findByProductoId(producto.getId());
-        if (inv.isPresent()) {
-
-            return productoMapper.toResponse(producto, inv.get());
-        } else {
-            return productoMapper.toResponse(producto);
-
-        }
+        ProductoResponse respuesta = inv.isPresent()
+                ? productoMapper.toResponse(producto, inv.get())
+                : productoMapper.toResponse(producto);
+        respuesta.setCostoPromedio(costoPromedio(producto, inv.orElse(null)));
+        return respuesta;
     }
 
     @Transactional(readOnly = true)
@@ -87,16 +99,23 @@ public class ProductoService {
 
         return productoRepository.findByCategoriaId(categoriaId)
                 .stream()
-                .map(productoMapper::toResponse)
+                .map(this::conCosto)
                 .toList();
     }
 
     @Transactional(readOnly = true)
     public List<ProductoResponse> listarActivos() {
 
+        return listarActivos(null);
+    }
+
+    @Transactional(readOnly = true)
+    public List<ProductoResponse> listarActivos(TipoProducto tipo) {
+
         return productoRepository.findByActivoTrue()
                 .stream()
-                .map(productoMapper::toResponse)
+                .filter(p -> tipo == null || p.getTipo() == tipo)
+                .map(this::conCosto)
                 .toList();
     }
 
@@ -120,6 +139,8 @@ public class ProductoService {
             throw new AccesoDenegadoException("Solo el administrador puede cambiar el precio.");
         }
 
+        validarCambioDeTipo(producto, request.getTipo());
+
         Categoria categoria = categoriaRepository.findById(request.getCategoriaId())
                 .orElseThrow(() -> new RecursoNoEncontradoException("La categoría no existe"));
 
@@ -138,7 +159,7 @@ public class ProductoService {
                     "Se cambio el precio del producto " + producto.getNombre(),
                     precioAnterior, producto.getPrecio());
         }
-        return productoMapper.toResponse(producto);
+        return conCosto(producto);
     }
 
     @Transactional
@@ -148,6 +169,38 @@ public class ProductoService {
                 .orElseThrow(() -> new RecursoNoEncontradoException("El producto no existe"));
         producto.setActivo(false);
         logService.guardar(TipoEvento.ELIMINAR_INFORMACION.name(), "Se desactivo un producto", objectMapper.writeValueAsString(productoMapper.toResponse(producto)));
+    }
+
+    /** Un producto con formula u ordenes de produccion no puede pasar a REVENTA. */
+    private void validarCambioDeTipo(Producto producto, TipoProducto nuevo) {
+
+        if (nuevo != TipoProducto.REVENTA || producto.getTipo() == TipoProducto.REVENTA) {
+            return;
+        }
+        if (formulaRepository.findByProductoId(producto.getId()).isPresent()
+                || produccionRepository.existsByProductoId(producto.getId())) {
+            throw new ConflictoException("El producto '" + producto.getNombre()
+                    + "' ya tiene fórmula u órdenes de producción: no puede pasar a reventa");
+        }
+    }
+
+    private ProductoResponse conCosto(Producto producto) {
+
+        ProductoResponse respuesta = productoMapper.toResponse(producto);
+        respuesta.setCostoPromedio(costoPromedio(producto, producto.getInventario()));
+        return respuesta;
+    }
+
+    /** HU-58: el costo de un producto de reventa es el promedio ponderado de sus compras. */
+    private BigDecimal costoPromedio(Producto producto, InventarioProducto inventario) {
+
+        if (!producto.esReventa()) {
+            return null;
+        }
+        if (inventario == null || inventario.getId() == null) {
+            return BigDecimal.ZERO;
+        }
+        return movimientoInventarioService.costoVigenteProducto(inventario.getId());
     }
 
     private static boolean precioCambio(BigDecimal anterior, BigDecimal nuevo) {

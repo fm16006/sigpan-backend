@@ -6,6 +6,7 @@ import ues.edu.sv.panaderia.modelo.dto.request.UsuarioCreateRequest;
 import ues.edu.sv.panaderia.modelo.dto.request.UsuarioUpdateRequest;
 import ues.edu.sv.panaderia.modelo.dto.response.UsuarioResponse;
 import ues.edu.sv.panaderia.modelo.entity.Rol;
+import ues.edu.sv.panaderia.modelo.entity.Sucursal;
 import ues.edu.sv.panaderia.modelo.entity.Usuario;
 
 @Component
@@ -16,6 +17,11 @@ public class UsuarioMapper {
 
     public Usuario toEntity(UsuarioCreateRequest request, Rol rol) {
 
+        return toEntity(request, rol, null);
+    }
+
+    public Usuario toEntity(UsuarioCreateRequest request, Rol rol, Sucursal sucursal) {
+
         return Usuario.builder()
                 .nombre(request.getNombre())
                 .email(request.getEmail())
@@ -23,6 +29,7 @@ public class UsuarioMapper {
                 .password(passwordEncoder.encode(request.getPassword()))
                 .telefono(request.getTelefono())
                 .rol(rol)
+                .sucursal(sucursal)
                 .activo(true)
                 .build();
     }
@@ -33,10 +40,21 @@ public class UsuarioMapper {
             Rol rol
     ) {
 
+        updateEntity(usuario, request, rol, usuario.getSucursal());
+    }
+
+    public void updateEntity(
+            Usuario usuario,
+            UsuarioUpdateRequest request,
+            Rol rol,
+            Sucursal sucursal
+    ) {
+
         usuario.setNombre(request.getNombre());
         usuario.setEmail(request.getEmail());
         usuario.setTelefono(request.getTelefono());
         usuario.setRol(rol);
+        usuario.setSucursal(sucursal);
         usuario.setActivo(request.getActivo());
     }
 
@@ -50,6 +68,8 @@ public class UsuarioMapper {
                 .rolId(usuario.getRol().getId())
                 .rol(usuario.getRol().getNombre())
                 .activo(usuario.getActivo())
+                .sucursalId(usuario.getSucursal() != null ? usuario.getSucursal().getId() : null)
+                .sucursal(usuario.getSucursal() != null ? usuario.getSucursal().getNombre() : null)
                 .build();
     }
 }

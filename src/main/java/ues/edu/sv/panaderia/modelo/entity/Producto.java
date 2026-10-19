@@ -3,6 +3,7 @@ package ues.edu.sv.panaderia.modelo.entity;
 import jakarta.persistence.*;
 import lombok.*;
 import ues.edu.sv.panaderia.config.Especialidad;
+import ues.edu.sv.panaderia.config.TipoProducto;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -68,4 +69,13 @@ public class Producto {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 30)
     private Especialidad especialidad;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    @Builder.Default
+    private TipoProducto tipo = TipoProducto.ELABORADO;
+
+    public boolean esReventa() {
+        return tipo == TipoProducto.REVENTA;
+    }
 }

@@ -66,6 +66,10 @@ public class SeguridadConfig {
             "/movimientos-inventario", "/movimientos-inventario/**"
     };
 
+    private static final String[] RUTAS_COMPRAS = {
+            "/proveedores", "/proveedores/**", "/compras", "/compras/**"
+    };
+
     private static final String[] RUTAS_PRODUCCION = {
             "/formulas", "/formulas/**", "/formula-detalles", "/formula-detalles/**",
             "/producciones", "/producciones/**", "/produccion-detalle", "/produccion-detalle/**"
@@ -94,6 +98,8 @@ public class SeguridadConfig {
                         .hasRole(Roles.ADMINISTRADOR)
 
                         .requestMatchers(HttpMethod.GET, RUTAS_CATALOGO).permitAll()
+                        .requestMatchers(HttpMethod.GET, "/empresa").permitAll()
+                        .requestMatchers("/empresa", "/empresa/**").hasRole(Roles.ADMINISTRADOR)
                         .requestMatchers("/productos/*/imagen")
                         .hasAnyRole(Roles.ADMINISTRADOR, Roles.JEFE_PRODUCCION)
                         .requestMatchers(HttpMethod.PUT, "/productos/*")
@@ -104,6 +110,10 @@ public class SeguridadConfig {
                         .requestMatchers(HttpMethod.GET, RUTAS_INVENTARIO)
                         .hasAnyRole(Roles.ADMINISTRADOR, Roles.JEFE_PRODUCCION, Roles.BODEGUERO)
                         .requestMatchers(RUTAS_INVENTARIO)
+                        .hasAnyRole(Roles.ADMINISTRADOR, Roles.BODEGUERO)
+                        .requestMatchers(HttpMethod.GET, RUTAS_COMPRAS)
+                        .hasAnyRole(Roles.ADMINISTRADOR, Roles.JEFE_PRODUCCION, Roles.BODEGUERO)
+                        .requestMatchers(RUTAS_COMPRAS)
                         .hasAnyRole(Roles.ADMINISTRADOR, Roles.BODEGUERO)
                         .requestMatchers(RUTAS_PRODUCCION)
                         .hasAnyRole(Roles.ADMINISTRADOR, Roles.JEFE_PRODUCCION)
@@ -121,6 +131,10 @@ public class SeguridadConfig {
                         .hasAnyRole(Roles.CAJERO, Roles.DESPACHADOR, Roles.ADMINISTRADOR)
                         .requestMatchers(HttpMethod.PATCH, "/ventas/*/estado")
                         .hasAnyRole(Roles.CAJERO, Roles.DESPACHADOR, Roles.ADMINISTRADOR)
+
+                        .requestMatchers(HttpMethod.GET, "/sucursales/mi-sucursal")
+                        .hasAnyRole(Roles.ADMINISTRADOR, Roles.JEFE_PRODUCCION, Roles.BODEGUERO,
+                                Roles.CAJERO, Roles.DESPACHADOR)
 
                         .anyRequest().hasRole(Roles.ADMINISTRADOR))
                 .oauth2ResourceServer(recurso -> recurso

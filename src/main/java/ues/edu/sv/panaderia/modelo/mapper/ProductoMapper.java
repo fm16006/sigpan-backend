@@ -1,6 +1,7 @@
 package ues.edu.sv.panaderia.modelo.mapper;
 
 import org.springframework.stereotype.Component;
+import ues.edu.sv.panaderia.config.TipoProducto;
 import ues.edu.sv.panaderia.modelo.dto.request.ProductoRequest;
 import ues.edu.sv.panaderia.modelo.dto.response.ProductoResponse;
 import ues.edu.sv.panaderia.modelo.entity.Categoria;
@@ -26,6 +27,7 @@ public class ProductoMapper {
                 .unidadVenta(request.getUnidadVenta())
                 .alergenos(request.getAlergenos())
                 .especialidad(request.getEspecialidad())
+                .tipo(request.getTipo() == null ? TipoProducto.ELABORADO : request.getTipo())
                 .build();
     }
 
@@ -46,6 +48,9 @@ public class ProductoMapper {
         producto.setUnidadVenta(request.getUnidadVenta());
         producto.setAlergenos(request.getAlergenos());
         producto.setEspecialidad(request.getEspecialidad());
+        if (request.getTipo() != null) {
+            producto.setTipo(request.getTipo());
+        }
     }
 
     public ProductoResponse toResponse(Producto producto) {
@@ -66,6 +71,7 @@ public class ProductoMapper {
                 .unidadVenta(producto.getUnidadVenta())
                 .alergenos(producto.getAlergenos())
                 .especialidad(producto.getEspecialidad())
+                .tipo(producto.getTipo())
                 .build();
     }
 
@@ -87,6 +93,7 @@ public class ProductoMapper {
                 .unidadVenta(producto.getUnidadVenta())
                 .alergenos(producto.getAlergenos())
                 .especialidad(producto.getEspecialidad())
+                .tipo(producto.getTipo())
                 .build();
     }
 

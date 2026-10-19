@@ -36,6 +36,7 @@ public class FormulaService {
         Producto producto = productoRepository.findById(
                 request.getProductoId()
         ).orElseThrow(() -> new RecursoNoEncontradoException("El producto no existe"));
+        ReglasProducto.exigirElaborado(producto);
 
         if (formulaRepository.findByProductoId(
                 request.getProductoId()
@@ -96,6 +97,7 @@ public class FormulaService {
         Producto producto = productoRepository.findById(
                 request.getProductoId()
         ).orElseThrow(() -> new RecursoNoEncontradoException("El producto no existe"));
+        ReglasProducto.exigirElaborado(producto);
 
         Integer formulaId = formula.getId();
         if (formulaRepository.findByProductoId(producto.getId())

@@ -173,6 +173,20 @@ class ProduccionServiceTest {
     }
 
     @Test
+    @DisplayName("Un producto de reventa no admite ordenes de produccion")
+    void reventaNoSeProduce() {
+        Producto gaseosa = Producto.builder().id(70).nombre("Gaseosa")
+                .tipo(ues.edu.sv.panaderia.config.TipoProducto.REVENTA).build();
+        when(productoRepository.findById(70)).thenReturn(Optional.of(gaseosa));
+
+        SolicitudInvalidaException error = assertThrows(SolicitudInvalidaException.class, () -> service.crear(
+                ProduccionRequest.builder().productoId(70).formulaId(2).cantidad(1).build()));
+
+        assertTrue(error.getMessage().contains("reventa"));
+        verify(produccionRepository, never()).save(any());
+    }
+
+    @Test
     @DisplayName("No se elimina una orden terminada")
     void noEliminaTerminada() {
         when(produccionRepository.findById(7)).thenReturn(Optional.of(orden("TERMINADO", 1)));
