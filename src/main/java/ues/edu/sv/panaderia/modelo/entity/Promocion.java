@@ -44,4 +44,9 @@ public class Promocion {
     @Column(nullable = false)
     @Builder.Default
     private Boolean activo = true;
+
+    /** DD-04: desempate entre candidatas con el mismo total. Mayor valor gana. */
+    @Column(nullable = false)
+    @Builder.Default
+    private Integer prioridad = 0;
 }

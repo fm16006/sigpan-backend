@@ -2,6 +2,7 @@ package ues.edu.sv.panaderia.modelo.entity;
 
 import jakarta.persistence.*;
 import lombok.*;
+import ues.edu.sv.panaderia.config.Especialidad;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -23,6 +24,9 @@ public class Producto {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "categoria_id", nullable = false)
     private Categoria categoria;
+
+    @Column(nullable = false, unique = true, length = 30)
+    private String codigo;
 
     @Column(nullable = false, length = 150)
     private String nombre;
@@ -54,4 +58,14 @@ public class Producto {
 
     @Column(name = "stock_minimo", nullable = false)
     private Integer stockMinimo;
+
+    @Column(name = "unidad_venta", nullable = false, length = 30)
+    private String unidadVenta;
+
+    @Column(length = 255)
+    private String alergenos;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 30)
+    private Especialidad especialidad;
 }

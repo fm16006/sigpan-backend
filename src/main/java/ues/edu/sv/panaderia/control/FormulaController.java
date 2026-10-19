@@ -12,9 +12,14 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import ues.edu.sv.panaderia.modelo.dto.request.FormulaRequest;
+import ues.edu.sv.panaderia.modelo.dto.response.CostoUnitarioResponse;
+import ues.edu.sv.panaderia.modelo.dto.response.ExplosionMaterialesResponse;
 import ues.edu.sv.panaderia.modelo.dto.response.FormulaResponse;
+import ues.edu.sv.panaderia.service.CostoFormulaService;
+import ues.edu.sv.panaderia.service.ExplosionMaterialesService;
 import ues.edu.sv.panaderia.service.FormulaService;
 
+import java.math.BigDecimal;
 import java.util.List;
 
 @RestController
@@ -27,6 +32,8 @@ import java.util.List;
 public class FormulaController {
 
     private final FormulaService formulaService;
+    private final CostoFormulaService costoFormulaService;
+    private final ExplosionMaterialesService explosionMaterialesService;
 
     @Operation(
             summary = "Crear fórmula",
@@ -172,5 +179,58 @@ public class FormulaController {
 
         return ResponseEntity.noContent().build();
     }
-}
 
+    @Operation(
+            summary = "Costo unitario de una fórmula",
+            description = "Calcula el costo total y unitario de la fórmula con el costo vigente de cada insumo"
+    )
+    @ApiResponses({
+            @ApiResponse(
+                    responseCode = "200",
+                    description = "Costo calculado correctamente"
+            ),
+            @ApiResponse(
+                    responseCode = "404",
+                    description = "Fórmula no encontrada"
+            )
+    })
+    @GetMapping("/{id}/costo-unitario")
+    public ResponseEntity<CostoUnitarioResponse> costoUnitario(
+            @PathVariable Integer id
+    ) {
+
+        return ResponseEntity.ok(
+                costoFormulaService.calcularCostoUnitario(id)
+        );
+    }
+
+    @Operation(
+            summary = "Explosion de materiales",
+            description = "Calcula los insumos necesarios para producir una cantidad de unidades, "
+                    + "con la merma esperada aplicada y la existencia actual de cada insumo"
+    )
+    @ApiResponses({
+            @ApiResponse(
+                    responseCode = "200",
+                    description = "Explosion calculada correctamente"
+            ),
+            @ApiResponse(
+                    responseCode = "400",
+                    description = "La cantidad debe ser mayor que cero"
+            ),
+            @ApiResponse(
+                    responseCode = "404",
+                    description = "El producto no tiene una fórmula activa"
+            )
+    })
+    @GetMapping("/producto/{productoId}/explosion")
+    public ResponseEntity<ExplosionMaterialesResponse> explosion(
+            @PathVariable Integer productoId,
+            @RequestParam BigDecimal cantidad
+    ) {
+
+        return ResponseEntity.ok(
+                explosionMaterialesService.explosionar(productoId, cantidad)
+        );
+    }
+}

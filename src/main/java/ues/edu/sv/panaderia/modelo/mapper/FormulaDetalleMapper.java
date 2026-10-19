@@ -20,6 +20,7 @@ public class FormulaDetalleMapper {
                 .formula(formula)
                 .materiaPrima(materiaPrima)
                 .cantidad(request.getCantidad())
+                .unidadMedida(materiaPrima.getUnidadMedida())
                 .build();
     }
 
@@ -33,6 +34,7 @@ public class FormulaDetalleMapper {
         detalle.setFormula(formula);
         detalle.setMateriaPrima(materiaPrima);
         detalle.setCantidad(request.getCantidad());
+        detalle.setUnidadMedida(materiaPrima.getUnidadMedida());
     }
 
     public FormulaDetalleResponse toResponse(
@@ -49,9 +51,7 @@ public class FormulaDetalleMapper {
                 .materiaPrima(
                         detalle.getMateriaPrima().getNombre()
                 )
-                .unidadMedida(
-                        detalle.getMateriaPrima().getUnidadMedida()
-                )
+                .unidadMedida(detalle.getUnidadMedida())
                 .cantidad(detalle.getCantidad())
                 .build();
     }

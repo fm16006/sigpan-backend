@@ -30,6 +30,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.Objects;
 
 @Service
 @RequiredArgsConstructor
@@ -184,6 +185,8 @@ public class UsuarioService {
         }
         request.setEmail(email);
 
+        Rol rolAnterior = usuario.getRol();
+
         usuarioMapper.updateEntity(usuario, request, rol);
         if (!usuario.getActivo()) {
             tokenRefrescoRepository.revocarTodos(usuario, Instant.now());
@@ -192,6 +195,10 @@ public class UsuarioService {
         usuario = usuarioRepository.save(usuario);
 
         logService.guardar(TipoEvento.ACTUALIZACION_INFORMACION.name(), "Se actualizo un usuario",objectMapper.writeValueAsString(usuarioMapper.toResponse(usuario)));
+        if (!Objects.equals(rolAnterior.getId(), rol.getId())) {
+            logService.registrarCambio(TipoEvento.CAMBIO_ROL.name(), "Se cambio el rol del usuario " + usuario.getEmail(),
+                    rolAnterior.getNombre(), rol.getNombre());
+        }
         return usuarioMapper.toResponse(usuario);
     }
 

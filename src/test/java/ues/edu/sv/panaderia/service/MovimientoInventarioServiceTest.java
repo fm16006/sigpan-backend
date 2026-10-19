@@ -32,6 +32,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -107,7 +108,7 @@ class MovimientoInventarioServiceTest {
                 .thenReturn(List.of(ultimaSalida));
 
         service.crear(MovimientoInventarioRequest.builder()
-                .inventarioId(1).tipo("ENTRADA")
+                .inventarioId(1).tipo("ENTRADA").documento("FAC-001")
                 .cantidad(new BigDecimal("10")).costoInicial(new BigDecimal("2.00")).build());
 
         ArgumentCaptor<MovimientoInventario> guardado = ArgumentCaptor.forClass(MovimientoInventario.class);
@@ -122,6 +123,30 @@ class MovimientoInventarioServiceTest {
         assertThrows(SolicitudInvalidaException.class, () -> service.crear(
                 MovimientoInventarioRequest.builder()
                         .inventarioId(1).tipo("ENTRADA").cantidad(BigDecimal.ONE).build()));
+    }
+
+    @Test
+    @DisplayName("Una entrada de insumos sin documento se rechaza")
+    void entradaSinDocumento() {
+        SolicitudInvalidaException error = assertThrows(SolicitudInvalidaException.class, () -> service.crear(
+                MovimientoInventarioRequest.builder()
+                        .inventarioId(1).tipo("ENTRADA").cantidad(BigDecimal.ONE)
+                        .costoInicial(BigDecimal.ONE).documento("   ").build()));
+
+        assertEquals("El número de documento es obligatorio para una entrada", error.getMessage());
+        verify(movimientoRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("Una salida de insumos no requiere documento")
+    void salidaSinDocumento() throws Exception {
+        when(inventarioRepository.findById(1)).thenReturn(Optional.of(inventario("10")));
+        when(movimientoRepository.findLastMovimientoByInventarioId(eq(1), any())).thenReturn(List.of());
+
+        service.crear(MovimientoInventarioRequest.builder()
+                .inventarioId(1).tipo("SALIDA").cantidad(BigDecimal.ONE).build());
+
+        verify(movimientoRepository).save(any());
     }
 
     @Test
@@ -159,6 +184,34 @@ class MovimientoInventarioServiceTest {
         ArgumentCaptor<MovimientoProducto> guardado = ArgumentCaptor.forClass(MovimientoProducto.class);
         verify(movimientoProductoRepository).save(guardado.capture());
         assertEquals(0, new BigDecimal("0.15").compareTo(guardado.getValue().getCostoFinal()));
+    }
+
+    @Test
+    @DisplayName("Un ajuste manual de insumos registra AJUSTE_INVENTARIO con saldo anterior y posterior")
+    void ajusteManualRegistraSaldos() throws Exception {
+        when(inventarioRepository.findById(1)).thenReturn(Optional.of(inventario("10")));
+        when(movimientoRepository.findLastMovimientoByInventarioId(eq(1), any())).thenReturn(List.of());
+
+        service.registrarAjuste(MovimientoInventarioRequest.builder()
+                .inventarioId(1).tipo("ENTRADA").documento("AJ-001")
+                .cantidad(new BigDecimal("5")).costoInicial(new BigDecimal("2.00")).build());
+
+        verify(logService).registrarCambio(eq("AJUSTE_INVENTARIO"), anyString(),
+                eq(new BigDecimal("10")), eq(new BigDecimal("15")));
+        verify(logService, never()).guardar(anyString(), anyString(), anyString());
+    }
+
+    @Test
+    @DisplayName("Un movimiento automatico no se registra como ajuste de inventario")
+    void movimientoAutomaticoNoEsAjuste() throws Exception {
+        when(inventarioRepository.findById(1)).thenReturn(Optional.of(inventario("10")));
+        when(movimientoRepository.findLastMovimientoByInventarioId(eq(1), any())).thenReturn(List.of());
+
+        service.crear(MovimientoInventarioRequest.builder()
+                .inventarioId(1).tipo("SALIDA").cantidad(BigDecimal.ONE).build());
+
+        verify(logService, never()).registrarCambio(anyString(), anyString(), any(), any());
+        verify(logService).guardar(anyString(), anyString(), anyString());
     }
 
     private InventarioMateriaPrima inventario(String cantidad) {

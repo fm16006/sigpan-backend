@@ -49,13 +49,42 @@ public class MovimientoInventarioService {
     private final ObjectMapper objectMapper;
     private final EntityManager entityManager;
 
+    /**
+     * Movimiento automatico (produccion, venta, cancelacion): se registra como
+     * REGISTRO_INFORMACION.
+     */
     @Transactional
     public MovimientoInventarioResponse crear(
             MovimientoInventarioRequest request
     ) throws JsonProcessingException {
 
+        return crearInsumo(request, false);
+    }
+
+    /**
+     * Ajuste manual de inventario de materia prima (endpoint de movimientos).
+     * Se registra en la bitacora como AJUSTE_INVENTARIO con el saldo anterior y el posterior.
+     */
+    @Transactional
+    public MovimientoInventarioResponse registrarAjuste(
+            MovimientoInventarioRequest request
+    ) throws JsonProcessingException {
+
+        return crearInsumo(request, true);
+    }
+
+    private MovimientoInventarioResponse crearInsumo(
+            MovimientoInventarioRequest request,
+            boolean ajuste
+    ) throws JsonProcessingException {
+
         validar(request.getInventarioId(), request.getTipo(),
                 request.getCantidad(), request.getCostoInicial());
+
+        if (ENTRADA.equals(request.getTipo())
+                && (request.getDocumento() == null || request.getDocumento().isBlank())) {
+            throw new SolicitudInvalidaException("El número de documento es obligatorio para una entrada");
+        }
 
         InventarioMateriaPrima inventario =
                 inventarioRepository.findById(
@@ -94,10 +123,18 @@ public class MovimientoInventarioService {
         movimientoRepository.save(movimiento);
         inventarioRepository.save(inventario);
 
-        logService.guardar(TipoEvento.REGISTRO_INFORMACION.name()
-                , "se ha hecho " + movimiento.getTipo() + " para " + nombre
-                , objectMapper.writeValueAsString(mapper.toResponse(movimiento))
-        );
+        if (ajuste) {
+            logService.registrarCambio(TipoEvento.AJUSTE_INVENTARIO.name()
+                    , "ajuste manual (" + movimiento.getTipo() + ") de " + nombre
+                    , saldoAnterior
+                    , inventario.getCantidad()
+            );
+        } else {
+            logService.guardar(TipoEvento.REGISTRO_INFORMACION.name()
+                    , "se ha hecho " + movimiento.getTipo() + " para " + nombre
+                    , objectMapper.writeValueAsString(mapper.toResponse(movimiento))
+            );
+        }
         return mapper.toResponse(movimiento);
     }
 
@@ -149,9 +186,33 @@ public class MovimientoInventarioService {
     }
 
 
+    /**
+     * Movimiento automatico de producto (produccion, venta, cancelacion): se registra como
+     * REGISTRO_INFORMACION.
+     */
     @Transactional
     public MovimientoProductoResponse crear(
             MovimientoProductoRequest request
+    ) throws JsonProcessingException {
+
+        return crearProducto(request, false);
+    }
+
+    /**
+     * Ajuste manual de inventario de producto (endpoint de movimientos).
+     * Se registra en la bitacora como AJUSTE_INVENTARIO con el saldo anterior y el posterior.
+     */
+    @Transactional
+    public MovimientoProductoResponse registrarAjuste(
+            MovimientoProductoRequest request
+    ) throws JsonProcessingException {
+
+        return crearProducto(request, true);
+    }
+
+    private MovimientoProductoResponse crearProducto(
+            MovimientoProductoRequest request,
+            boolean ajuste
     ) throws JsonProcessingException {
 
         validar(request.getInventarioId(), request.getTipo(),
@@ -189,10 +250,18 @@ public class MovimientoInventarioService {
         movimientoProductoRepository.save(movimiento);
         inventarioProductoRepository.save(inventario);
 
-        logService.guardar(TipoEvento.REGISTRO_INFORMACION.name()
-                , "se ha hecho " + movimiento.getTipo() + " para " + nombre
-                , objectMapper.writeValueAsString(mapper.toResponse(movimiento))
-        );
+        if (ajuste) {
+            logService.registrarCambio(TipoEvento.AJUSTE_INVENTARIO.name()
+                    , "ajuste manual (" + movimiento.getTipo() + ") de " + nombre
+                    , saldoAnterior
+                    , inventario.getCantidad()
+            );
+        } else {
+            logService.guardar(TipoEvento.REGISTRO_INFORMACION.name()
+                    , "se ha hecho " + movimiento.getTipo() + " para " + nombre
+                    , objectMapper.writeValueAsString(mapper.toResponse(movimiento))
+            );
+        }
         return mapper.toResponse(movimiento);
     }
 

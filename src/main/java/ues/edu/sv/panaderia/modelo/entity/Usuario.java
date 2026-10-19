@@ -3,6 +3,7 @@ package ues.edu.sv.panaderia.modelo.entity;
 import jakarta.persistence.*;
 import lombok.*;
 
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -38,6 +39,13 @@ public class Usuario {
     @Column(nullable = false)
     @Builder.Default
     private Boolean activo = true;
+
+    @Column(name = "intentos_fallidos", nullable = false)
+    @Builder.Default
+    private int intentosFallidos = 0;
+
+    @Column(name = "bloqueado_hasta")
+    private Instant bloqueadoHasta;
 
     @OneToMany(mappedBy = "usuario")
     private List<Log> logs = new ArrayList<>();
