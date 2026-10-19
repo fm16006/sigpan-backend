@@ -279,6 +279,48 @@ class VentaServiceTest {
         assertThrows(SolicitudInvalidaException.class, () -> service.listar(2, 10));
     }
 
+    @Test
+    @DisplayName("la venta de mostrador rechaza un producto deshabilitado en el punto de venta y nombra el producto")
+    void mostradorRechazaProductoSinPos() {
+        Producto sinPos = producto(1, "1.00", true);
+        sinPos.setDisponiblePos(false);
+        when(productoRepository.findById(1)).thenReturn(Optional.of(sinPos));
+
+        SolicitudInvalidaException error = assertThrows(SolicitudInvalidaException.class,
+                () -> service.registrarMostrador(lineas(1, 1), 7));
+
+        assertEquals("El producto 'Producto 1' no está habilitado en el punto de venta.", error.getMessage());
+        verify(ventaRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("el pedido en linea rechaza un producto deshabilitado en la tienda y nombra el producto")
+    void pedidoRechazaProductoSinTienda() {
+        Producto sinTienda = producto(1, "1.00", true);
+        sinTienda.setDisponibleTienda(false);
+        when(productoRepository.findById(1)).thenReturn(Optional.of(sinTienda));
+
+        SolicitudInvalidaException error = assertThrows(SolicitudInvalidaException.class,
+                () -> service.registrarPedido(lineas(1, 1), 7));
+
+        assertEquals("El producto 'Producto 1' no está habilitado en la tienda en línea.", error.getMessage());
+        verify(ventaRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("cada canal respeta solo su interruptor: sin POS se puede pedir en linea y sin tienda se puede vender en mostrador")
+    void canalesSonIndependientes() throws Exception {
+        Producto soloTienda = producto(1, "1.00", true);
+        soloTienda.setDisponiblePos(false);
+        Producto soloPos = producto(2, "1.00", true);
+        soloPos.setDisponibleTienda(false);
+        when(productoRepository.findById(1)).thenReturn(Optional.of(soloTienda));
+        when(productoRepository.findById(2)).thenReturn(Optional.of(soloPos));
+
+        assertEquals(VentaService.TIPO_EN_LINEA, service.registrarPedido(lineas(1, 1), 7).getTipo());
+        assertEquals(VentaService.TIPO_MOSTRADOR, service.registrarMostrador(lineas(2, 1), 7).getTipo());
+    }
+
     private Producto producto(int id, String precio, boolean activo) {
         return producto(id, precio, activo, "100");
     }

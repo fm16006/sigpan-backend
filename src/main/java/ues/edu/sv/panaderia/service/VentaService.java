@@ -397,6 +397,17 @@ public class VentaService {
                         "El producto '" + producto.getNombre() + "' no esta disponible.");
             }
 
+            // Interruptor manual por canal: el mostrador usa el del punto de venta, el pedido el de la tienda.
+            if (TIPO_MOSTRADOR.equals(tipo)) {
+                if (Boolean.FALSE.equals(producto.getDisponiblePos())) {
+                    throw new SolicitudInvalidaException("El producto '" + producto.getNombre()
+                            + "' no está habilitado en el punto de venta.");
+                }
+            } else if (Boolean.FALSE.equals(producto.getDisponibleTienda())) {
+                throw new SolicitudInvalidaException("El producto '" + producto.getNombre()
+                        + "' no está habilitado en la tienda en línea.");
+            }
+
             // La existencia que cuenta es la de la sucursal que atiende la venta.
             BigDecimal disponible = inventarioSucursalService.existenciaProducto(producto.getId(), sucursal.getId());
 
