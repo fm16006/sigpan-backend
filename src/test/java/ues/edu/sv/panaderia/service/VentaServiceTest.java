@@ -32,6 +32,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -39,6 +40,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
@@ -87,6 +89,21 @@ class VentaServiceTest {
             venta.setId(100);
             return venta;
         });
+    }
+
+    @Test
+    @DisplayName("Anular un pedido registra ANULACION_VENTA con estado y total anteriores y posteriores")
+    void anularRegistraBitacora() throws Exception {
+        Venta venta = pedido("EN_PREPARACION");
+        venta.setTotal(new BigDecimal("4.00"));
+        when(ventaRepository.findById(50)).thenReturn(Optional.of(venta));
+        when(ventaDetalleRepository.findByVentaId(50)).thenReturn(List.of());
+
+        service.cambiarEstadoPedido(50, "CANCELADO");
+
+        verify(logService).registrarCambio(eq("ANULACION_VENTA"), anyString(),
+                eq(Map.of("estado", "EN_PREPARACION", "total", new BigDecimal("4.00"))),
+                eq(Map.of("estado", "CANCELADO", "total", new BigDecimal("4.00"))));
     }
 
     private Producto producto(int id, String precio, boolean activo) {

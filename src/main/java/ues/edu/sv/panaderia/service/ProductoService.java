@@ -20,6 +20,7 @@ import ues.edu.sv.panaderia.repository.CategoriaRepository;
 import ues.edu.sv.panaderia.repository.InventarioProductoRepository;
 import ues.edu.sv.panaderia.repository.ProductoRepository;
 
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -122,6 +123,8 @@ public class ProductoService {
         Categoria categoria = categoriaRepository.findById(request.getCategoriaId())
                 .orElseThrow(() -> new RecursoNoEncontradoException("La categoría no existe"));
 
+        BigDecimal precioAnterior = producto.getPrecio();
+
         productoMapper.updateEntity(
                 producto,
                 request,
@@ -130,6 +133,11 @@ public class ProductoService {
 
         producto = productoRepository.save(producto);
         logService.guardar(TipoEvento.ACTUALIZACION_INFORMACION.name(), "Se actualizo un  producto", objectMapper.writeValueAsString(productoMapper.toResponse(producto)));
+        if (precioCambio(precioAnterior, producto.getPrecio())) {
+            logService.registrarCambio(TipoEvento.CAMBIO_PRECIO.name(),
+                    "Se cambio el precio del producto " + producto.getNombre(),
+                    precioAnterior, producto.getPrecio());
+        }
         return productoMapper.toResponse(producto);
     }
 
@@ -140,6 +148,14 @@ public class ProductoService {
                 .orElseThrow(() -> new RecursoNoEncontradoException("El producto no existe"));
         producto.setActivo(false);
         logService.guardar(TipoEvento.ELIMINAR_INFORMACION.name(), "Se desactivo un producto", objectMapper.writeValueAsString(productoMapper.toResponse(producto)));
+    }
+
+    private static boolean precioCambio(BigDecimal anterior, BigDecimal nuevo) {
+
+        if (anterior == null || nuevo == null) {
+            return anterior != nuevo;
+        }
+        return anterior.compareTo(nuevo) != 0;
     }
 
     private static String normalizarCodigo(String codigo) {

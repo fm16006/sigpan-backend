@@ -22,5 +22,9 @@ public class LogResponse {
 
     private LocalDateTime fecha;
 
-    private String valor;
+    /** Estado previo del dato modificado (JSON), o null si no aplica. */
+    private String valorAnterior;
+
+    /** Estado nuevo del dato (JSON), o null si no aplica. */
+    private String valorPosterior;
 }

@@ -117,6 +117,35 @@ class ProductoServiceTest {
         assertEquals("PAN-03", existente.getCodigo());
     }
 
+    @Test
+    @DisplayName("Cambiar el precio registra CAMBIO_PRECIO con el precio anterior y el nuevo")
+    void cambioDePrecioSeRegistra() throws Exception {
+        Producto existente = Producto.builder().id(3).nombre("Concha")
+                .categoria(categoria).precio(new BigDecimal("1.00")).build();
+        when(productoRepository.findById(3)).thenReturn(Optional.of(existente));
+        when(productoRepository.existsByCodigoAndIdNot(anyString(), eq(3))).thenReturn(false);
+        when(categoriaRepository.findById(1)).thenReturn(Optional.of(categoria));
+
+        service.actualizar(3, solicitud("PAN-03"), true);
+
+        verify(logService).registrarCambio(eq("CAMBIO_PRECIO"), anyString(),
+                eq(new BigDecimal("1.00")), eq(new BigDecimal("0.25")));
+    }
+
+    @Test
+    @DisplayName("Actualizar sin cambiar el precio no registra CAMBIO_PRECIO")
+    void actualizarSinCambioDePrecioNoRegistra() throws Exception {
+        Producto existente = Producto.builder().id(3).nombre("Concha")
+                .categoria(categoria).precio(new BigDecimal("0.25")).build();
+        when(productoRepository.findById(3)).thenReturn(Optional.of(existente));
+        when(productoRepository.existsByCodigoAndIdNot(anyString(), eq(3))).thenReturn(false);
+        when(categoriaRepository.findById(1)).thenReturn(Optional.of(categoria));
+
+        service.actualizar(3, solicitud("PAN-03"), true);
+
+        verify(logService, never()).registrarCambio(anyString(), anyString(), any(), any());
+    }
+
     private ProductoRequest solicitud(String codigo) {
         return ProductoRequest.builder()
                 .codigo(codigo)

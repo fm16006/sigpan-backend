@@ -20,6 +20,7 @@ import ues.edu.sv.panaderia.modelo.entity.Rol;
 import ues.edu.sv.panaderia.repository.RolRepository;
 
 import java.util.List;
+import java.util.Objects;
 
 @Service
 @RequiredArgsConstructor
@@ -87,10 +88,16 @@ public class RolService {
                 .orElseThrow(() -> new RecursoNoEncontradoException("El rol no existe"));
         validarNoEsBase(rol);
 
+        String nombreAnterior = rol.getNombre();
+
         rolMapper.updateEntity(rol, request);
 
         rol = rolRepository.save(rol);
         logService.guardar(TipoEvento.ACTUALIZACION_INFORMACION.name(),"rol actualizado",objectMapper.writeValueAsString(rolMapper.toResponse(rol)));
+        if (!Objects.equals(nombreAnterior, rol.getNombre())) {
+            logService.registrarCambio(TipoEvento.CAMBIO_PERMISOS.name(), "Se cambio la definicion del rol " + nombreAnterior,
+                    nombreAnterior, rol.getNombre());
+        }
         return rolMapper.toResponse(rol);
     }
 
