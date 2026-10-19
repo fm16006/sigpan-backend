@@ -1,5 +1,7 @@
 package ues.edu.sv.panaderia.service;
 
+import ues.edu.sv.panaderia.modelo.entity.InventarioMateriaPrima;
+import ues.edu.sv.panaderia.repository.InventarioMateriaPrimaRepository;
 
 import ues.edu.sv.panaderia.excepcion.RecursoNoEncontradoException;
 
@@ -17,7 +19,6 @@ import ues.edu.sv.panaderia.repository.MateriaPrimaRepository;
 
 import java.math.BigDecimal;
 import java.util.List;
-import java.util.Map;
 
 @Service
 @RequiredArgsConstructor
@@ -27,7 +28,7 @@ public class MateriaPrimaService {
     private final MateriaPrimaMapper materiaPrimaMapper;
     private final LogService logService;
     private final ObjectMapper objectMapper;
-    private final InventarioSucursalService inventarioSucursalService;
+    private final InventarioMateriaPrimaRepository inventarioMateriaPrimaRepository;
 
     @Transactional
     public MateriaPrimaResponse crear(
@@ -39,7 +40,11 @@ public class MateriaPrimaService {
 
         materiaPrima =
                 materiaPrimaRepository.save(materiaPrima);
-        inventarioSucursalService.abrirInventarios(materiaPrima);
+        InventarioMateriaPrima inventario = inventarioMateriaPrimaRepository.save(
+                InventarioMateriaPrima.builder()
+                        .materiaPrima(materiaPrima)
+                        .build());
+        materiaPrima.setInventario(inventario);
         logService.guardar(TipoEvento.REGISTRO_INFORMACION.name(), "se creo un nuevo registro de materia prima",objectMapper.writeValueAsString(materiaPrimaMapper.toResponse(materiaPrima)));
         return materiaPrimaMapper.toResponse(materiaPrima);
     }
@@ -74,30 +79,16 @@ public class MateriaPrimaService {
         return materiaPrimaMapper.toResponse(materiaPrima);
     }
 
-    /** Materias primas activas en o bajo su minimo, segun la existencia de la sucursal de la tienda en linea. */
-    @Transactional
+    @Transactional(readOnly = true)
     public List<MateriaPrimaResponse> listarStockBajo() {
-
-        return listarStockBajo(inventarioSucursalService.sucursalEnLinea().getId());
-    }
-
-    /**
-     * Materias primas activas en o bajo su minimo en una sucursal; con {@code sucursalId} null, segun la suma
-     * de todas. Solo cuenta las que tienen inventario abierto ahi.
-     */
-    @Transactional
-    public List<MateriaPrimaResponse> listarStockBajo(Integer sucursalId) {
-
-        inventarioSucursalService.completar(sucursalId);
-        Map<Integer, BigDecimal> existencias = inventarioSucursalService.existenciasMaterias(sucursalId);
 
         return materiaPrimaRepository
                 .findAll()
                 .stream()
                 .filter(materiaPrima ->
                         materiaPrima.getActivo()
-                                && existencias.containsKey(materiaPrima.getId())
-                                && existencias.get(materiaPrima.getId())
+                                && materiaPrima.getInventario() != null
+                                && materiaPrima.getInventario().getCantidad()
                                 .compareTo(materiaPrima.getStockMinimo()) <= 0
                 )
                 .map(materiaPrimaMapper::toResponse)

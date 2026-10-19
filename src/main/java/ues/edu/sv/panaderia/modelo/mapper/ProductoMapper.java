@@ -8,8 +8,6 @@ import ues.edu.sv.panaderia.modelo.entity.Categoria;
 import ues.edu.sv.panaderia.modelo.entity.InventarioProducto;
 import ues.edu.sv.panaderia.modelo.entity.Producto;
 
-import java.math.BigDecimal;
-
 @Component
 public class ProductoMapper {
 
@@ -55,25 +53,7 @@ public class ProductoMapper {
         }
     }
 
-    /** Sin datos de existencia (alta de un producto, bitacora): disponible en cero. */
     public ProductoResponse toResponse(Producto producto) {
-
-        return toResponse(producto, BigDecimal.ZERO, null);
-    }
-
-    public ProductoResponse toResponse(Producto producto, InventarioProducto inventarioProducto) {
-
-        return toResponse(producto, inventarioProducto.getCantidad(),
-                inventarioProducto.getSucursal() == null ? null : inventarioProducto.getSucursal().getId());
-    }
-
-    /**
-     * Respuesta con la existencia de una sucursal ({@code sucursalId}) o la suma de todas
-     * ({@code sucursalId} null); `disponible` y `agotado` salen de esa existencia.
-     */
-    public ProductoResponse toResponse(Producto producto, BigDecimal existencia, Integer sucursalId) {
-
-        int disponible = existencia == null ? 0 : existencia.intValue();
 
         return ProductoResponse.builder()
                 .id(producto.getId())
@@ -84,9 +64,8 @@ public class ProductoMapper {
                 .categoria(producto.getCategoria().getNombre())
                 .activo(producto.getActivo())
                 .imagenUrl(producto.getImagenUrl())
-                .disponible(disponible)
-                .sucursalId(sucursalId)
-                .agotado(disponible <= 0)
+                .disponible(disponible(producto))
+                .agotado(disponible(producto) <= 0)
                 .stockMinimo(producto.getStockMinimo())
                 .codigo(producto.getCodigo())
                 .unidadVenta(producto.getUnidadVenta())
@@ -95,4 +74,31 @@ public class ProductoMapper {
                 .tipo(producto.getTipo())
                 .build();
     }
+
+    public ProductoResponse toResponse(Producto producto, InventarioProducto inventarioProducto) {
+
+        return ProductoResponse.builder()
+                .id(producto.getId())
+                .nombre(producto.getNombre())
+                .descripcion(producto.getDescripcion())
+                .precio(producto.getPrecio())
+                .categoriaId(producto.getCategoria().getId())
+                .categoria(producto.getCategoria().getNombre())
+                .activo(producto.getActivo())
+                .imagenUrl(producto.getImagenUrl())
+                .disponible(inventarioProducto.getCantidad().intValue())
+                .agotado(inventarioProducto.getCantidad().intValue() <= 0)
+                . stockMinimo(producto.getStockMinimo())
+                .codigo(producto.getCodigo())
+                .unidadVenta(producto.getUnidadVenta())
+                .alergenos(producto.getAlergenos())
+                .especialidad(producto.getEspecialidad())
+                .tipo(producto.getTipo())
+                .build();
+    }
+
+    private int disponible(Producto producto) {
+        return producto.getInventario() == null ? 0 : producto.getInventario().getCantidad().intValue();
+    }
 }
+

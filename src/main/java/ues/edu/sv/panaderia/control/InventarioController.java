@@ -9,14 +9,10 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.security.oauth2.jwt.Jwt;
-import ues.edu.sv.panaderia.service.InventarioSucursalService;
 import ues.edu.sv.panaderia.modelo.dto.request.InventarioMateriaPrimaRequest;
 import ues.edu.sv.panaderia.modelo.dto.request.InventarioProductoRequest;
 import ues.edu.sv.panaderia.modelo.dto.response.InventarioMateriaPrimaResponse;
 import ues.edu.sv.panaderia.modelo.dto.response.InventarioProductoResponse;
-import ues.edu.sv.panaderia.modelo.dto.response.SucursalResumenResponse;
 import ues.edu.sv.panaderia.service.InventarioMateriaPrimaService;
 import ues.edu.sv.panaderia.service.InventarioProductoService;
 
@@ -36,20 +32,6 @@ public class InventarioController {
 
     private final InventarioMateriaPrimaService inventarioService;
     private final InventarioProductoService inventarioProductoService;
-    private final InventarioSucursalService inventarioSucursalService;
-
-    @Operation(
-            summary = "Listar sucursales para el inventario",
-            description = "Sucursales (id, nombre, código y estado) para elegir en las pantallas de inventario y traslados. "
-                    + "Las existencias se consultan por sucursal con ?sucursalId=N (por defecto la del usuario) "
-                    + "o la suma de todas con ?todas=true."
-    )
-    @ApiResponse(responseCode = "200", description = "Sucursales obtenidas correctamente")
-    @GetMapping("/sucursales")
-    public ResponseEntity<List<SucursalResumenResponse>> listarSucursales() {
-
-        return ResponseEntity.ok(inventarioSucursalService.listarResumen());
-    }
 
     @Operation(
             summary = "Crear inventario de materia prima",
@@ -71,13 +53,12 @@ public class InventarioController {
     })
     @PostMapping("/materia-prima")
     public ResponseEntity<InventarioMateriaPrimaResponse> crear(
-            @RequestBody InventarioMateriaPrimaRequest request,
-            @AuthenticationPrincipal Jwt jwt
+            @RequestBody InventarioMateriaPrimaRequest request
     ) throws JsonProcessingException {
 
         return ResponseEntity
                 .status(HttpStatus.CREATED)
-                .body(inventarioService.crear(request, InventarioSucursalService.usuarioDe(jwt)));
+                .body(inventarioService.crear(request));
     }
 
     @Operation(
@@ -89,14 +70,10 @@ public class InventarioController {
             description = "Inventarios obtenidos correctamente"
     )
     @GetMapping("/materia-prima")
-    public ResponseEntity<List<InventarioMateriaPrimaResponse>> listar(
-            @RequestParam(required = false) Integer sucursalId,
-            @RequestParam(defaultValue = "false") boolean todas,
-            @AuthenticationPrincipal Jwt jwt
-    ) {
+    public ResponseEntity<List<InventarioMateriaPrimaResponse>> listar() {
 
         return ResponseEntity.ok(
-                inventarioService.listar(alcance(sucursalId, todas, jwt))
+                inventarioService.listar()
         );
     }
 
@@ -116,16 +93,12 @@ public class InventarioController {
     })
     @GetMapping("/{materiaPrimaId}/materia-prima")
     public ResponseEntity<InventarioMateriaPrimaResponse> buscarPorMateriaPrima(
-            @PathVariable Integer materiaPrimaId,
-            @RequestParam(required = false) Integer sucursalId,
-            @RequestParam(defaultValue = "false") boolean todas,
-            @AuthenticationPrincipal Jwt jwt
+            @PathVariable Integer materiaPrimaId
     ) {
 
         return ResponseEntity.ok(
                 inventarioService.buscarPorMateriaPrima(
-                        materiaPrimaId,
-                        alcance(sucursalId, todas, jwt)
+                        materiaPrimaId
                 )
         );
     }
@@ -228,13 +201,12 @@ public class InventarioController {
     })
     @PostMapping("/producto")
     public ResponseEntity<InventarioProductoResponse> crear(
-            @RequestBody InventarioProductoRequest request,
-            @AuthenticationPrincipal Jwt jwt
+            @RequestBody InventarioProductoRequest request
     ) throws JsonProcessingException {
 
         return ResponseEntity
                 .status(HttpStatus.CREATED)
-                .body(inventarioProductoService.crear(request, InventarioSucursalService.usuarioDe(jwt)));
+                .body(inventarioProductoService.crear(request));
     }
 
     @Operation(
@@ -246,14 +218,10 @@ public class InventarioController {
             description = "Inventarios obtenidos correctamente"
     )
     @GetMapping("/producto")
-    public ResponseEntity<List<InventarioProductoResponse>> listarProductos(
-            @RequestParam(required = false) Integer sucursalId,
-            @RequestParam(defaultValue = "false") boolean todas,
-            @AuthenticationPrincipal Jwt jwt
-    ) {
+    public ResponseEntity<List<InventarioProductoResponse>> listarProductos() {
 
         return ResponseEntity.ok(
-                inventarioProductoService.listar(alcance(sucursalId, todas, jwt))
+                inventarioProductoService.listar()
         );
     }
 
@@ -273,16 +241,12 @@ public class InventarioController {
     })
     @GetMapping("/producto/{productoId}")
     public ResponseEntity<InventarioProductoResponse> buscarPorProducto(
-            @PathVariable Integer productoId,
-            @RequestParam(required = false) Integer sucursalId,
-            @RequestParam(defaultValue = "false") boolean todas,
-            @AuthenticationPrincipal Jwt jwt
+            @PathVariable Integer productoId
     ) {
 
         return ResponseEntity.ok(
                 inventarioProductoService.buscarPorProducto(
-                        productoId,
-                        alcance(sucursalId, todas, jwt)
+                        productoId
                 )
         );
     }
@@ -362,14 +326,5 @@ public class InventarioController {
         inventarioProductoService.eliminar(id);
 
         return ResponseEntity.noContent().build();
-    }
-
-    /**
-     * Alcance de la consulta: la sucursal pedida; sin parametros, la del usuario; con {@code todas=true},
-     * la suma de todas las sucursales (sucursal null).
-     */
-    private Integer alcance(Integer sucursalId, boolean todas, Jwt jwt) {
-
-        return inventarioSucursalService.alcance(sucursalId, todas, InventarioSucursalService.usuarioDe(jwt));
     }
 }

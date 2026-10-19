@@ -22,7 +22,6 @@ import ues.edu.sv.panaderia.control.ProductoController;
 import ues.edu.sv.panaderia.control.ProveedorController;
 import ues.edu.sv.panaderia.control.RolController;
 import ues.edu.sv.panaderia.control.SucursalController;
-import ues.edu.sv.panaderia.control.TrasladoController;
 import ues.edu.sv.panaderia.control.UsuarioController;
 import ues.edu.sv.panaderia.control.VentaController;
 import ues.edu.sv.panaderia.service.CompraService;
@@ -30,14 +29,12 @@ import ues.edu.sv.panaderia.service.CostoFormulaService;
 import ues.edu.sv.panaderia.service.EmpresaService;
 import ues.edu.sv.panaderia.service.ExplosionMaterialesService;
 import ues.edu.sv.panaderia.service.FormulaService;
-import ues.edu.sv.panaderia.service.InventarioSucursalService;
 import ues.edu.sv.panaderia.service.MateriaPrimaService;
 import ues.edu.sv.panaderia.service.ProductoService;
 import ues.edu.sv.panaderia.service.ProveedorService;
 import ues.edu.sv.panaderia.service.RolService;
 import ues.edu.sv.panaderia.service.SesionService;
 import ues.edu.sv.panaderia.service.SucursalService;
-import ues.edu.sv.panaderia.service.TrasladoService;
 import ues.edu.sv.panaderia.service.UsuarioService;
 import ues.edu.sv.panaderia.service.VentaService;
 
@@ -49,7 +46,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         ProductoController.class, UsuarioController.class, VentaController.class,
         FormulaController.class, MateriaPrimaController.class, RolController.class,
         EmpresaController.class, SucursalController.class,
-        CompraController.class, ProveedorController.class, TrasladoController.class
+        CompraController.class, ProveedorController.class
 })
 @Import(SeguridadConfig.class)
 @EnableConfigurationProperties(SeguridadProperties.class)
@@ -100,12 +97,6 @@ class SeguridadConfigTest {
 
     @MockitoBean
     private ProveedorService proveedorService;
-
-    @MockitoBean
-    private TrasladoService trasladoService;
-
-    @MockitoBean
-    private InventarioSucursalService inventarioSucursalService;
 
     private MockHttpServletRequestBuilder como(String rol, String metodo, String ruta) {
         MockHttpServletRequestBuilder solicitud = request(HttpMethod.valueOf(metodo), ruta)
@@ -185,22 +176,7 @@ class SeguridadConfigTest {
             "ADMINISTRADOR,   GET,   /sucursales/1/cajas,  200",
             "ADMINISTRADOR,   GET,   /sucursales/1/usuarios, 200",
             "ADMINISTRADOR,   DELETE, /sucursales/1,       204",
-            "CAJERO,          DELETE, /sucursales/1/cajas/1, 403",
-            "ADMINISTRADOR,   GET,   /traslados,           200",
-            "BODEGUERO,       GET,   /traslados,           200",
-            "BODEGUERO,       GET,   /traslados/1,         200",
-            "JEFE_PRODUCCION, GET,   /traslados,           200",
-            "JEFE_PRODUCCION, GET,   /traslados/1,         200",
-            "BODEGUERO,       POST,  /traslados,           422",
-            "ADMINISTRADOR,   POST,  /traslados,           422",
-            "JEFE_PRODUCCION, POST,  /traslados,           403",
-            "CAJERO,          GET,   /traslados,           403",
-            "CAJERO,          POST,  /traslados,           403",
-            "DESPACHADOR,     GET,   /traslados/1,         403",
-            "CLIENTE,         GET,   /traslados,           403",
-            "ANONIMO,         GET,   /traslados,           401",
-            "ANONIMO,         POST,  /traslados,           401",
-            "ANONIMO,         GET,   /productos?sucursalId=2, 200"
+            "CAJERO,          DELETE, /sucursales/1/cajas/1, 403"
     })
     void matrizDePermisos(String rol, String metodo, String ruta, int esperado) throws Exception {
         mvc.perform(como(rol, metodo, ruta)).andExpect(status().is(esperado));
