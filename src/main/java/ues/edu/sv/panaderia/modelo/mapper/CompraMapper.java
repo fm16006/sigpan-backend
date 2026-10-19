@@ -23,8 +23,6 @@ public class CompraMapper {
                 .id(compra.getId())
                 .proveedorId(compra.getProveedor().getId())
                 .proveedor(compra.getProveedor().getNombre())
-                .sucursalId(compra.getSucursal() == null ? null : compra.getSucursal().getId())
-                .sucursal(compra.getSucursal() == null ? null : compra.getSucursal().getNombre())
                 .tipoDocumento(compra.getTipoDocumento())
                 .numeroDocumento(compra.getNumeroDocumento())
                 .fecha(compra.getFecha())

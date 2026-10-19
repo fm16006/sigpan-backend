@@ -115,10 +115,6 @@ public class SeguridadConfig {
                         .hasAnyRole(Roles.ADMINISTRADOR, Roles.JEFE_PRODUCCION, Roles.BODEGUERO)
                         .requestMatchers(RUTAS_COMPRAS)
                         .hasAnyRole(Roles.ADMINISTRADOR, Roles.BODEGUERO)
-                        .requestMatchers(HttpMethod.GET, "/traslados", "/traslados/*")
-                        .hasAnyRole(Roles.ADMINISTRADOR, Roles.JEFE_PRODUCCION, Roles.BODEGUERO)
-                        .requestMatchers("/traslados", "/traslados/**")
-                        .hasAnyRole(Roles.ADMINISTRADOR, Roles.BODEGUERO)
                         .requestMatchers(RUTAS_PRODUCCION)
                         .hasAnyRole(Roles.ADMINISTRADOR, Roles.JEFE_PRODUCCION)
 

@@ -10,10 +10,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
-import ues.edu.sv.panaderia.service.InventarioSucursalService;
 import ues.edu.sv.panaderia.modelo.dto.request.FormulaRequest;
 import ues.edu.sv.panaderia.modelo.dto.response.CostoUnitarioResponse;
 import ues.edu.sv.panaderia.modelo.dto.response.ExplosionMaterialesResponse;
@@ -37,7 +34,6 @@ public class FormulaController {
     private final FormulaService formulaService;
     private final CostoFormulaService costoFormulaService;
     private final ExplosionMaterialesService explosionMaterialesService;
-    private final InventarioSucursalService inventarioSucursalService;
 
     @Operation(
             summary = "Crear fórmula",
@@ -230,14 +226,11 @@ public class FormulaController {
     @GetMapping("/producto/{productoId}/explosion")
     public ResponseEntity<ExplosionMaterialesResponse> explosion(
             @PathVariable Integer productoId,
-            @RequestParam BigDecimal cantidad,
-            @RequestParam(required = false) Integer sucursalId,
-            @AuthenticationPrincipal Jwt jwt
+            @RequestParam BigDecimal cantidad
     ) {
 
         return ResponseEntity.ok(
-                explosionMaterialesService.explosionar(productoId, cantidad,
-                        inventarioSucursalService.sucursalDe(sucursalId, InventarioSucursalService.usuarioDe(jwt)).getId())
+                explosionMaterialesService.explosionar(productoId, cantidad)
         );
     }
 }

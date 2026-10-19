@@ -12,14 +12,15 @@ import ues.edu.sv.panaderia.config.Especialidad;
 import ues.edu.sv.panaderia.config.TipoProducto;
 import ues.edu.sv.panaderia.modelo.dto.response.ProductoResponse;
 import ues.edu.sv.panaderia.modelo.entity.Formula;
+import ues.edu.sv.panaderia.modelo.entity.InventarioProducto;
 import ues.edu.sv.panaderia.excepcion.ConflictoException;
 import ues.edu.sv.panaderia.modelo.dto.request.ProductoRequest;
 import ues.edu.sv.panaderia.modelo.entity.Categoria;
 import ues.edu.sv.panaderia.modelo.entity.Producto;
-import ues.edu.sv.panaderia.modelo.entity.Sucursal;
 import ues.edu.sv.panaderia.modelo.mapper.ProductoMapper;
 import ues.edu.sv.panaderia.repository.CategoriaRepository;
 import ues.edu.sv.panaderia.repository.FormulaRepository;
+import ues.edu.sv.panaderia.repository.InventarioProductoRepository;
 import ues.edu.sv.panaderia.repository.ProduccionRepository;
 import ues.edu.sv.panaderia.repository.ProductoRepository;
 
@@ -47,7 +48,7 @@ class ProductoServiceTest {
     private CategoriaRepository categoriaRepository;
 
     @Mock
-    private InventarioSucursalService inventarioSucursalService;
+    private InventarioProductoRepository inventarioProductoRepository;
 
     @Mock
     private LogService logService;
@@ -61,8 +62,6 @@ class ProductoServiceTest {
     @Mock
     private MovimientoInventarioService movimientoInventarioService;
 
-    private static final Sucursal PRINCIPAL = Sucursal.builder().id(1).nombre("Principal").codigo("PRI").build();
-
     private ProductoService service;
     private Categoria categoria;
 
@@ -71,19 +70,16 @@ class ProductoServiceTest {
         service = new ProductoService(
                 productoRepository,
                 categoriaRepository,
+                inventarioProductoRepository,
                 new ProductoMapper(),
                 logService,
                 new ObjectMapper().findAndRegisterModules(),
                 formulaRepository,
                 produccionRepository,
-                movimientoInventarioService,
-                inventarioSucursalService
+                movimientoInventarioService
         );
         categoria = Categoria.builder().id(1).nombre("Pan").build();
         lenient().when(productoRepository.save(any())).thenAnswer(i -> i.getArgument(0));
-        lenient().when(inventarioSucursalService.sucursalEnLinea()).thenReturn(PRINCIPAL);
-        lenient().when(movimientoInventarioService.costoVigenteProductoEn(any(), any()))
-                .thenReturn(BigDecimal.ZERO);
     }
 
     @Test
@@ -200,8 +196,12 @@ class ProductoServiceTest {
     void reventaExponeCostoPromedio() {
         Producto reventa = Producto.builder().id(8).nombre("Gaseosa").tipo(TipoProducto.REVENTA)
                 .categoria(categoria).precio(BigDecimal.ONE).build();
+        InventarioProducto inventario = InventarioProducto.builder().id(40).producto(reventa)
+                .cantidad(new BigDecimal("12")).build();
+        reventa.setInventario(inventario);
         when(productoRepository.findById(8)).thenReturn(Optional.of(reventa));
-        when(movimientoInventarioService.costoVigenteProductoEn(8, 1)).thenReturn(new BigDecimal("0.6250"));
+        when(inventarioProductoRepository.findByProductoId(8)).thenReturn(Optional.of(inventario));
+        when(movimientoInventarioService.costoVigenteProducto(40)).thenReturn(new BigDecimal("0.6250"));
 
         ProductoResponse respuesta = service.buscarPorId(8);
 
@@ -221,54 +221,6 @@ class ProductoServiceTest {
         assertEquals("Gaseosa", service.listar(TipoProducto.REVENTA).get(0).getNombre());
         assertEquals(1, service.listar(TipoProducto.ELABORADO).size());
         assertEquals(2, service.listar().size());
-    }
-
-    @Test
-    @DisplayName("El catalogo muestra por defecto la existencia de la sucursal de la tienda en linea")
-    void catalogoUsaLaSucursalEnLinea() {
-        Producto pan = Producto.builder().id(1).nombre("Pan").categoria(categoria).precio(BigDecimal.ONE).build();
-        Producto concha = Producto.builder().id(2).nombre("Concha").categoria(categoria).precio(BigDecimal.ONE).build();
-        when(productoRepository.findAll()).thenReturn(java.util.List.of(pan, concha));
-        when(inventarioSucursalService.existenciasProductos(1))
-                .thenReturn(java.util.Map.of(1, new BigDecimal("12")));
-
-        var respuestas = service.listar();
-
-        assertEquals(12, respuestas.get(0).getDisponible());
-        assertEquals(false, respuestas.get(0).getAgotado());
-        assertEquals(1, respuestas.get(0).getSucursalId());
-        assertEquals(0, respuestas.get(1).getDisponible());
-        assertEquals(true, respuestas.get(1).getAgotado());
-    }
-
-    @Test
-    @DisplayName("Con sucursalId la disponibilidad es la de esa sucursal y con null la suma de todas")
-    void disponibilidadPorSucursalOTotal() {
-        Producto pan = Producto.builder().id(1).nombre("Pan").categoria(categoria).precio(BigDecimal.ONE).build();
-        when(productoRepository.findById(1)).thenReturn(Optional.of(pan));
-        when(inventarioSucursalService.existenciasProductos(2))
-                .thenReturn(java.util.Map.of(1, BigDecimal.ZERO));
-        when(inventarioSucursalService.existenciasProductos(null))
-                .thenReturn(java.util.Map.of(1, new BigDecimal("30")));
-
-        ProductoResponse enNorte = service.buscarPorId(1, 2);
-        ProductoResponse total = service.buscarPorId(1, null);
-
-        assertEquals(true, enNorte.getAgotado());
-        assertEquals(2, enNorte.getSucursalId());
-        assertEquals(30, total.getDisponible());
-        assertNull(total.getSucursalId());
-    }
-
-    @Test
-    @DisplayName("Un producto nuevo abre su inventario en las sucursales activas")
-    void crearAbreInventarios() throws Exception {
-        when(productoRepository.existsByCodigo("PAN-02")).thenReturn(false);
-        when(categoriaRepository.findById(1)).thenReturn(Optional.of(categoria));
-
-        service.crear(solicitud("pan-02"));
-
-        verify(inventarioSucursalService).abrirInventarios(any(Producto.class));
     }
 
     @Test

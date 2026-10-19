@@ -23,11 +23,6 @@ public class MovimientoProducto {
     @JoinColumn(name = "inventario_id", nullable = false)
     private InventarioProducto inventario;
 
-    /** Sucursal del inventario movido (copia de inventario.sucursal para filtrar el kardex). */
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "sucursal_id", nullable = false)
-    private Sucursal sucursal;
-
     @Column(nullable = false, length = 20)
     private String tipo;
 
@@ -52,11 +47,4 @@ public class MovimientoProducto {
     @Column(nullable = false, precision = 10, scale = 3)
     @Builder.Default
     private BigDecimal costoFinal = BigDecimal.ZERO;
-
-    @PrePersist
-    void completarSucursal() {
-        if (sucursal == null && inventario != null) {
-            sucursal = inventario.getSucursal();
-        }
-    }
 }

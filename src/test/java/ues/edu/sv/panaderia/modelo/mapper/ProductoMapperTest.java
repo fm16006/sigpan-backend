@@ -6,7 +6,6 @@ import ues.edu.sv.panaderia.modelo.dto.response.ProductoResponse;
 import ues.edu.sv.panaderia.modelo.entity.Categoria;
 import ues.edu.sv.panaderia.modelo.entity.InventarioProducto;
 import ues.edu.sv.panaderia.modelo.entity.Producto;
-import ues.edu.sv.panaderia.modelo.entity.Sucursal;
 
 import java.math.BigDecimal;
 
@@ -21,9 +20,9 @@ class ProductoMapperTest {
     @Test
     @DisplayName("Un producto con disponible en cero aparece como agotado")
     void agotadoCuandoDisponibleEsCero() {
-        Producto producto = producto();
+        Producto producto = producto(BigDecimal.ZERO);
 
-        ProductoResponse respuesta = mapper.toResponse(producto, BigDecimal.ZERO, 1);
+        ProductoResponse respuesta = mapper.toResponse(producto);
 
         assertEquals(0, respuesta.getDisponible());
         assertTrue(respuesta.getAgotado());
@@ -32,24 +31,21 @@ class ProductoMapperTest {
     @Test
     @DisplayName("Un producto con existencias no aparece como agotado")
     void noAgotadoConExistencias() {
-        Producto producto = producto();
+        Producto producto = producto(new BigDecimal("5"));
 
-        ProductoResponse respuesta = mapper.toResponse(producto, new BigDecimal("5"), 1);
+        ProductoResponse respuesta = mapper.toResponse(producto);
 
         assertEquals(5, respuesta.getDisponible());
-        assertEquals(1, respuesta.getSucursalId());
         assertFalse(respuesta.getAgotado());
     }
 
     @Test
     @DisplayName("El mapeo con inventario explicito tambien marca el agotado")
     void agotadoConInventarioExplicito() {
-        Producto producto = producto();
+        Producto producto = producto(new BigDecimal("3"));
 
         ProductoResponse respuesta = mapper.toResponse(producto,
-                InventarioProducto.builder().cantidad(BigDecimal.ZERO)
-                        .sucursal(Sucursal.builder().id(2).nombre("Norte").build()).build());
-        assertEquals(2, respuesta.getSucursalId());
+                InventarioProducto.builder().cantidad(BigDecimal.ZERO).build());
 
         assertTrue(respuesta.getAgotado());
     }
@@ -57,7 +53,7 @@ class ProductoMapperTest {
     @Test
     @DisplayName("La ficha del producto se expone completa")
     void fichaCompleta() {
-        Producto producto = producto();
+        Producto producto = producto(BigDecimal.ONE);
         producto.setCodigo("PROD-0001");
         producto.setUnidadVenta("docena");
         producto.setAlergenos("gluten, huevo");
@@ -71,8 +67,11 @@ class ProductoMapperTest {
         assertEquals(ues.edu.sv.panaderia.config.Especialidad.REPOSTERIA, respuesta.getEspecialidad());
     }
 
-    private Producto producto() {
-        return Producto.builder().id(1).nombre("Pan frances").precio(BigDecimal.ONE)
+    private Producto producto(BigDecimal cantidad) {
+        Producto producto = Producto.builder().id(1).nombre("Pan frances").precio(BigDecimal.ONE)
                 .categoria(Categoria.builder().id(1).nombre("Pan").build()).build();
+        producto.setInventario(InventarioProducto.builder().id(10).producto(producto)
+                .cantidad(cantidad).build());
+        return producto;
     }
 }

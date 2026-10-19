@@ -97,9 +97,6 @@ class VentaServiceTest {
     private CajaRepository cajaRepository;
 
     @Mock
-    private InventarioSucursalService inventarioSucursalService;
-
-    @Mock
     private PromocionRepository promocionRepository;
 
     @Mock
@@ -115,9 +112,6 @@ class VentaServiceTest {
     private EscalaPrecioRepository escalaPrecioRepository;
 
     private VentaService service;
-
-    /** Existencia por defecto de cada producto de la prueba, igual en todas las sucursales. */
-    private final Map<Integer, BigDecimal> existencias = new java.util.HashMap<>();
 
     private final Sucursal principal = Sucursal.builder().id(1).nombre("Principal").codigo("PRI").build();
     private final Sucursal norte = Sucursal.builder().id(2).nombre("Norte").codigo("NOR").build();
@@ -136,16 +130,7 @@ class VentaServiceTest {
         service = new VentaService(ventaRepository, usuarioRepository, new VentaMapper(),
                 ventaDetalleRepository, new VentaDetalleMapper(), productoRepository,
                 logService, new ObjectMapper().findAndRegisterModules(),
-                movimientoInventarioService, pedidoEstadoRepository, motor, sucursalRepository, cajaRepository,
-                inventarioSucursalService);
-
-        lenient().when(inventarioSucursalService.existenciaProducto(anyInt(), anyInt()))
-                .thenAnswer(i -> existencias.getOrDefault(i.<Integer>getArgument(0), new BigDecimal("100")));
-        lenient().when(inventarioSucursalService.productoEn(any(), any())).thenAnswer(i -> {
-            Producto producto = i.getArgument(0);
-            return InventarioProducto.builder().id(producto.getId() * 10).producto(producto)
-                    .sucursal(i.getArgument(1)).cantidad(existencias.get(producto.getId())).build();
-        });
+                movimientoInventarioService, pedidoEstadoRepository, motor, sucursalRepository, cajaRepository);
 
         lenient().when(sucursalRepository.findFirstByActivoTrueOrderByIdAsc()).thenReturn(Optional.of(principal));
         lenient().when(cajaRepository.findFirstBySucursalIdAndActivoTrueOrderByIdAsc(1)).thenReturn(Optional.of(caja01));
@@ -286,14 +271,13 @@ class VentaServiceTest {
     private Producto producto(int id, String precio, boolean activo, String existencia) {
         Producto producto = Producto.builder().id(id).nombre("Producto " + id)
                 .precio(new BigDecimal(precio)).activo(activo).build();
-        // Por defecto el producto tiene la misma existencia en cualquier sucursal; las pruebas por sucursal la afinan.
-        existencias.put(id, new BigDecimal(existencia));
+        producto.setInventario(InventarioProducto.builder().id(id * 10).producto(producto)
+                .cantidad(new BigDecimal(existencia)).build());
         return producto;
     }
 
     private Venta pedido(String estado) {
-        return Venta.builder().id(50).usuario(cliente).sucursal(principal)
-                .tipo(VentaService.TIPO_EN_LINEA).estado(estado).build();
+        return Venta.builder().id(50).usuario(cliente).tipo(VentaService.TIPO_EN_LINEA).estado(estado).build();
     }
 
     private RegistroVentaRequest lineas(int... productoYCantidad) {
@@ -364,72 +348,6 @@ class VentaServiceTest {
         verify(movimientoInventarioService, times(1)).crear(salida.capture());
         assertEquals("SALIDA", salida.getValue().getTipo());
         assertEquals(0, new BigDecimal("5").compareTo(salida.getValue().getCantidad()));
-    }
-
-    @Test
-    @DisplayName("la disponibilidad del mostrador es la de la sucursal del cajero, no la de otra")
-    void mostradorUsaLaExistenciaDeSuSucursal() {
-        Usuario cajeroNorte = Usuario.builder().id(30).nombre("Cajero Norte").sucursal(norte).build();
-        when(usuarioRepository.findById(30)).thenReturn(Optional.of(cajeroNorte));
-        when(cajaRepository.findFirstBySucursalIdAndActivoTrueOrderByIdAsc(2)).thenReturn(Optional.of(cajaNorte));
-        when(productoRepository.findById(1)).thenReturn(Optional.of(producto(1, "1.00", true, "100")));
-        // Principal tiene 100 pero Norte no tiene ninguno
-        when(inventarioSucursalService.existenciaProducto(1, 2)).thenReturn(BigDecimal.ZERO);
-
-        SolicitudInvalidaException error = assertThrows(SolicitudInvalidaException.class,
-                () -> service.registrarMostrador(lineas(1, 1), 30));
-
-        assertTrue(error.getMessage().contains("disponible 0, solicitado 1"), error.getMessage());
-        verify(ventaRepository, never()).save(any());
-    }
-
-    @Test
-    @DisplayName("la venta de mostrador descuenta del inventario de la sucursal del cajero")
-    void mostradorDescuentaDeSuSucursal() throws Exception {
-        Usuario cajeroNorte = Usuario.builder().id(30).nombre("Cajero Norte").sucursal(norte).build();
-        when(usuarioRepository.findById(30)).thenReturn(Optional.of(cajeroNorte));
-        when(cajaRepository.findFirstBySucursalIdAndActivoTrueOrderByIdAsc(2)).thenReturn(Optional.of(cajaNorte));
-        Producto pan = producto(1, "1.00", true, "10");
-        when(productoRepository.findById(1)).thenReturn(Optional.of(pan));
-
-        service.registrarMostrador(lineas(1, 2), 30);
-
-        verify(inventarioSucursalService).productoEn(pan, norte);
-    }
-
-    @Test
-    @DisplayName("el pedido en linea valida y descuenta la existencia de la sucursal que atiende la tienda en linea")
-    void pedidoEnLineaUsaLaSucursalEnLinea() throws Exception {
-        Producto pan = producto(1, "1.00", true, "10");
-        when(productoRepository.findById(1)).thenReturn(Optional.of(pan));
-        Usuario clienteWeb = Usuario.builder().id(9).nombre("Clienta").build();
-        when(usuarioRepository.findById(9)).thenReturn(Optional.of(clienteWeb));
-        // Norte tiene mucho, pero la tienda en linea es Principal, que esta agotada
-        when(inventarioSucursalService.existenciaProducto(1, 1)).thenReturn(BigDecimal.ZERO);
-        lenient().when(inventarioSucursalService.existenciaProducto(1, 2)).thenReturn(new BigDecimal("50"));
-
-        assertThrows(SolicitudInvalidaException.class, () -> service.registrarPedido(lineas(1, 1), 9));
-
-        when(inventarioSucursalService.existenciaProducto(1, 1)).thenReturn(new BigDecimal("5"));
-        service.registrarPedido(lineas(1, 1), 9);
-        verify(inventarioSucursalService).productoEn(pan, principal);
-    }
-
-    @Test
-    @DisplayName("cancelar un pedido devuelve el producto a la sucursal que lo despacho")
-    void cancelarDevuelveASuSucursal() throws Exception {
-        Venta venta = pedido("EN_PREPARACION");
-        venta.setSucursal(norte);
-        Producto pan = producto(1, "1.00", true);
-        when(ventaRepository.findById(50)).thenReturn(Optional.of(venta));
-        when(ventaDetalleRepository.findByVentaId(50)).thenReturn(List.of(
-                VentaDetalle.builder().id(1).venta(venta).producto(pan)
-                        .cantidad(4).precio(BigDecimal.ONE).subtotal(new BigDecimal("4.00")).build()));
-        when(movimientoInventarioService.costoVigenteProducto(10)).thenReturn(new BigDecimal("0.40"));
-
-        service.cambiarEstadoPedido(50, "CANCELADO");
-
-        verify(inventarioSucursalService).productoEn(pan, norte);
     }
 
     @Test

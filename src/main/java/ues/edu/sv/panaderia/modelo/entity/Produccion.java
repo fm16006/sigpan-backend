@@ -29,11 +29,6 @@ public class Produccion {
     @JoinColumn(name = "formula_id", nullable = false)
     private Formula formula;
 
-    /** Sucursal donde se produce: de ahi salen los insumos y ahi entra el producto terminado. */
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "sucursal_id", nullable = false)
-    private Sucursal sucursal;
-
     @Column(nullable = false)
     private Integer cantidad;
 

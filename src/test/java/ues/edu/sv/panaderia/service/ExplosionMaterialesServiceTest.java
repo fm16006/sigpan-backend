@@ -12,6 +12,7 @@ import ues.edu.sv.panaderia.modelo.dto.response.ExplosionMaterialesResponse;
 import ues.edu.sv.panaderia.modelo.dto.response.ExplosionMaterialesResponse.InsumoExplosion;
 import ues.edu.sv.panaderia.modelo.entity.Formula;
 import ues.edu.sv.panaderia.modelo.entity.FormulaDetalle;
+import ues.edu.sv.panaderia.modelo.entity.InventarioMateriaPrima;
 import ues.edu.sv.panaderia.modelo.entity.MateriaPrima;
 import ues.edu.sv.panaderia.modelo.entity.Producto;
 import ues.edu.sv.panaderia.repository.FormulaRepository;
@@ -23,9 +24,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.ArgumentMatchers.anyInt;
-import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -34,20 +32,13 @@ class ExplosionMaterialesServiceTest {
     @Mock
     private FormulaRepository formulaRepository;
 
-    @Mock
-    private InventarioSucursalService inventarioSucursalService;
-
-    private static final int SUCURSAL = 1;
-
     private ExplosionMaterialesService service;
 
     private Producto producto;
 
     @BeforeEach
     void preparar() {
-        service = new ExplosionMaterialesService(formulaRepository, inventarioSucursalService);
-        lenient().when(inventarioSucursalService.existenciaMateria(anyInt(), eq(SUCURSAL)))
-                .thenReturn(BigDecimal.ZERO);
+        service = new ExplosionMaterialesService(formulaRepository);
         producto = Producto.builder().id(1).nombre("Pan frances").build();
     }
 
@@ -57,7 +48,7 @@ class ExplosionMaterialesServiceTest {
         Formula formula = formula(20, "0", insumo(5, "Harina", "kg", "2", "10"));
         when(formulaRepository.findByProductoId(1)).thenReturn(Optional.of(formula));
 
-        ExplosionMaterialesResponse respuesta = explosionar(1, new BigDecimal("40"));
+        ExplosionMaterialesResponse respuesta = service.explosionar(1, new BigDecimal("40"));
 
         InsumoExplosion harina = respuesta.getInsumos().get(0);
         assertEquals(0, new BigDecimal("4.000").compareTo(harina.getCantidadFormula()));
@@ -70,7 +61,7 @@ class ExplosionMaterialesServiceTest {
         Formula formula = formula(20, "10", insumo(5, "Harina", "kg", "2", "10"));
         when(formulaRepository.findByProductoId(1)).thenReturn(Optional.of(formula));
 
-        ExplosionMaterialesResponse respuesta = explosionar(1, new BigDecimal("20"));
+        ExplosionMaterialesResponse respuesta = service.explosionar(1, new BigDecimal("20"));
 
         InsumoExplosion harina = respuesta.getInsumos().get(0);
         assertEquals(0, new BigDecimal("2.000").compareTo(harina.getCantidadFormula()));
@@ -84,7 +75,7 @@ class ExplosionMaterialesServiceTest {
         Formula formula = formula(3, "0", insumo(5, "Harina", "kg", "1", "10"));
         when(formulaRepository.findByProductoId(1)).thenReturn(Optional.of(formula));
 
-        ExplosionMaterialesResponse respuesta = explosionar(1, new BigDecimal("1"));
+        ExplosionMaterialesResponse respuesta = service.explosionar(1, new BigDecimal("1"));
 
         assertEquals(0, new BigDecimal("0.334").compareTo(respuesta.getInsumos().get(0).getCantidadRequerida()));
     }
@@ -95,7 +86,7 @@ class ExplosionMaterialesServiceTest {
         Formula formula = formula(3, "0", insumo(5, "Harina", "kg", "3", "10"));
         when(formulaRepository.findByProductoId(1)).thenReturn(Optional.of(formula));
 
-        ExplosionMaterialesResponse respuesta = explosionar(1, new BigDecimal("1"));
+        ExplosionMaterialesResponse respuesta = service.explosionar(1, new BigDecimal("1"));
 
         assertEquals(0, new BigDecimal("1.000").compareTo(respuesta.getInsumos().get(0).getCantidadRequerida()));
     }
@@ -106,7 +97,7 @@ class ExplosionMaterialesServiceTest {
         Formula formula = formula(3, "0", insumo(5, "Harina", "kg", "3", "10"));
         when(formulaRepository.findByProductoId(1)).thenReturn(Optional.of(formula));
 
-        ExplosionMaterialesResponse respuesta = explosionar(1, new BigDecimal("2"));
+        ExplosionMaterialesResponse respuesta = service.explosionar(1, new BigDecimal("2"));
 
         assertEquals(new BigDecimal("2.000"), respuesta.getInsumos().get(0).getCantidadRequerida());
     }
@@ -117,7 +108,7 @@ class ExplosionMaterialesServiceTest {
         Formula formula = formula(3, "10", insumo(5, "Harina", "kg", "1", "10"));
         when(formulaRepository.findByProductoId(1)).thenReturn(Optional.of(formula));
 
-        ExplosionMaterialesResponse respuesta = explosionar(1, BigDecimal.ONE);
+        ExplosionMaterialesResponse respuesta = service.explosionar(1, BigDecimal.ONE);
 
         assertEquals(new BigDecimal("0.367"), respuesta.getInsumos().get(0).getCantidadRequerida());
         assertEquals(new BigDecimal("1.100"),
@@ -132,7 +123,7 @@ class ExplosionMaterialesServiceTest {
                 insumo(6, "Azucar", "kg", "1", "0.5"));
         when(formulaRepository.findByProductoId(1)).thenReturn(Optional.of(formula));
 
-        ExplosionMaterialesResponse respuesta = explosionar(1, new BigDecimal("20"));
+        ExplosionMaterialesResponse respuesta = service.explosionar(1, new BigDecimal("20"));
 
         InsumoExplosion harina = respuesta.getInsumos().get(0);
         InsumoExplosion azucar = respuesta.getInsumos().get(1);
@@ -149,11 +140,11 @@ class ExplosionMaterialesServiceTest {
         Formula formula = formula(20, "0", insumo(5, "Harina", "kg", "2", "10"));
         when(formulaRepository.findByProductoId(1)).thenReturn(Optional.of(formula));
 
-        assertTrue(explosionar(1, new BigDecimal("20")).isAlcanza());
+        assertTrue(service.explosionar(1, new BigDecimal("20")).isAlcanza());
     }
 
     @Test
-    @DisplayName("Un insumo sin inventario en la sucursal tiene existencia 0 y no alcanza")
+    @DisplayName("Un insumo sin inventario tiene existencia 0 y no alcanza")
     void insumoSinInventario() {
         MateriaPrima sinInventario = MateriaPrima.builder().id(7).nombre("Sal").unidadMedida("kg").build();
         Formula formula = formula(20, "0");
@@ -161,7 +152,7 @@ class ExplosionMaterialesServiceTest {
                 .materiaPrima(sinInventario).cantidad(new BigDecimal("1")).unidadMedida("kg").build());
         when(formulaRepository.findByProductoId(1)).thenReturn(Optional.of(formula));
 
-        ExplosionMaterialesResponse respuesta = explosionar(1, new BigDecimal("20"));
+        ExplosionMaterialesResponse respuesta = service.explosionar(1, new BigDecimal("20"));
 
         InsumoExplosion sal = respuesta.getInsumos().get(0);
         assertEquals(0, BigDecimal.ZERO.compareTo(sal.getExistencia()));
@@ -175,7 +166,7 @@ class ExplosionMaterialesServiceTest {
         when(formulaRepository.findByProductoId(9)).thenReturn(Optional.empty());
 
         assertThrows(RecursoNoEncontradoException.class,
-                () -> explosionar(9, new BigDecimal("10")));
+                () -> service.explosionar(9, new BigDecimal("10")));
     }
 
     @Test
@@ -186,19 +177,14 @@ class ExplosionMaterialesServiceTest {
         when(formulaRepository.findByProductoId(1)).thenReturn(Optional.of(formula));
 
         assertThrows(RecursoNoEncontradoException.class,
-                () -> explosionar(1, new BigDecimal("10")));
+                () -> service.explosionar(1, new BigDecimal("10")));
     }
 
     @Test
     @DisplayName("Una cantidad cero se rechaza con 400")
     void cantidadCero() {
         assertThrows(SolicitudInvalidaException.class,
-                () -> explosionar(1, BigDecimal.ZERO));
-    }
-
-    /** La existencia que se compara es la de la sucursal donde se produce. */
-    private ExplosionMaterialesResponse explosionar(Integer productoId, BigDecimal cantidad) {
-        return service.explosionar(productoId, cantidad, SUCURSAL);
+                () -> service.explosionar(1, BigDecimal.ZERO));
     }
 
     private Formula formula(int rendimiento, String merma, FormulaDetalle... detalles) {
@@ -214,8 +200,8 @@ class ExplosionMaterialesServiceTest {
 
     private FormulaDetalle insumo(Integer id, String nombre, String unidad, String cantidad, String existencia) {
         MateriaPrima materia = MateriaPrima.builder().id(id).nombre(nombre).unidadMedida(unidad).build();
-        lenient().when(inventarioSucursalService.existenciaMateria(id, SUCURSAL))
-                .thenReturn(new BigDecimal(existencia));
+        materia.setInventario(InventarioMateriaPrima.builder().id(id * 10).materiaPrima(materia)
+                .cantidad(new BigDecimal(existencia)).build());
         return FormulaDetalle.builder().materiaPrima(materia)
                 .cantidad(new BigDecimal(cantidad)).unidadMedida(unidad).build();
     }

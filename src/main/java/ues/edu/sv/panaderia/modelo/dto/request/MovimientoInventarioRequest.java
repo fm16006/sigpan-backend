@@ -17,16 +17,8 @@ import java.math.BigDecimal;
 @Builder
 public class MovimientoInventarioRequest {
 
-    /**
-     * Inventario a mover. Alternativa: indicar {@code materiaPrimaId} (y opcionalmente {@code sucursalId}),
-     * y el inventario de esa sucursal se abre si todavia no existe.
-     */
+    @NotNull(message = "El inventario es obligatorio")
     private Integer inventarioId;
-
-    private Integer materiaPrimaId;
-
-    /** Sucursal del movimiento cuando se indica {@code materiaPrimaId}; por defecto la del usuario. */
-    private Integer sucursalId;
 
     @NotBlank(message = "El tipo es obligatorio")
     private String tipo;

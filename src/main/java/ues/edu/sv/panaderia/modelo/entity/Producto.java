@@ -7,7 +7,6 @@ import ues.edu.sv.panaderia.config.TipoProducto;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
 
 @Entity
@@ -55,22 +54,8 @@ public class Producto {
     @Builder.Default
     private List<Formula> formulas = new ArrayList<>();
 
-    /** Existencias de este producto, una por sucursal. */
-    @OneToMany(mappedBy = "producto", fetch = FetchType.LAZY)
-    @Builder.Default
-    private List<InventarioProducto> inventarios = new ArrayList<>();
-
-    /**
-     * Inventario de la sucursal mas antigua (la principal). Solo para codigo anterior a HU-61;
-     * el codigo nuevo debe pedir el inventario de una sucursal concreta a InventarioSucursalService.
-     */
-    @Deprecated
-    public InventarioProducto getInventario() {
-        return inventarios.stream()
-                .filter(i -> i.getSucursal() != null)
-                .min(Comparator.comparing(i -> i.getSucursal().getId()))
-                .orElse(null);
-    }
+    @OneToOne(mappedBy = "producto", fetch = FetchType.LAZY)
+    private InventarioProducto inventario;
 
     @Column(name = "stock_minimo", nullable = false)
     private Integer stockMinimo;

@@ -10,10 +10,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
-import ues.edu.sv.panaderia.service.InventarioSucursalService;
 import ues.edu.sv.panaderia.modelo.dto.request.MateriaPrimaRequest;
 import ues.edu.sv.panaderia.modelo.dto.response.MateriaPrimaResponse;
 import ues.edu.sv.panaderia.service.MateriaPrimaService;
@@ -30,7 +27,6 @@ import java.util.List;
 public class MateriaPrimaController {
 
     private final MateriaPrimaService materiaPrimaService;
-    private final InventarioSucursalService inventarioSucursalService;
 
     @Operation(
             summary = "Crear materia prima",
@@ -90,22 +86,17 @@ public class MateriaPrimaController {
 
     @Operation(
             summary = "Listar materias primas con stock bajo",
-            description = "Obtiene las materias primas cuyo inventario se encuentra por debajo del stock mínimo en la sucursal del usuario (?sucursalId=N otra sucursal, ?todas=true la suma de todas)"
+            description = "Obtiene las materias primas cuyo inventario se encuentra por debajo del stock mínimo"
     )
     @ApiResponse(
             responseCode = "200",
             description = "Materias primas con stock bajo obtenidas correctamente"
     )
     @GetMapping("/stock-bajo")
-    public ResponseEntity<List<MateriaPrimaResponse>> listarStockBajo(
-            @RequestParam(required = false) Integer sucursalId,
-            @RequestParam(defaultValue = "false") boolean todas,
-            @AuthenticationPrincipal Jwt jwt
-    ) {
+    public ResponseEntity<List<MateriaPrimaResponse>> listarStockBajo() {
 
         return ResponseEntity.ok(
-                materiaPrimaService.listarStockBajo(inventarioSucursalService.alcance(
-                        sucursalId, todas, InventarioSucursalService.usuarioDe(jwt)))
+                materiaPrimaService.listarStockBajo()
         );
     }
 

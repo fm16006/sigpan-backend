@@ -10,6 +10,7 @@ import ues.edu.sv.panaderia.modelo.dto.response.CostoUnitarioResponse;
 import ues.edu.sv.panaderia.modelo.dto.response.CostoUnitarioResponse.InsumoCosto;
 import ues.edu.sv.panaderia.modelo.entity.Formula;
 import ues.edu.sv.panaderia.modelo.entity.FormulaDetalle;
+import ues.edu.sv.panaderia.modelo.entity.InventarioMateriaPrima;
 import ues.edu.sv.panaderia.modelo.entity.MateriaPrima;
 import ues.edu.sv.panaderia.modelo.entity.MovimientoInventario;
 import ues.edu.sv.panaderia.repository.FormulaRepository;
@@ -42,15 +43,6 @@ public class CostoFormulaService {
 
     public CostoUnitarioResponse calcular(Formula formula) {
 
-        return calcular(formula, null);
-    }
-
-    /**
-     * Costo de la formula con el costo vigente de cada insumo en la sucursal indicada; si el insumo
-     * aun no tiene movimientos ahi (o {@code sucursalId} es null) se usa su ultimo costo en cualquier sucursal.
-     */
-    public CostoUnitarioResponse calcular(Formula formula, Integer sucursalId) {
-
         if (formula.getCantidadProduccion() == null || formula.getCantidadProduccion().signum() <= 0) {
             throw new SolicitudInvalidaException(
                     "La cantidad producida de la fórmula '" + formula.getNombre() + "' debe ser mayor que cero");
@@ -62,7 +54,7 @@ public class CostoFormulaService {
         for (FormulaDetalle detalle : formula.getDetalles()) {
 
             MateriaPrima materia = detalle.getMateriaPrima();
-            BigDecimal costoVigente = costoVigente(materia, sucursalId);
+            BigDecimal costoVigente = costoVigente(materia);
             BigDecimal subtotal = detalle.getCantidad().multiply(costoVigente);
             costoTotal = costoTotal.add(subtotal);
 
@@ -87,20 +79,15 @@ public class CostoFormulaService {
                 .build();
     }
 
-    private BigDecimal costoVigente(MateriaPrima materia, Integer sucursalId) {
+    private BigDecimal costoVigente(MateriaPrima materia) {
 
-        if (sucursalId != null) {
-            var enSucursal = movimientoInventarioRepository
-                    .findLastMovimientoByMateriaPrimaIdAndSucursalId(materia.getId(), sucursalId, PageRequest.of(0, 1))
-                    .stream()
-                    .findFirst();
-            if (enSucursal.isPresent()) {
-                return enSucursal.get().getCostoFinal();
-            }
+        InventarioMateriaPrima inventario = materia.getInventario();
+        if (inventario == null) {
+            return BigDecimal.ZERO;
         }
 
         return movimientoInventarioRepository
-                .findLastMovimientoByMateriaPrimaId(materia.getId(), PageRequest.of(0, 1))
+                .findLastMovimientoByInventarioId(inventario.getId(), PageRequest.of(0, 1))
                 .stream()
                 .findFirst()
                 .map(MovimientoInventario::getCostoFinal)

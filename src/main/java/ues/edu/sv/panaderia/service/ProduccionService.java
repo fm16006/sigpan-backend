@@ -51,20 +51,9 @@ public class ProduccionService {
     private final ObjectMapper objectMapper;
     private final CostoFormulaService costoFormulaService;
     private final ExplosionMaterialesService explosionMaterialesService;
-    private final InventarioSucursalService inventarioSucursalService;
 
     @Transactional
     public ProduccionResponse crear(ProduccionRequest request) throws JsonProcessingException {
-
-        return crear(request, null);
-    }
-
-    /**
-     * Registra la orden en la sucursal pedida; si no se indica, en la del usuario que la registra
-     * (o en la principal).
-     */
-    @Transactional
-    public ProduccionResponse crear(ProduccionRequest request, Integer usuarioId) throws JsonProcessingException {
 
         if (request.getCantidad() == null ||
                 request.getCantidad() <= 0) {
@@ -95,17 +84,11 @@ public class ProduccionService {
                             + producto.getNombre() + "'");
         }
 
-        Sucursal sucursal = inventarioSucursalService.sucursalDe(request.getSucursalId(), usuarioId);
-        if (!Boolean.TRUE.equals(sucursal.getActivo())) {
-            throw new SolicitudInvalidaException("La sucursal " + sucursal.getNombre() + " está desactivada");
-        }
-
         Produccion produccion =
                 produccionMapper.toEntity(
                         request,
                         producto,
-                        formula,
-                        sucursal
+                        formula
                 );
         produccion.setEstado(ProducionEstado.PENDIENTE.name());
 
@@ -208,20 +191,22 @@ public class ProduccionService {
         Formula formula = produccion.getFormula();
         BigDecimal lotes = BigDecimal.valueOf(produccion.getCantidad());
 
-        Sucursal sucursal = produccion.getSucursal();
-        InventarioProducto inventarioProducto =
-                inventarioSucursalService.productoEn(produccion.getProducto(), sucursal);
+        InventarioProducto inventarioProducto = produccion.getProducto().getInventario();
+        if (inventarioProducto == null) {
+            throw new SolicitudInvalidaException(
+                    "El producto '" + produccion.getProducto().getNombre() + "' no tiene inventario");
+        }
 
         List<ExplosionMaterialesService.InsumoRequerido> requeridos =
                 explosionMaterialesService.calcular(formula, lotes);
 
-        verificarFactibilidad(formula, requeridos, sucursal);
+        verificarFactibilidad(formula, requeridos);
 
-        BigDecimal costoUnitario = costoFormulaService.calcular(formula, sucursal.getId()).getCostoUnitario();
+        BigDecimal costoUnitario = costoFormulaService.calcular(formula).getCostoUnitario();
 
         for (ExplosionMaterialesService.InsumoRequerido requerido : requeridos) {
             MovimientoInventarioRequest salida = new MovimientoInventarioRequest();
-            salida.setInventarioId(inventarioSucursalService.materiaEn(requerido.materiaPrima(), sucursal).getId());
+            salida.setInventarioId(requerido.materiaPrima().getInventario().getId());
             salida.setTipo(TipoMoviento.SALIDA.name());
             salida.setCantidad(requerido.cantidadRequerida());
             salida.setMotivo("Produccion #" + produccion.getId() + " de " + produccion.getProducto().getNombre());
@@ -245,8 +230,7 @@ public class ProduccionService {
 
     private void verificarFactibilidad(
             Formula formula,
-            List<ExplosionMaterialesService.InsumoRequerido> requeridos,
-            Sucursal sucursal
+            List<ExplosionMaterialesService.InsumoRequerido> requeridos
     ) {
 
         if (formula.getDetalles().isEmpty()) {
@@ -259,10 +243,13 @@ public class ProduccionService {
         for (ExplosionMaterialesService.InsumoRequerido insumo : requeridos) {
             MateriaPrima materia = insumo.materiaPrima();
             BigDecimal requerido = insumo.cantidadRequerida();
-            BigDecimal disponible =
-                    inventarioSucursalService.existenciaMateria(materia.getId(), sucursal.getId());
+            BigDecimal disponible = materia.getInventario() == null
+                    ? BigDecimal.ZERO
+                    : materia.getInventario().getCantidad();
 
-            if (disponible.compareTo(requerido) < 0) {
+            if (materia.getInventario() == null) {
+                faltantes.add(materia.getNombre() + " (sin inventario)");
+            } else if (disponible.compareTo(requerido) < 0) {
                 faltantes.add(materia.getNombre() + " (faltan "
                         + requerido.subtract(disponible).stripTrailingZeros().toPlainString()
                         + " " + materia.getUnidadMedida() + ")");
@@ -271,7 +258,7 @@ public class ProduccionService {
 
         if (!faltantes.isEmpty()) {
             throw new SolicitudInvalidaException(
-                    "Insumos insuficientes en " + sucursal.getNombre() + ": " + String.join(", ", faltantes));
+                    "Insumos insuficientes: " + String.join(", ", faltantes));
         }
     }
 

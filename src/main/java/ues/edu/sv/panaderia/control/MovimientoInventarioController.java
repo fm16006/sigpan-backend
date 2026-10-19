@@ -11,9 +11,6 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.security.oauth2.jwt.Jwt;
-import ues.edu.sv.panaderia.service.InventarioSucursalService;
 import ues.edu.sv.panaderia.modelo.dto.request.MovimientoInventarioRequest;
 import ues.edu.sv.panaderia.modelo.dto.request.MovimientoProductoRequest;
 import ues.edu.sv.panaderia.modelo.dto.response.MovimientoInventarioResponse;
@@ -32,7 +29,6 @@ import java.util.List;
 public class MovimientoInventarioController {
 
     private final MovimientoInventarioService movimientoService;
-    private final InventarioSucursalService inventarioSucursalService;
 
     @Operation(
             summary = "Registrar movimiento de inventario",
@@ -54,14 +50,8 @@ public class MovimientoInventarioController {
     })
     @PostMapping("/materia-prima")
     public ResponseEntity<MovimientoInventarioResponse> crear(
-            @Valid @RequestBody MovimientoInventarioRequest request,
-            @AuthenticationPrincipal Jwt jwt
+            @Valid @RequestBody MovimientoInventarioRequest request
     ) throws JsonProcessingException {
-
-        if (request.getInventarioId() == null && request.getSucursalId() == null) {
-            request.setSucursalId(inventarioSucursalService
-                    .sucursalDe(null, InventarioSucursalService.usuarioDe(jwt)).getId());
-        }
 
         return ResponseEntity
                 .status(HttpStatus.CREATED)
@@ -77,14 +67,10 @@ public class MovimientoInventarioController {
             description = "Movimientos obtenidos correctamente"
     )
     @GetMapping("/materia-prima")
-    public ResponseEntity<List<MovimientoInventarioResponse>> listar(
-            @RequestParam(required = false) Integer sucursalId,
-            @RequestParam(defaultValue = "false") boolean todas,
-            @AuthenticationPrincipal Jwt jwt
-    ) {
+    public ResponseEntity<List<MovimientoInventarioResponse>> listar() {
 
         return ResponseEntity.ok(
-                movimientoService.listar(alcance(sucursalId, todas, jwt))
+                movimientoService.listar()
         );
     }
 
@@ -106,16 +92,12 @@ public class MovimientoInventarioController {
 
     @GetMapping("/materia-prima/{materiaPrimaId}")
     public ResponseEntity<List<MovimientoInventarioResponse>> listarPorInventario(
-            @PathVariable Integer materiaPrimaId,
-            @RequestParam(required = false) Integer sucursalId,
-            @RequestParam(defaultValue = "false") boolean todas,
-            @AuthenticationPrincipal Jwt jwt
+            @PathVariable Integer materiaPrimaId
     ) {
 
         return ResponseEntity.ok(
                 movimientoService.listarPorMateriaPrima(
-                        materiaPrimaId,
-                        alcance(sucursalId, todas, jwt)
+                        materiaPrimaId
                 )
         );
     }
@@ -139,14 +121,11 @@ public class MovimientoInventarioController {
     })
     @GetMapping("/materia-prima/tipo/{tipo}")
     public ResponseEntity<List<MovimientoInventarioResponse>> listarPorTipo(
-            @PathVariable String tipo,
-            @RequestParam(required = false) Integer sucursalId,
-            @RequestParam(defaultValue = "false") boolean todas,
-            @AuthenticationPrincipal Jwt jwt
+            @PathVariable String tipo
     ) {
 
         return ResponseEntity.ok(
-                movimientoService.listarPorTipo(tipo, alcance(sucursalId, todas, jwt))
+                movimientoService.listarPorTipo(tipo)
         );
     }
 
@@ -171,14 +150,8 @@ public class MovimientoInventarioController {
     })
     @PostMapping("/producto")
     public ResponseEntity<MovimientoProductoResponse> crear(
-            @Valid @RequestBody MovimientoProductoRequest request,
-            @AuthenticationPrincipal Jwt jwt
+            @Valid @RequestBody MovimientoProductoRequest request
     ) throws JsonProcessingException {
-
-        if (request.getInventarioId() == null && request.getSucursalId() == null) {
-            request.setSucursalId(inventarioSucursalService
-                    .sucursalDe(null, InventarioSucursalService.usuarioDe(jwt)).getId());
-        }
 
         return ResponseEntity
                 .status(HttpStatus.CREATED)
@@ -196,14 +169,10 @@ public class MovimientoInventarioController {
             description = "Movimientos obtenidos correctamente"
     )
     @GetMapping("/producto")
-    public ResponseEntity<List<MovimientoProductoResponse>> listarProductos(
-            @RequestParam(required = false) Integer sucursalId,
-            @RequestParam(defaultValue = "false") boolean todas,
-            @AuthenticationPrincipal Jwt jwt
-    ) {
+    public ResponseEntity<List<MovimientoProductoResponse>> listarProductos() {
 
         return ResponseEntity.ok(
-                movimientoService.listarProductos(alcance(sucursalId, todas, jwt))
+                movimientoService.listarProductos()
         );
     }
 
@@ -227,14 +196,11 @@ public class MovimientoInventarioController {
     })
     @GetMapping("/producto/tipo/{tipo}")
     public ResponseEntity<List<MovimientoProductoResponse>> listarPorTipoProducto(
-            @PathVariable String tipo,
-            @RequestParam(required = false) Integer sucursalId,
-            @RequestParam(defaultValue = "false") boolean todas,
-            @AuthenticationPrincipal Jwt jwt
+            @PathVariable String tipo
     ) {
 
         return ResponseEntity.ok(
-                movimientoService.listarPorTipoProducto(tipo, alcance(sucursalId, todas, jwt))
+                movimientoService.listarPorTipoProducto(tipo)
         );
     }
 
@@ -255,20 +221,11 @@ public class MovimientoInventarioController {
     })
     @GetMapping("/producto/{productoId}")
     public ResponseEntity<List<MovimientoProductoResponse>> buscarPorIdProducto(
-            @PathVariable Integer productoId,
-            @RequestParam(required = false) Integer sucursalId,
-            @RequestParam(defaultValue = "false") boolean todas,
-            @AuthenticationPrincipal Jwt jwt
+            @PathVariable Integer productoId
     ) {
 
         return ResponseEntity.ok(
-                movimientoService.buscarPorIdProducto(productoId, alcance(sucursalId, todas, jwt))
+                movimientoService.buscarPorIdProducto(productoId)
         );
-    }
-
-    /** Sin parametros: la sucursal del usuario; con {@code todas=true}, el kardex de todas las sucursales. */
-    private Integer alcance(Integer sucursalId, boolean todas, Jwt jwt) {
-
-        return inventarioSucursalService.alcance(sucursalId, todas, InventarioSucursalService.usuarioDe(jwt));
     }
 }
