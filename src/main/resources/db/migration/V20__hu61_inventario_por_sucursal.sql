@@ -2,11 +2,50 @@
 -- Todo el inventario, los movimientos y las producciones que ya existen pertenecen a "Principal" (PRI).
 -- El total del negocio es la suma de las existencias de cada sucursal.
 
+-- En producción el esquema original lo creó Hibernate (baseline de Flyway en V1), así que las
+-- restricciones únicas del inventario tienen nombres generados y no los de V1. Se eliminan por
+-- columna, sin depender del nombre: restricciones UNIQUE y también índices únicos sueltos.
+CREATE OR REPLACE FUNCTION pg_temp.quitar_unicos_de_columna(tabla text, columna text) RETURNS void AS $$
+DECLARE
+    r record;
+BEGIN
+    FOR r IN
+        SELECT con.conname
+        FROM pg_constraint con
+        JOIN pg_class rel ON rel.oid = con.conrelid
+        JOIN pg_attribute att ON att.attrelid = rel.oid AND att.attname = columna
+        WHERE rel.relname = tabla
+          AND rel.relnamespace = 'public'::regnamespace
+          AND con.contype = 'u'
+          AND con.conkey = ARRAY[att.attnum]
+    LOOP
+        EXECUTE format('ALTER TABLE %I DROP CONSTRAINT %I', tabla, r.conname);
+    END LOOP;
+
+    FOR r IN
+        SELECT idx.relname AS indice
+        FROM pg_index i
+        JOIN pg_class rel ON rel.oid = i.indrelid
+        JOIN pg_class idx ON idx.oid = i.indexrelid
+        JOIN pg_attribute att ON att.attrelid = rel.oid AND att.attname = columna
+        WHERE rel.relname = tabla
+          AND rel.relnamespace = 'public'::regnamespace
+          AND i.indisunique
+          AND NOT i.indisprimary
+          AND i.indnatts = 1
+          AND i.indkey[0] = att.attnum
+          AND NOT EXISTS (SELECT 1 FROM pg_constraint c WHERE c.conindid = i.indexrelid)
+    LOOP
+        EXECUTE format('DROP INDEX %I', r.indice);
+    END LOOP;
+END;
+$$ LANGUAGE plpgsql;
+
 -- Existencias de materia prima: una fila por (materia prima, sucursal).
 ALTER TABLE inventario_materia_prima ADD COLUMN sucursal_id INTEGER REFERENCES sucursales (id);
 UPDATE inventario_materia_prima SET sucursal_id = (SELECT id FROM sucursales WHERE codigo = 'PRI');
 ALTER TABLE inventario_materia_prima ALTER COLUMN sucursal_id SET NOT NULL;
-ALTER TABLE inventario_materia_prima DROP CONSTRAINT uk_inventario_materia_prima;
+SELECT pg_temp.quitar_unicos_de_columna('inventario_materia_prima', 'materia_prima_id');
 ALTER TABLE inventario_materia_prima
     ADD CONSTRAINT uk_inventario_materia_prima_sucursal UNIQUE (materia_prima_id, sucursal_id);
 CREATE INDEX idx_inventario_materia_prima_sucursal ON inventario_materia_prima (sucursal_id);
@@ -15,7 +54,7 @@ CREATE INDEX idx_inventario_materia_prima_sucursal ON inventario_materia_prima (
 ALTER TABLE inventario_producto ADD COLUMN sucursal_id INTEGER REFERENCES sucursales (id);
 UPDATE inventario_producto SET sucursal_id = (SELECT id FROM sucursales WHERE codigo = 'PRI');
 ALTER TABLE inventario_producto ALTER COLUMN sucursal_id SET NOT NULL;
-ALTER TABLE inventario_producto DROP CONSTRAINT uk_inventario_producto;
+SELECT pg_temp.quitar_unicos_de_columna('inventario_producto', 'producto_id');
 ALTER TABLE inventario_producto
     ADD CONSTRAINT uk_inventario_producto_sucursal UNIQUE (producto_id, sucursal_id);
 CREATE INDEX idx_inventario_producto_sucursal ON inventario_producto (sucursal_id);
