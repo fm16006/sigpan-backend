@@ -25,6 +25,9 @@ public class ProduccionRequest {
     @Positive(message = "La cantidad debe ser mayor que cero")
     private Integer cantidad;
 
+    /** Sucursal donde se produce; si se omite, la del usuario que registra (o la principal). */
+    private Integer sucursalId;
+
     private String comentario;
 
     @NotNull(message = "La fecha planificada es obligatoria")

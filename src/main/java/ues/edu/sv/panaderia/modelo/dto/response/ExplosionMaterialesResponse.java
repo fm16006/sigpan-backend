@@ -32,6 +32,9 @@ public class ExplosionMaterialesResponse {
 
     private BigDecimal porcentajeMerma;
 
+    /** Sucursal cuya existencia se uso para comparar los insumos. */
+    private Integer sucursalId;
+
     private List<InsumoExplosion> insumos;
 
     /** true si todos los insumos alcanzan. */
