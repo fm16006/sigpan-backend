@@ -61,7 +61,35 @@ public class Venta {
     @Builder.Default
     private BigDecimal descuento = BigDecimal.ZERO;
 
+    /** Total a pagar. Ya incluye el IVA, vaya o no incluido en los precios. */
     @Column(nullable = false, precision = 10, scale = 2)
     @Builder.Default
     private BigDecimal total = BigDecimal.ZERO;
+
+    /** Configuracion del IVA con la que se calculo esta venta; no cambia aunque la empresa la modifique. */
+    @Column(name = "aplica_iva", nullable = false)
+    @Builder.Default
+    private Boolean aplicaIva = true;
+
+    @Column(name = "iva_incluido", nullable = false)
+    @Builder.Default
+    private Boolean ivaIncluido = true;
+
+    @Column(name = "tasa_iva_aplicada", nullable = false, precision = 5, scale = 2)
+    @Builder.Default
+    private BigDecimal tasaIvaAplicada = new BigDecimal("13.00");
+
+    /** Ventas gravadas sin IVA. */
+    @Column(name = "ventas_gravadas", nullable = false, precision = 10, scale = 2)
+    @Builder.Default
+    private BigDecimal ventasGravadas = BigDecimal.ZERO;
+
+    /** Ventas exentas o no sujetas. */
+    @Column(name = "ventas_exentas", nullable = false, precision = 10, scale = 2)
+    @Builder.Default
+    private BigDecimal ventasExentas = BigDecimal.ZERO;
+
+    @Column(nullable = false, precision = 10, scale = 2)
+    @Builder.Default
+    private BigDecimal iva = BigDecimal.ZERO;
 }

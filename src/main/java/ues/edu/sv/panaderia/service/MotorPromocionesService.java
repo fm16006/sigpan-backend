@@ -76,6 +76,7 @@ public class MotorPromocionesService {
         }
 
         Map<Integer, BigDecimal> precios = new LinkedHashMap<>();
+        Set<Integer> exentos = new java.util.HashSet<>();
         for (Integer productoId : cantidades.keySet()) {
             Producto producto = productoRepository.findById(productoId)
                     .orElseThrow(() -> new RecursoNoEncontradoException("El producto " + productoId + " no existe."));
@@ -84,9 +85,15 @@ public class MotorPromocionesService {
                         "El producto '" + producto.getNombre() + "' no esta disponible.");
             }
             precios.put(productoId, producto.getPrecio());
+            if (Boolean.TRUE.equals(producto.getExentoIva())) {
+                exentos.add(productoId);
+            }
         }
 
-        return calcular(cantidades, precios, cargarReglas(), LocalDate.now(reloj));
+        CotizacionResponse cotizacion = calcular(cantidades, precios, cargarReglas(), LocalDate.now(reloj));
+        // El motor no sabe de impuestos; solo marca las lineas exentas para que el IVA se calcule aparte.
+        cotizacion.getLineas().forEach(l -> l.setExento(exentos.contains(l.getProductoId())));
+        return cotizacion;
     }
 
     private Reglas cargarReglas() {
@@ -225,6 +232,7 @@ public class MotorPromocionesService {
                     .descuento(descuento)
                     .total(bruto.subtract(descuento))
                     .regla(aporte == null ? null : aporte.regla())
+                    .exento(false)
                     .build());
         }
 

@@ -59,6 +59,9 @@ public class ProductoResponse {
 
     private TipoProducto tipo;
 
+    /** Exento de IVA: nunca se grava aunque la empresa aplique IVA. */
+    private Boolean exentoIva;
+
     /** Solo REVENTA: costo promedio ponderado de sus compras. Null para los elaborados. */
     private BigDecimal costoPromedio;
 }

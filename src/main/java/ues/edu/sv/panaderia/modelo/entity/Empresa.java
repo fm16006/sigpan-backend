@@ -3,6 +3,7 @@ package ues.edu.sv.panaderia.modelo.entity;
 import jakarta.persistence.*;
 import lombok.*;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 /** Datos legales y de contacto de la empresa. Tabla de una sola fila (id = 1). */
@@ -50,6 +51,21 @@ public class Empresa {
     /** Ruta del blob en Azure. Necesaria para poder borrarlo o reemplazarlo. */
     @Column(name = "logo_blob", length = 300)
     private String logoBlob;
+
+    /** Si la empresa cobra IVA. Si no, todo se vende como no sujeto/exento. */
+    @Column(name = "aplica_iva", nullable = false)
+    @Builder.Default
+    private Boolean aplicaIva = true;
+
+    /** Si el precio de los productos ya trae el IVA (true) o el IVA se suma al precio (false). */
+    @Column(name = "iva_incluido", nullable = false)
+    @Builder.Default
+    private Boolean ivaIncluido = true;
+
+    /** Tasa de IVA en porcentaje (13.00 = 13 %). */
+    @Column(name = "tasa_iva", nullable = false, precision = 5, scale = 2)
+    @Builder.Default
+    private BigDecimal tasaIva = new BigDecimal("13.00");
 
     @Column(name = "actualizado_en", nullable = false)
     private LocalDateTime actualizadoEn;

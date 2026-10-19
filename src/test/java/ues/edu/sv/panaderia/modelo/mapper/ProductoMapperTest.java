@@ -75,4 +75,30 @@ class ProductoMapperTest {
         return Producto.builder().id(1).nombre("Pan frances").precio(BigDecimal.ONE)
                 .categoria(Categoria.builder().id(1).nombre("Pan").build()).build();
     }
+
+    @Test
+    @DisplayName("exentoIva: false al crear si no viene, se conserva al actualizar si no viene y se puede cambiar")
+    void exentoIva() {
+        var categoria = Categoria.builder().id(1).nombre("Pan").build();
+        var request = ues.edu.sv.panaderia.modelo.dto.request.ProductoRequest.builder()
+                .codigo("P1").nombre("Pan").precio(BigDecimal.ONE).categoriaId(1).unidadVenta("unidad")
+                .especialidad(ues.edu.sv.panaderia.config.Especialidad.PAN_DULCE).build();
+
+        Producto creado = mapper.toEntity(request, categoria);
+        assertFalse(creado.getExentoIva());
+        assertFalse(mapper.toResponse(creado, BigDecimal.ONE, 1).getExentoIva());
+
+        request.setExentoIva(true);
+        mapper.updateEntity(creado, request, categoria);
+        assertTrue(creado.getExentoIva());
+        assertTrue(mapper.toResponse(creado, BigDecimal.ONE, 1).getExentoIva());
+
+        request.setExentoIva(null);
+        mapper.updateEntity(creado, request, categoria);
+        assertTrue(creado.getExentoIva());
+
+        request.setExentoIva(false);
+        mapper.updateEntity(creado, request, categoria);
+        assertFalse(creado.getExentoIva());
+    }
 }

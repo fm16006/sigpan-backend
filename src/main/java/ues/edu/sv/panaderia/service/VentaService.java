@@ -13,6 +13,7 @@ import ues.edu.sv.panaderia.excepcion.AccesoDenegadoException;
 import ues.edu.sv.panaderia.excepcion.ConflictoException;
 import ues.edu.sv.panaderia.excepcion.RecursoNoEncontradoException;
 import ues.edu.sv.panaderia.excepcion.SolicitudInvalidaException;
+import ues.edu.sv.panaderia.excepcion.TotalCambioException;
 import ues.edu.sv.panaderia.modelo.dto.request.LineaVentaRequest;
 import ues.edu.sv.panaderia.modelo.dto.request.MovimientoProductoRequest;
 import ues.edu.sv.panaderia.modelo.dto.request.RegistroVentaRequest;
@@ -83,12 +84,13 @@ public class VentaService {
     private final SucursalRepository sucursalRepository;
     private final CajaRepository cajaRepository;
     private final InventarioSucursalService inventarioSucursalService;
+    private final CalculadoraIva calculadoraIva;
 
     /** Cotiza la canasta con el motor de promociones. No registra nada. */
     @Transactional(readOnly = true)
     public CotizacionResponse cotizar(RegistroVentaRequest request) {
 
-        return motorPromociones.cotizar(request.getLineas());
+        return calculadoraIva.aplicar(motorPromociones.cotizar(request.getLineas()));
     }
 
     @Transactional(readOnly = true)
@@ -425,7 +427,15 @@ public class VentaService {
                     "No hay existencia suficiente: " + String.join(", ", faltantes) + ".");
         }
 
-        CotizacionResponse cotizacion = motorPromociones.cotizar(request.getLineas());
+        // Se recalcula siempre con la configuracion vigente al confirmar: no se confia en un total cotizado antes.
+        CotizacionResponse cotizacion = calculadoraIva.aplicar(motorPromociones.cotizar(request.getLineas()));
+
+        if (request.getTotalEsperado() != null && request.getTotalEsperado().compareTo(cotizacion.getTotal()) != 0) {
+            throw new TotalCambioException("El total cambió de $" + request.getTotalEsperado().toPlainString()
+                    + " a $" + cotizacion.getTotal().toPlainString()
+                    + " (cambiaron los precios, las promociones o el IVA). Revisá el total y volvé a cobrar.");
+        }
+
         Map<Integer, LineaCotizadaResponse> cotizadas = cotizacion.getLineas().stream()
                 .collect(Collectors.toMap(LineaCotizadaResponse::getProductoId, Function.identity()));
 
@@ -435,6 +445,9 @@ public class VentaService {
                 .caja(caja)
                 .tipo(tipo)
                 .estado(estado)
+                .aplicaIva(cotizacion.getAplicaIva())
+                .ivaIncluido(cotizacion.getIvaIncluido())
+                .tasaIvaAplicada(cotizacion.getTasaIva())
                 .build());
 
         List<VentaDetalle> detalles = new ArrayList<>();
@@ -452,6 +465,7 @@ public class VentaService {
                     .descuento(cotizada.getDescuento())
                     .reglaAplicada(cotizada.getRegla())
                     .subtotal(cotizada.getSubtotal())
+                    .exento(Boolean.TRUE.equals(cotizada.getExento()))
                     .build());
 
             moverInventario(producto, venta.getSucursal(), TipoMoviento.SALIDA,
@@ -463,6 +477,9 @@ public class VentaService {
         venta.setSubtotal(cotizacion.getSubtotal());
         venta.setDescuento(cotizacion.getDescuento());
         venta.setTotal(cotizacion.getTotal());
+        venta.setVentasGravadas(cotizacion.getVentasGravadas());
+        venta.setVentasExentas(cotizacion.getVentasExentas());
+        venta.setIva(cotizacion.getIva());
 
         if (TIPO_EN_LINEA.equals(tipo)) {
             registrarHistorial(venta, estado);
