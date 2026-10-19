@@ -54,4 +54,10 @@ public class ProductoRequest {
 
     /** Opcional: al crear se asume ELABORADO; al actualizar, si falta se conserva el tipo actual. */
     private TipoProducto tipo;
+
+    /** Opcional: al crear se asume true; al actualizar, si falta se conserva el valor actual. */
+    private Boolean disponiblePos;
+
+    /** Opcional: al crear se asume true; al actualizar, si falta se conserva el valor actual. */
+    private Boolean disponibleTienda;
 }

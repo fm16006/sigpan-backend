@@ -7,10 +7,13 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import ues.edu.sv.panaderia.config.CanalVenta;
 import ues.edu.sv.panaderia.config.TipoEvento;
 import ues.edu.sv.panaderia.config.TipoProducto;
 import ues.edu.sv.panaderia.excepcion.AccesoDenegadoException;
 import ues.edu.sv.panaderia.excepcion.ConflictoException;
+import ues.edu.sv.panaderia.excepcion.SolicitudInvalidaException;
+import ues.edu.sv.panaderia.modelo.dto.request.CanalesProductoRequest;
 import ues.edu.sv.panaderia.modelo.dto.request.ProductoRequest;
 import ues.edu.sv.panaderia.modelo.dto.response.ProductoResponse;
 import ues.edu.sv.panaderia.modelo.entity.Categoria;
@@ -22,6 +25,7 @@ import ues.edu.sv.panaderia.repository.ProduccionRepository;
 import ues.edu.sv.panaderia.repository.ProductoRepository;
 
 import java.math.BigDecimal;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -123,12 +127,58 @@ public class ProductoService {
         return listarActivos(tipo, sucursalEnLinea());
     }
 
+    /** Catalogo activo de la tienda en linea: no incluye los productos con el canal deshabilitado. */
     @Transactional(readOnly = true)
     public List<ProductoResponse> listarActivos(TipoProducto tipo, Integer sucursalId) {
 
+        return listarActivos(tipo, sucursalId, CanalVenta.TIENDA);
+    }
+
+    /** Productos activos y habilitados en el canal indicado (null = TIENDA, el comportamiento publico). */
+    @Transactional(readOnly = true)
+    public List<ProductoResponse> listarActivos(TipoProducto tipo, Integer sucursalId, CanalVenta canal) {
+
+        CanalVenta canalEfectivo = canal == null ? CanalVenta.TIENDA : canal;
+
         return respuestas(productoRepository.findByActivoTrue().stream()
                 .filter(p -> tipo == null || p.getTipo() == tipo)
+                .filter(p -> habilitadoEn(p, canalEfectivo))
                 .toList(), sucursalId);
+    }
+
+    /**
+     * Habilita o deshabilita manualmente un producto en el punto de venta y/o la tienda en linea.
+     * Los canales omitidos no cambian. Queda en la bitacora con el valor anterior y el posterior.
+     */
+    @Transactional
+    public ProductoResponse actualizarCanales(Integer id, CanalesProductoRequest request)
+            throws JsonProcessingException {
+
+        if (request == null || (request.getDisponiblePos() == null && request.getDisponibleTienda() == null)) {
+            throw new SolicitudInvalidaException("Indica al menos un canal: disponiblePos o disponibleTienda.");
+        }
+
+        Producto producto = productoRepository.findById(id)
+                .orElseThrow(() -> new RecursoNoEncontradoException("El producto no existe"));
+
+        Map<String, Boolean> anterior = canales(producto);
+
+        if (request.getDisponiblePos() != null) {
+            producto.setDisponiblePos(request.getDisponiblePos());
+        }
+        if (request.getDisponibleTienda() != null) {
+            producto.setDisponibleTienda(request.getDisponibleTienda());
+        }
+
+        producto = productoRepository.save(producto);
+
+        Map<String, Boolean> posterior = canales(producto);
+        if (!anterior.equals(posterior)) {
+            logService.registrarCambio(TipoEvento.ACTUALIZACION_INFORMACION.name(),
+                    "Se cambiaron los canales de venta del producto " + producto.getNombre(),
+                    anterior, posterior);
+        }
+        return conCosto(producto);
     }
 
     @Transactional
@@ -225,6 +275,21 @@ public class ProductoService {
                     return respuesta;
                 })
                 .toList();
+    }
+
+    private static boolean habilitadoEn(Producto producto, CanalVenta canal) {
+
+        return canal == CanalVenta.POS
+                ? !Boolean.FALSE.equals(producto.getDisponiblePos())
+                : !Boolean.FALSE.equals(producto.getDisponibleTienda());
+    }
+
+    private static Map<String, Boolean> canales(Producto producto) {
+
+        Map<String, Boolean> canales = new LinkedHashMap<>();
+        canales.put("disponiblePos", !Boolean.FALSE.equals(producto.getDisponiblePos()));
+        canales.put("disponibleTienda", !Boolean.FALSE.equals(producto.getDisponibleTienda()));
+        return canales;
     }
 
     private static boolean precioCambio(BigDecimal anterior, BigDecimal nuevo) {

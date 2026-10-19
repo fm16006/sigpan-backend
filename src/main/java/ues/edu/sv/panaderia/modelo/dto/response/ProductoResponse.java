@@ -35,6 +35,12 @@ public class ProductoResponse {
 
     private String imagenUrl;
 
+    /** Interruptor manual del punto de venta. */
+    private Boolean disponiblePos;
+
+    /** Interruptor manual de la tienda en linea. */
+    private Boolean disponibleTienda;
+
     /** Existencia en la sucursal consultada (la tienda en linea por defecto) o la suma de todas. */
     private Integer disponible;
 

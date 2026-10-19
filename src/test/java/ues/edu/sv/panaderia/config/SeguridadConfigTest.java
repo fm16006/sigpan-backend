@@ -200,7 +200,21 @@ class SeguridadConfigTest {
             "CLIENTE,         GET,   /traslados,           403",
             "ANONIMO,         GET,   /traslados,           401",
             "ANONIMO,         POST,  /traslados,           401",
-            "ANONIMO,         GET,   /productos?sucursalId=2, 200"
+            "ANONIMO,         GET,   /productos?sucursalId=2, 200",
+            "ANONIMO,         PATCH, /productos/1/canales, 401",
+            "CLIENTE,         PATCH, /productos/1/canales, 403",
+            "CAJERO,          PATCH, /productos/1/canales, 403",
+            "BODEGUERO,       PATCH, /productos/1/canales, 403",
+            "DESPACHADOR,     PATCH, /productos/1/canales, 403",
+            "JEFE_PRODUCCION, PATCH, /productos/1/canales, 422",
+            "ADMINISTRADOR,   PATCH, /productos/1/canales, 422",
+            "ANONIMO,         GET,   /productos/activos,   200",
+            "CLIENTE,         GET,   /productos/activos,   200",
+            "ANONIMO,         GET,   /productos/activos?canal=POS, 403",
+            "CLIENTE,         GET,   /productos/activos?canal=POS, 403",
+            "CAJERO,          GET,   /productos/activos?canal=POS, 200",
+            "ADMINISTRADOR,   GET,   /productos/activos?canal=POS, 200",
+            "ANONIMO,         GET,   /productos/activos?canal=TIENDA, 200"
     })
     void matrizDePermisos(String rol, String metodo, String ruta, int esperado) throws Exception {
         mvc.perform(como(rol, metodo, ruta)).andExpect(status().is(esperado));
