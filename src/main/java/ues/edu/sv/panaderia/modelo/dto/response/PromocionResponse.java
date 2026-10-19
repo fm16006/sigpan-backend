@@ -30,6 +30,7 @@ public class PromocionResponse {
 
     private LocalDate fechaFin;
 
+    private Integer prioridad;
+
     private Boolean activo;
 }
-

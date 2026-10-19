@@ -51,7 +51,7 @@ public class LogController {
 
     public ResponseEntity<List<LogResponse>> listar(
             @RequestParam(defaultValue = "0") int init,
-            @RequestParam(defaultValue = "2147483647") int page,
+            @RequestParam(defaultValue = "50") int page,
             @RequestParam(required = false)
             @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
             LocalDate fechaDesde,

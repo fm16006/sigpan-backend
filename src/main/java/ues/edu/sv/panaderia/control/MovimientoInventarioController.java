@@ -55,7 +55,7 @@ public class MovimientoInventarioController {
 
         return ResponseEntity
                 .status(HttpStatus.CREATED)
-                .body(movimientoService.crear(request));
+                .body(movimientoService.registrarAjuste(request));
     }
 
     @Operation(
@@ -155,7 +155,7 @@ public class MovimientoInventarioController {
 
         return ResponseEntity
                 .status(HttpStatus.CREATED)
-                .body(movimientoService.crear(request));
+                .body(movimientoService.registrarAjuste(request));
     }
 
 

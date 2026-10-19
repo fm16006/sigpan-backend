@@ -31,7 +31,6 @@ public class EventoService {
     private final EventoRepository eventoRepository;
     private final UsuarioRepository usuarioRepository;
     private final EventoMapper eventoMapper;
-    private  final LogService logService;
 
     public EventoResponse crear(EventoRequest request) {
 
@@ -41,7 +40,6 @@ public class EventoService {
 
         Evento eventoGuardado = eventoRepository.save(evento);
 
-        logService.guardar(TipoEvento.ENVIO_CORREO.name(),"TEST",null);
         return eventoMapper.toResponse(eventoGuardado);
     }
 

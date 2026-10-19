@@ -22,7 +22,9 @@ import ues.edu.sv.panaderia.repository.TokenRefrescoRepository;
 import ues.edu.sv.panaderia.repository.TokenVerificacionRepository;
 import ues.edu.sv.panaderia.repository.UsuarioRepository;
 
+import java.time.Clock;
 import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.Map;
 import java.util.Optional;
 
@@ -72,7 +74,8 @@ class SesionServiceGoogleTest {
         service = new SesionService(usuarioRepository, tokenRefrescoRepository,
                 new UsuarioMapper(NoOpPasswordEncoder.getInstance()), NoOpPasswordEncoder.getInstance(),
                 jwtEncoder, new GeneradorToken(), propiedades, logService, verificadorGoogle,
-                rolRepository, new RegistroProperties(), tokenVerificacionRepository);
+                rolRepository, new RegistroProperties(), tokenVerificacionRepository,
+                Clock.fixed(Instant.parse("2026-10-18T15:00:00Z"), ZoneOffset.UTC));
 
         lenient().when(jwtEncoder.encode(any())).thenReturn(Jwt.withTokenValue("acceso")
                 .header("alg", "HS256").claim("sub", "1").issuedAt(Instant.now())

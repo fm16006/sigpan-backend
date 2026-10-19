@@ -14,6 +14,7 @@ import ues.edu.sv.panaderia.modelo.entity.Promocion;
 import ues.edu.sv.panaderia.modelo.mapper.PromocionMapper;
 import ues.edu.sv.panaderia.repository.PromocionRepository;
 
+import java.time.Clock;
 import java.time.LocalDate;
 import java.util.List;
 
@@ -25,6 +26,7 @@ public class PromocionService {
     private final PromocionMapper promocionMapper;
     private final LogService logService;
     private final ObjectMapper objectMapper;
+    private final Clock reloj;
 
     @Transactional
     public PromocionResponse crear(
@@ -62,7 +64,7 @@ public class PromocionService {
     @Transactional(readOnly = true)
     public List<PromocionResponse> listarVigentes() {
 
-        LocalDate hoy = LocalDate.now();
+        LocalDate hoy = LocalDate.now(reloj);
 
         return promocionRepository
                 .findByFechaInicioLessThanEqualAndFechaFinGreaterThanEqualAndActivoTrue(

@@ -26,4 +26,7 @@ public class VentaDetalleResponse {
     private BigDecimal descuento;
 
     private BigDecimal subtotal;
+
+    /** Regla del motor que originó el descuento (TIPO:ID), o null. */
+    private String reglaAplicada;
 }

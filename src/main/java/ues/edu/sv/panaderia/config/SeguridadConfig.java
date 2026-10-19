@@ -57,7 +57,8 @@ public class SeguridadConfig {
     private static final String[] RUTAS_CATALOGO = {
             "/productos", "/productos/**", "/categorias", "/categorias/**",
             "/promociones", "/promociones/**", "/promociones-productos", "/promociones-productos/**",
-            "/combos", "/combos/**", "/combos-detalles", "/combos-detalles/**"
+            "/combos", "/combos/**", "/combos-detalles", "/combos-detalles/**",
+            "/escalas-precio", "/escalas-precio/**"
     };
 
     private static final String[] RUTAS_INVENTARIO = {
@@ -112,6 +113,8 @@ public class SeguridadConfig {
                         .requestMatchers(HttpMethod.GET, "/ventas/mis-pedidos").authenticated()
                         .requestMatchers(HttpMethod.POST, "/ventas/mostrador")
                         .hasAnyRole(Roles.CAJERO, Roles.ADMINISTRADOR)
+                        .requestMatchers(HttpMethod.POST, "/ventas/cotizar")
+                        .hasAnyRole(Roles.CAJERO, Roles.CLIENTE, Roles.ADMINISTRADOR)
                         .requestMatchers(HttpMethod.GET, "/ventas/corte")
                         .hasAnyRole(Roles.CAJERO, Roles.ADMINISTRADOR)
                         .requestMatchers(HttpMethod.GET, "/ventas/pedidos")

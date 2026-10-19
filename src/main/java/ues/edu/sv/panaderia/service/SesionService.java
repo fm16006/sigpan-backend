@@ -17,6 +17,7 @@ import ues.edu.sv.panaderia.config.SeguridadConfig;
 import ues.edu.sv.panaderia.config.SeguridadProperties;
 import ues.edu.sv.panaderia.config.TipoEvento;
 import ues.edu.sv.panaderia.excepcion.AccesoDenegadoException;
+import ues.edu.sv.panaderia.excepcion.CuentaBloqueadaException;
 import ues.edu.sv.panaderia.excepcion.NoAutenticadoException;
 import ues.edu.sv.panaderia.excepcion.RecursoNoEncontradoException;
 import ues.edu.sv.panaderia.modelo.dto.request.LoginRequest;
@@ -30,8 +31,10 @@ import ues.edu.sv.panaderia.repository.TokenRefrescoRepository;
 import ues.edu.sv.panaderia.repository.TokenVerificacionRepository;
 import ues.edu.sv.panaderia.repository.UsuarioRepository;
 
+import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.Optional;
 
@@ -55,15 +58,28 @@ public class SesionService {
     private final RolRepository rolRepository;
     private final RegistroProperties registroProperties;
     private final TokenVerificacionRepository tokenVerificacionRepository;
+    private final Clock reloj;
 
     public record SesionEmitida(SesionResponse sesion, ResponseCookie cookie) {}
 
-    @Transactional
+    @Transactional(noRollbackFor = {NoAutenticadoException.class, CuentaBloqueadaException.class})
     public SesionEmitida iniciar(LoginRequest request) {
 
         Usuario usuario = usuarioRepository.findByEmail(request.getEmail().trim().toLowerCase())
-                .filter(u -> passwordEncoder.matches(request.getPassword(), u.getPassword()))
                 .orElseThrow(() -> new NoAutenticadoException(CREDENCIALES_INVALIDAS));
+
+        Instant ahora = reloj.instant();
+        if (usuario.getBloqueadoHasta() != null && usuario.getBloqueadoHasta().isAfter(ahora)) {
+            throw cuentaBloqueada(usuario.getBloqueadoHasta());
+        }
+
+        if (!passwordEncoder.matches(request.getPassword(), usuario.getPassword())) {
+            registrarIntentoFallido(usuario, ahora);
+            throw new NoAutenticadoException(CREDENCIALES_INVALIDAS);
+        }
+
+        usuario.setIntentosFallidos(0);
+        usuario.setBloqueadoHasta(null);
 
         if (!Boolean.TRUE.equals(usuario.getActivo())) {
             throw new AccesoDenegadoException("Confirma tu correo antes de iniciar sesion.");
@@ -105,16 +121,22 @@ public class SesionService {
                 .orElseThrow(() -> new NoAutenticadoException("La sesion no es valida."));
 
         Usuario usuario = registro.getUsuario();
+        Instant ahora = reloj.instant();
 
         if (registro.estaRevocado()) {
-            tokenRefrescoRepository.revocarTodos(usuario, Instant.now());
+            tokenRefrescoRepository.revocarTodos(usuario, ahora);
             throw new NoAutenticadoException("La sesion no es valida.");
         }
         if (registro.estaVencido() || !Boolean.TRUE.equals(usuario.getActivo())) {
             throw new NoAutenticadoException("La sesion expiro. Inicia sesion de nuevo.");
         }
+        Instant limiteInactividad = registro.getUltimaActividad()
+                .plus(propiedades.getMinutosInactividad(), ChronoUnit.MINUTES);
+        if (ahora.isAfter(limiteInactividad)) {
+            throw new NoAutenticadoException("La sesion expiro por inactividad. Inicia sesion de nuevo.");
+        }
 
-        registro.setRevocadoEn(Instant.now());
+        registro.setRevocadoEn(ahora);
 
         return emitir(usuario);
     }
@@ -124,14 +146,35 @@ public class SesionService {
 
         buscar(tokenRefresco)
                 .filter(registro -> !registro.estaRevocado())
-                .ifPresent(registro -> registro.setRevocadoEn(Instant.now()));
+                .ifPresent(registro -> registro.setRevocadoEn(reloj.instant()));
 
         return cookie("", Duration.ZERO);
     }
 
+    private void registrarIntentoFallido(Usuario usuario, Instant ahora) {
+
+        int intentos = usuario.getIntentosFallidos() + 1;
+        if (intentos < propiedades.getIntentosMaximos()) {
+            usuario.setIntentosFallidos(intentos);
+            return;
+        }
+
+        Instant hasta = ahora.plus(propiedades.getMinutosBloqueo(), ChronoUnit.MINUTES);
+        usuario.setIntentosFallidos(0);
+        usuario.setBloqueadoHasta(hasta);
+        throw cuentaBloqueada(hasta);
+    }
+
+    private CuentaBloqueadaException cuentaBloqueada(Instant hasta) {
+
+        String hora = DateTimeFormatter.ofPattern("HH:mm").format(hasta.atZone(reloj.getZone()));
+        return new CuentaBloqueadaException(
+                "Cuenta bloqueada por intentos fallidos. Intenta de nuevo a las " + hora);
+    }
+
     private SesionEmitida emitir(Usuario usuario) {
 
-        Instant ahora = Instant.now();
+        Instant ahora = reloj.instant();
         Instant expira = ahora.plus(propiedades.getMinutosToken(), ChronoUnit.MINUTES);
 
         JwtClaimsSet claims = JwtClaimsSet.builder()
@@ -154,6 +197,7 @@ public class SesionService {
                 .tokenHash(generadorToken.hash(tokenRefresco))
                 .creadoEn(ahora)
                 .expiraEn(ahora.plus(vigencia))
+                .ultimaActividad(ahora)
                 .build());
 
         SesionResponse sesion = SesionResponse.builder()

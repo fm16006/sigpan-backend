@@ -6,6 +6,8 @@ import ues.edu.sv.panaderia.modelo.dto.response.FormulaResponse;
 import ues.edu.sv.panaderia.modelo.entity.Formula;
 import ues.edu.sv.panaderia.modelo.entity.Producto;
 
+import java.math.BigDecimal;
+
 @Component
 public class FormulaMapper {
 
@@ -18,6 +20,7 @@ public class FormulaMapper {
                 .nombre(request.getNombre())
                 .descripcion(request.getDescripcion())
                 .cantidadProduccion(request.getCantidadProduccion())
+                .porcentajeMerma(porcentajeMermaDe(request))
                 .producto(producto)
                 .build();
     }
@@ -33,7 +36,15 @@ public class FormulaMapper {
         formula.setCantidadProduccion(
                 request.getCantidadProduccion()
         );
+        formula.setPorcentajeMerma(porcentajeMermaDe(request));
         formula.setProducto(producto);
+    }
+
+    private BigDecimal porcentajeMermaDe(FormulaRequest request) {
+
+        return request.getPorcentajeMerma() == null
+                ? BigDecimal.ZERO
+                : request.getPorcentajeMerma();
     }
 
     public FormulaResponse toResponse(Formula formula) {
@@ -45,6 +56,7 @@ public class FormulaMapper {
                 .cantidadProduccion(
                         formula.getCantidadProduccion()
                 )
+                .porcentajeMerma(formula.getPorcentajeMerma())
                 .productoId(
                         formula.getProducto().getId()
                 )
