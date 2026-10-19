@@ -35,4 +35,38 @@ public interface MovimientoInventarioRepository
             Pageable pageable
     );
 
+    List<MovimientoInventario> findBySucursalId(Integer sucursalId);
+
+    List<MovimientoInventario> findByTipoAndSucursalId(String tipo, Integer sucursalId);
+
+    @Query("SELECT m FROM MovimientoInventario m WHERE m.inventario.materiaPrima.id = :materiaPrimaId AND m.sucursal.id = :sucursalId")
+    List<MovimientoInventario> findByMateriaPrimaAndSucursal(
+            @Param("materiaPrimaId") Integer materiaPrimaId,
+            @Param("sucursalId") Integer sucursalId
+    );
+
+    /** Ultimo movimiento de la materia prima en cualquier sucursal: da el costo vigente del negocio. */
+    @Query("""
+    SELECT m
+    FROM MovimientoInventario m
+    WHERE m.inventario.materiaPrima.id = :materiaPrimaId
+    ORDER BY m.fecha DESC, m.id DESC
+    """)
+    List<MovimientoInventario> findLastMovimientoByMateriaPrimaId(
+            @Param("materiaPrimaId") Integer materiaPrimaId,
+            Pageable pageable
+    );
+
+    /** Ultimo movimiento de la materia prima en una sucursal: da el costo vigente ahi. */
+    @Query("""
+    SELECT m
+    FROM MovimientoInventario m
+    WHERE m.inventario.materiaPrima.id = :materiaPrimaId AND m.sucursal.id = :sucursalId
+    ORDER BY m.fecha DESC, m.id DESC
+    """)
+    List<MovimientoInventario> findLastMovimientoByMateriaPrimaIdAndSucursalId(
+            @Param("materiaPrimaId") Integer materiaPrimaId,
+            @Param("sucursalId") Integer sucursalId,
+            Pageable pageable
+    );
 }

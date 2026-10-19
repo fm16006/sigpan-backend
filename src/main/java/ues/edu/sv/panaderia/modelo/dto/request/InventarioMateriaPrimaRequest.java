@@ -14,4 +14,7 @@ public class InventarioMateriaPrimaRequest {
     private Integer materiaPrimaId;
 
     private BigDecimal cantidadMinima;
+
+    /** Sucursal del inventario; si se omite, la del usuario (o la principal). */
+    private Integer sucursalId;
 }

@@ -20,6 +20,7 @@ import ues.edu.sv.panaderia.modelo.entity.InventarioProducto;
 import ues.edu.sv.panaderia.modelo.entity.MateriaPrima;
 import ues.edu.sv.panaderia.modelo.entity.Produccion;
 import ues.edu.sv.panaderia.modelo.entity.Producto;
+import ues.edu.sv.panaderia.modelo.entity.Sucursal;
 import ues.edu.sv.panaderia.modelo.mapper.ProduccionMapper;
 import ues.edu.sv.panaderia.repository.FormulaRepository;
 import ues.edu.sv.panaderia.repository.MovimientoInventarioRepository;
@@ -64,7 +65,13 @@ class ProduccionServiceTest {
     @Mock
     private LogService logService;
 
+    @Mock
+    private InventarioSucursalService inventarioSucursalService;
+
     private ProduccionService service;
+
+    private final Sucursal principal = Sucursal.builder().id(1).nombre("Principal").codigo("PRI").build();
+    private final Sucursal norte = Sucursal.builder().id(2).nombre("Norte").codigo("NOR").build();
 
     private Producto producto;
     private Formula formula;
@@ -81,17 +88,26 @@ class ProduccionServiceTest {
                 logService,
                 new ObjectMapper().findAndRegisterModules(),
                 new CostoFormulaService(formulaRepository, movimientoInventarioRepository),
-                new ExplosionMaterialesService(formulaRepository)
+                new ExplosionMaterialesService(formulaRepository, inventarioSucursalService),
+                inventarioSucursalService
         );
 
         producto = Producto.builder().id(1).nombre("Pan frances")
                 .categoria(Categoria.builder().id(1).nombre("Pan").build()).build();
-        producto.setInventario(InventarioProducto.builder().id(30).producto(producto)
-                .cantidad(BigDecimal.ZERO).build());
 
         harina = MateriaPrima.builder().id(5).nombre("Harina").unidadMedida("kg").build();
-        harina.setInventario(InventarioMateriaPrima.builder().id(50).materiaPrima(harina)
-                .cantidad(new BigDecimal("10")).build());
+        // Principal tiene 10 kg de harina; Norte no tiene nada.
+        lenient().when(inventarioSucursalService.existenciaMateria(5, 1)).thenReturn(new BigDecimal("10"));
+        lenient().when(inventarioSucursalService.existenciaMateria(5, 2)).thenReturn(BigDecimal.ZERO);
+        lenient().when(inventarioSucursalService.materiaEn(any(), any())).thenAnswer(i ->
+                InventarioMateriaPrima.builder().id(50).materiaPrima(i.getArgument(0))
+                        .sucursal(i.getArgument(1)).build());
+        lenient().when(inventarioSucursalService.productoEn(any(), any())).thenAnswer(i ->
+                InventarioProducto.builder().id(30).producto(i.getArgument(0))
+                        .sucursal(i.getArgument(1)).build());
+        lenient().when(inventarioSucursalService.sucursalDe(null, null)).thenReturn(principal);
+        lenient().when(inventarioSucursalService.sucursalDe(null, 9)).thenReturn(norte);
+        lenient().when(inventarioSucursalService.sucursalDe(1, 9)).thenReturn(principal);
 
         formula = Formula.builder().id(2).nombre("Pan frances base").producto(producto)
                 .cantidadProduccion(new BigDecimal("20")).build();
@@ -211,6 +227,59 @@ class ProduccionServiceTest {
     }
 
     @Test
+    @DisplayName("La orden se registra en la sucursal del usuario si no se indica otra")
+    void ordenEnSucursalDelUsuario() throws Exception {
+        when(productoRepository.findById(1)).thenReturn(Optional.of(producto));
+        when(formulaRepository.findById(2)).thenReturn(Optional.of(formula));
+
+        service.crear(ProduccionRequest.builder().productoId(1).formulaId(2).cantidad(1)
+                .fechaPlanificada(LocalDate.now()).build(), 9);
+
+        ArgumentCaptor<Produccion> guardada = ArgumentCaptor.forClass(Produccion.class);
+        verify(produccionRepository).save(guardada.capture());
+        assertEquals(norte, guardada.getValue().getSucursal());
+    }
+
+    @Test
+    @DisplayName("Una sucursal pedida en la solicitud manda sobre la del usuario")
+    void ordenEnSucursalIndicada() throws Exception {
+        when(productoRepository.findById(1)).thenReturn(Optional.of(producto));
+        when(formulaRepository.findById(2)).thenReturn(Optional.of(formula));
+
+        service.crear(ProduccionRequest.builder().productoId(1).formulaId(2).cantidad(1).sucursalId(1)
+                .fechaPlanificada(LocalDate.now()).build(), 9);
+
+        ArgumentCaptor<Produccion> guardada = ArgumentCaptor.forClass(Produccion.class);
+        verify(produccionRepository).save(guardada.capture());
+        assertEquals(principal, guardada.getValue().getSucursal());
+    }
+
+    @Test
+    @DisplayName("Produce con los insumos de su sucursal: aunque Principal tenga harina, Norte no alcanza")
+    void produccionUsaLaExistenciaDeSuSucursal() throws Exception {
+        when(produccionRepository.findById(7)).thenReturn(Optional.of(orden("PENDIENTE", 1, norte)));
+
+        SolicitudInvalidaException error = assertThrows(SolicitudInvalidaException.class,
+                () -> service.cambiarEstado(7, "TERMINADO"));
+
+        assertTrue(error.getMessage().contains("Norte"), error.getMessage());
+        assertTrue(error.getMessage().contains("Harina (faltan 2 kg)"), error.getMessage());
+        verify(movimientoInventarioService, never()).crear(any(MovimientoInventarioRequest.class));
+    }
+
+    @Test
+    @DisplayName("La salida de insumos y la entrada del producto ocurren en la sucursal de la orden")
+    void movimientosEnLaSucursalDeLaOrden() throws Exception {
+        lenient().when(inventarioSucursalService.existenciaMateria(5, 2)).thenReturn(new BigDecimal("10"));
+        when(produccionRepository.findById(7)).thenReturn(Optional.of(orden("PRODUCION", 1, norte)));
+
+        service.cambiarEstado(7, "TERMINADO");
+
+        verify(inventarioSucursalService).materiaEn(harina, norte);
+        verify(inventarioSucursalService).productoEn(producto, norte);
+    }
+
+    @Test
     @DisplayName("La descarga de insumos aplica la merma de la formula y redondea hacia arriba")
     void descargaAplicaMerma() throws Exception {
         formula.setPorcentajeMerma(new BigDecimal("10"));
@@ -226,7 +295,11 @@ class ProduccionServiceTest {
     }
 
     private Produccion orden(String estado, int lotes) {
-        return Produccion.builder().id(7).producto(producto).formula(formula)
+        return orden(estado, lotes, principal);
+    }
+
+    private Produccion orden(String estado, int lotes, Sucursal sucursal) {
+        return Produccion.builder().id(7).producto(producto).formula(formula).sucursal(sucursal)
                 .cantidad(lotes).estado(estado).build();
     }
 }
