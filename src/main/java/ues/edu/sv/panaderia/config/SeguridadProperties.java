@@ -26,6 +26,12 @@ public class SeguridadProperties {
 
     private int diasRefresco = 7;
 
+    private int minutosInactividad = 30;
+
+    private int intentosMaximos = 5;
+
+    private int minutosBloqueo = 15;
+
     private List<String> origenesCors = new ArrayList<>();
 
     private String cookieSameSite = "None";
