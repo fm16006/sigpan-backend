@@ -37,17 +37,26 @@ public class VentaController {
 
     @Operation(
             summary = "Listar ventas",
-            description = "Obtiene todas las ventas registradas"
+            description = "Obtiene todas las ventas registradas. Se puede filtrar por sucursal y por caja"
     )
-    @ApiResponse(
-            responseCode = "200",
-            description = "Ventas obtenidas correctamente"
-    )
+    @ApiResponses({
+            @ApiResponse(
+                    responseCode = "200",
+                    description = "Ventas obtenidas correctamente"
+            ),
+            @ApiResponse(
+                    responseCode = "400",
+                    description = "La caja no pertenece a la sucursal indicada"
+            )
+    })
     @GetMapping
-    public ResponseEntity<List<VentaResponse>> listar() {
+    public ResponseEntity<List<VentaResponse>> listar(
+            @RequestParam(required = false) Integer sucursalId,
+            @RequestParam(required = false) Integer cajaId
+    ) {
 
         return ResponseEntity.ok(
-                ventaService.listar()
+                ventaService.listar(sucursalId, cajaId)
         );
     }
 
@@ -185,7 +194,8 @@ public class VentaController {
 
     @Operation(
             summary = "Registrar venta de mostrador",
-            description = "Venta del punto de venta, a nombre del cajero de la sesion"
+            description = "Venta del punto de venta, a nombre del cajero de la sesion. "
+                    + "Usa la sucursal del cajero; cajaId es opcional (por defecto, la primera caja activa de su sucursal)"
     )
     @ApiResponses({
             @ApiResponse(responseCode = "201", description = "Venta registrada"),
@@ -245,12 +255,19 @@ public class VentaController {
 
     @Operation(
             summary = "Corte de caja",
-            description = "Ventas de mostrador del dia. El cajero ve solo las suyas; el administrador, todas"
+            description = "Ventas de mostrador del dia, filtrables por sucursal y caja. "
+                    + "El cajero ve solo las suyas y solo de su sucursal; el administrador, todas"
     )
-    @ApiResponse(responseCode = "200", description = "Corte calculado")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Corte calculado"),
+            @ApiResponse(responseCode = "400", description = "La caja no pertenece a la sucursal indicada"),
+            @ApiResponse(responseCode = "403", description = "El cajero consulto otra sucursal")
+    })
     @GetMapping("/corte")
     public ResponseEntity<CorteCajaResponse> corte(
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fecha,
+            @RequestParam(required = false) Integer sucursalId,
+            @RequestParam(required = false) Integer cajaId,
             @AuthenticationPrincipal Jwt jwt
     ) {
 
@@ -258,7 +275,10 @@ public class VentaController {
 
         return ResponseEntity.ok(ventaService.corte(
                 fecha != null ? fecha : LocalDate.now(),
-                esAdmin ? null : usuarioId(jwt)
+                usuarioId(jwt),
+                esAdmin,
+                sucursalId,
+                cajaId
         ));
     }
 

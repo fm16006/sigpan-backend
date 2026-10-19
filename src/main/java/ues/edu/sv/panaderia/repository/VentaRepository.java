@@ -1,11 +1,11 @@
 package ues.edu.sv.panaderia.repository;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import ues.edu.sv.panaderia.modelo.entity.Venta;
 
-import java.time.LocalDateTime;
 import java.util.List;
 
-public interface VentaRepository extends JpaRepository<Venta, Integer> {
+public interface VentaRepository extends JpaRepository<Venta, Integer>, JpaSpecificationExecutor<Venta> {
 
     List<Venta> findByUsuarioId(Integer usuarioId);
 
@@ -16,10 +16,4 @@ public interface VentaRepository extends JpaRepository<Venta, Integer> {
     List<Venta> findByUsuarioIdOrderByFechaDesc(Integer usuarioId);
 
     List<Venta> findByTipoOrderByFechaDesc(String tipo);
-
-    List<Venta> findByTipoAndFechaBetweenOrderByFechaDesc(
-            String tipo, LocalDateTime desde, LocalDateTime hasta);
-
-    List<Venta> findByTipoAndUsuarioIdAndFechaBetweenOrderByFechaDesc(
-            String tipo, Integer usuarioId, LocalDateTime desde, LocalDateTime hasta);
 }

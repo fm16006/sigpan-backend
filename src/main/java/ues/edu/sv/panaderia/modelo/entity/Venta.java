@@ -25,6 +25,15 @@ public class Venta {
     @JoinColumn(name = "usuario_id")
     private Usuario usuario;
 
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "sucursal_id", nullable = false)
+    private Sucursal sucursal;
+
+    /** Solo las ventas de mostrador pasan por una caja. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "caja_id")
+    private Caja caja;
+
     @OneToMany(
             mappedBy = "venta",
             cascade = CascadeType.ALL,

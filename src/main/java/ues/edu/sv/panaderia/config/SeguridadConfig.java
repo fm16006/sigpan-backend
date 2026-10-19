@@ -122,6 +122,10 @@ public class SeguridadConfig {
                         .requestMatchers(HttpMethod.PATCH, "/ventas/*/estado")
                         .hasAnyRole(Roles.CAJERO, Roles.DESPACHADOR, Roles.ADMINISTRADOR)
 
+                        .requestMatchers(HttpMethod.GET, "/sucursales/mi-sucursal")
+                        .hasAnyRole(Roles.ADMINISTRADOR, Roles.JEFE_PRODUCCION, Roles.BODEGUERO,
+                                Roles.CAJERO, Roles.DESPACHADOR)
+
                         .anyRequest().hasRole(Roles.ADMINISTRADOR))
                 .oauth2ResourceServer(recurso -> recurso
                         .jwt(jwt -> jwt.jwtAuthenticationConverter(convertidorRoles()))
