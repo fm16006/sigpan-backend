@@ -54,6 +54,7 @@ public class ProductoService {
 
         Categoria categoria = categoriaRepository.findById(request.getCategoriaId())
                 .orElseThrow(() -> new RecursoNoEncontradoException("La categoría no existe"));
+        exigirCategoriaActiva(categoria, null);
 
         Producto producto = productoMapper.toEntity(request, categoria);
 
@@ -205,6 +206,7 @@ public class ProductoService {
 
         Categoria categoria = categoriaRepository.findById(request.getCategoriaId())
                 .orElseThrow(() -> new RecursoNoEncontradoException("La categoría no existe"));
+        exigirCategoriaActiva(categoria, producto.getCategoria());
 
         BigDecimal precioAnterior = producto.getPrecio();
         boolean exentoAnterior = Boolean.TRUE.equals(producto.getExentoIva());
@@ -238,6 +240,15 @@ public class ProductoService {
                 .orElseThrow(() -> new RecursoNoEncontradoException("El producto no existe"));
         producto.setActivo(false);
         logService.guardar(TipoEvento.ELIMINAR_INFORMACION.name(), "Se desactivo un producto", objectMapper.writeValueAsString(productoMapper.toResponse(producto)));
+    }
+
+    /** La categoria de un producto debe estar activa, salvo que sea la que ya tenia. */
+    private static void exigirCategoriaActiva(Categoria categoria, Categoria actual) {
+
+        boolean esLaActual = actual != null && categoria.getId() != null && categoria.getId().equals(actual.getId());
+        if (Boolean.FALSE.equals(categoria.getActivo()) && !esLaActual) {
+            throw new SolicitudInvalidaException("La categoría '" + categoria.getNombre() + "' está desactivada");
+        }
     }
 
     /** Un producto con formula u ordenes de produccion no puede pasar a REVENTA. */

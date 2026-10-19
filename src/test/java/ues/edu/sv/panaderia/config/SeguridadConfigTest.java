@@ -14,6 +14,8 @@ import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import ues.edu.sv.panaderia.control.CategoriaController;
+import ues.edu.sv.panaderia.control.ComboController;
 import ues.edu.sv.panaderia.control.CompraController;
 import ues.edu.sv.panaderia.control.EmpresaController;
 import ues.edu.sv.panaderia.control.FormulaController;
@@ -25,6 +27,8 @@ import ues.edu.sv.panaderia.control.SucursalController;
 import ues.edu.sv.panaderia.control.TrasladoController;
 import ues.edu.sv.panaderia.control.UsuarioController;
 import ues.edu.sv.panaderia.control.VentaController;
+import ues.edu.sv.panaderia.service.CategoriaService;
+import ues.edu.sv.panaderia.service.ComboService;
 import ues.edu.sv.panaderia.service.CompraService;
 import ues.edu.sv.panaderia.service.CostoFormulaService;
 import ues.edu.sv.panaderia.service.EmpresaService;
@@ -49,7 +53,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         ProductoController.class, UsuarioController.class, VentaController.class,
         FormulaController.class, MateriaPrimaController.class, RolController.class,
         EmpresaController.class, SucursalController.class,
-        CompraController.class, ProveedorController.class, TrasladoController.class
+        CompraController.class, ProveedorController.class, TrasladoController.class,
+        CategoriaController.class, ComboController.class
 })
 @Import(SeguridadConfig.class)
 @EnableConfigurationProperties(SeguridadProperties.class)
@@ -106,6 +111,12 @@ class SeguridadConfigTest {
 
     @MockitoBean
     private InventarioSucursalService inventarioSucursalService;
+
+    @MockitoBean
+    private CategoriaService categoriaService;
+
+    @MockitoBean
+    private ComboService comboService;
 
     private MockHttpServletRequestBuilder como(String rol, String metodo, String ruta) {
         MockHttpServletRequestBuilder solicitud = request(HttpMethod.valueOf(metodo), ruta)
@@ -214,7 +225,34 @@ class SeguridadConfigTest {
             "CLIENTE,         GET,   /productos/activos?canal=POS, 403",
             "CAJERO,          GET,   /productos/activos?canal=POS, 200",
             "ADMINISTRADOR,   GET,   /productos/activos?canal=POS, 200",
-            "ANONIMO,         GET,   /productos/activos?canal=TIENDA, 200"
+            "ANONIMO,         GET,   /productos/activos?canal=TIENDA, 200",
+            "ANONIMO,         GET,   /combos/pos,          401",
+            "CLIENTE,         GET,   /combos/pos,          403",
+            "JEFE_PRODUCCION, GET,   /combos/pos,          403",
+            "BODEGUERO,       GET,   /combos/pos,          403",
+            "DESPACHADOR,     GET,   /combos/pos,          403",
+            "CAJERO,          GET,   /combos/pos,          200",
+            "CAJERO,          GET,   /combos/pos?sucursalId=2, 200",
+            "ADMINISTRADOR,   GET,   /combos/pos,          200",
+            "ANONIMO,         GET,   /combos/activos,      200",
+            "CAJERO,          POST,  /combos,              403",
+            "ANONIMO,         GET,   /categorias,          200",
+            "ANONIMO,         POST,  /categorias,          401",
+            "CLIENTE,         POST,  /categorias,          403",
+            "CAJERO,          POST,  /categorias,          403",
+            "BODEGUERO,       POST,  /categorias,          403",
+            "JEFE_PRODUCCION, POST,  /categorias,          422",
+            "ADMINISTRADOR,   POST,  /categorias,          422",
+            "CAJERO,          PUT,   /categorias/1,        403",
+            "JEFE_PRODUCCION, PUT,   /categorias/1,        422",
+            "CAJERO,          DELETE, /categorias/1,       403",
+            "JEFE_PRODUCCION, DELETE, /categorias/1,       204",
+            "ADMINISTRADOR,   DELETE, /categorias/1,       204",
+            "ANONIMO,         PATCH, /categorias/1/activar, 401",
+            "CAJERO,          PATCH, /categorias/1/activar, 403",
+            "DESPACHADOR,     PATCH, /categorias/1/activar, 403",
+            "JEFE_PRODUCCION, PATCH, /categorias/1/activar, 200",
+            "ADMINISTRADOR,   PATCH, /categorias/1/activar, 200"
     })
     void matrizDePermisos(String rol, String metodo, String ruta, int esperado) throws Exception {
         mvc.perform(como(rol, metodo, ruta)).andExpect(status().is(esperado));

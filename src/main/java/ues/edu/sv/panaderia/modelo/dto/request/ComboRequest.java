@@ -27,5 +27,8 @@ public class ComboRequest {
     @NotNull(message = "El precio es obligatorio")
     @Positive(message = "El precio debe ser mayor que cero")
     private BigDecimal precio;
+
+    /** Categoria del combo en el punto de venta; opcional. */
+    private Integer categoriaId;
 }
 
