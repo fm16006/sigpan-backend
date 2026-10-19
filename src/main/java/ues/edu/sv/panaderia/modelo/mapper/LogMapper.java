@@ -31,7 +31,8 @@ public class LogMapper {
                 .eventoTitulo(log.getEvento().getTitulo())
                 .usuarioId(log.getUsuario().getId())
                 .mensaje(log.getMensaje())
-                .valor(log.getValor())
+                .valorAnterior(log.getValorAnterior())
+                .valorPosterior(log.getValor())
                 .fecha(log.getFecha())
                 .build();
     }

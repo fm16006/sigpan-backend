@@ -1,6 +1,8 @@
 package ues.edu.sv.panaderia.service;
 
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -24,6 +26,16 @@ import java.time.LocalDateTime;
 import java.util.Comparator;
 import java.util.List;
 
+/**
+ * Bitacora de operaciones sensibles.
+ *
+ * <p>Cambios de precio, ajustes de inventario, anulaciones y cambios de rol/permisos
+ * se registran con {@link #registrarCambio}, que guarda el valor anterior y el posterior.
+ *
+ * <p>Descuentos manuales: el sistema todavia no maneja descuentos manuales (las ventas
+ * registran descuento cero). Cuando exista esa funcionalidad se agregara su evento
+ * (por ejemplo DESCUENTO_MANUAL) en TipoEvento y se registrara con {@link #registrarCambio}.
+ */
 @Service
 @RequiredArgsConstructor
 public class LogService {
@@ -32,6 +44,7 @@ public class LogService {
     private final EventoRepository eventoRepository;
     private final UsuarioRepository usuarioRepository;
     private final LogMapper logMapper;
+    private final ObjectMapper objectMapper;
 
     @Transactional
     public LogResponse guardar(LogRequest request) {
@@ -83,6 +96,30 @@ public class LogService {
         return logRepository.save(log);
     }
 
+    /**
+     * Registra una operacion sensible guardando el estado anterior y el posterior del dato.
+     * Ambos valores se serializan como JSON; un valor nulo se guarda como null.
+     */
+    @Transactional
+    public Log registrarCambio(String titulo, String mensaje, Object valorAnterior, Object valorPosterior)
+            throws JsonProcessingException {
+
+        Log log = Log.builder()
+                .usuario(usuarioAutenticado())
+                .evento(evento(titulo))
+                .mensaje(mensaje)
+                .valorAnterior(serializar(valorAnterior))
+                .valor(serializar(valorPosterior))
+                .build();
+
+        return logRepository.save(log);
+    }
+
+    private String serializar(Object valor) throws JsonProcessingException {
+
+        return valor == null ? null : objectMapper.writeValueAsString(valor);
+    }
+
     private Evento evento(String titulo) {
 
         return eventoRepository.findFirstByTituloOrderByIdAsc(titulo)
@@ -112,11 +149,24 @@ public class LogService {
                         new IllegalStateException("No se encontró el usuario autenticado"));
     }
 
+    /**
+     * Rango de la consulta [desde, hasta): desde el inicio del dia "desde" hasta el
+     * final del dia "hasta", ambos inclusive.
+     */
+    static Rango rangoDeFechas(LocalDate desde, LocalDate hasta) {
+
+        return new Rango(desde.atStartOfDay(), hasta.plusDays(1).atStartOfDay());
+    }
+
+    record Rango(LocalDateTime desde, LocalDateTime hasta) {
+    }
+
     @Transactional(readOnly = true)
     public List<LogResponse> obtenerTodos(int init, int page, LocalDate desde, LocalDate hasta) {
         Pageable pageable = PageRequest.of(init, page);
+        Rango rango = rangoDeFechas(desde, hasta);
 
-        return logRepository.buscarPorFecha(desde.atStartOfDay(), hasta.plusDays(1).atStartOfDay(), pageable)
+        return logRepository.buscarPorFecha(rango.desde(), rango.hasta(), pageable)
                 .stream()
                 .map(logMapper::toResponse)
                 .sorted(Comparator.comparing(

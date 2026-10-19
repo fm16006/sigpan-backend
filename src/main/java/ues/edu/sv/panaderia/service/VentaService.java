@@ -167,6 +167,9 @@ public class VentaService {
 
         if (CANCELADO.equals(estado)) {
             devolverInventario(venta);
+            logService.registrarCambio(TipoEvento.ANULACION_VENTA.name(), "se anulo la venta " + venta.getId(),
+                    Map.of("estado", venta.getEstado(), "total", venta.getTotal()),
+                    Map.of("estado", estado, "total", venta.getTotal()));
         }
 
         venta.setEstado(estado);
