@@ -10,12 +10,21 @@ import org.mockito.ArgumentCaptor;
 import ues.edu.sv.panaderia.excepcion.ConflictoException;
 import ues.edu.sv.panaderia.modelo.dto.request.MovimientoProductoRequest;
 import ues.edu.sv.panaderia.modelo.entity.InventarioProducto;
+import ues.edu.sv.panaderia.modelo.entity.Promocion;
+import ues.edu.sv.panaderia.modelo.entity.PromocionProducto;
+import ues.edu.sv.panaderia.repository.ComboDetalleRepository;
+import ues.edu.sv.panaderia.repository.ComboRepository;
+import ues.edu.sv.panaderia.repository.EscalaPrecioRepository;
+import ues.edu.sv.panaderia.repository.PromocionProductoRepository;
+import ues.edu.sv.panaderia.repository.PromocionRepository;
+import ues.edu.sv.panaderia.config.RelojConfig;
 import ues.edu.sv.panaderia.repository.PedidoEstadoRepository;
 import org.mockito.junit.jupiter.MockitoExtension;
 import ues.edu.sv.panaderia.excepcion.SolicitudInvalidaException;
 import ues.edu.sv.panaderia.modelo.dto.request.LineaVentaRequest;
 import ues.edu.sv.panaderia.modelo.dto.request.RegistroVentaRequest;
 import ues.edu.sv.panaderia.modelo.dto.response.CorteCajaResponse;
+import ues.edu.sv.panaderia.modelo.dto.response.VentaDetalleResponse;
 import ues.edu.sv.panaderia.modelo.dto.response.VentaResponse;
 import ues.edu.sv.panaderia.modelo.entity.Producto;
 import ues.edu.sv.panaderia.modelo.entity.Usuario;
@@ -29,6 +38,8 @@ import ues.edu.sv.panaderia.repository.VentaDetalleRepository;
 import ues.edu.sv.panaderia.repository.VentaRepository;
 
 import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
@@ -70,16 +81,35 @@ class VentaServiceTest {
     @Mock
     private PedidoEstadoRepository pedidoEstadoRepository;
 
+    @Mock
+    private PromocionRepository promocionRepository;
+
+    @Mock
+    private PromocionProductoRepository promocionProductoRepository;
+
+    @Mock
+    private ComboRepository comboRepository;
+
+    @Mock
+    private ComboDetalleRepository comboDetalleRepository;
+
+    @Mock
+    private EscalaPrecioRepository escalaPrecioRepository;
+
     private VentaService service;
 
     private final Usuario cliente = Usuario.builder().id(7).nombre("Ana").build();
 
     @BeforeEach
     void preparar() {
+        Clock reloj = Clock.fixed(Instant.parse("2026-10-10T15:00:00Z"), RelojConfig.ZONA_ESTABLECIMIENTO);
+        MotorPromocionesService motor = new MotorPromocionesService(productoRepository, promocionRepository,
+                promocionProductoRepository, comboRepository, comboDetalleRepository, escalaPrecioRepository, reloj);
+
         service = new VentaService(ventaRepository, usuarioRepository, new VentaMapper(),
                 ventaDetalleRepository, new VentaDetalleMapper(), productoRepository,
                 logService, new ObjectMapper().findAndRegisterModules(),
-                movimientoInventarioService, pedidoEstadoRepository);
+                movimientoInventarioService, pedidoEstadoRepository, motor);
 
         lenient().when(usuarioRepository.findById(7)).thenReturn(Optional.of(cliente));
         lenient().when(ventaRepository.save(any(Venta.class))).thenAnswer(invocacion -> {
@@ -257,5 +287,42 @@ class VentaServiceTest {
         assertEquals(2, corte.getCantidadVentas());
         assertEquals(4, corte.getProductosVendidos());
         assertEquals(0, new BigDecimal("7.50").compareTo(corte.getTotal()));
+    }
+
+    @Test
+    @DisplayName("la venta guarda descuento y regla por linea, y el total es subtotal menos descuento")
+    void ventaGuardaDescuentoYRegla() throws Exception {
+        Promocion promo = Promocion.builder().id(5).tipo("PORCENTAJE").valor(new BigDecimal("10"))
+                .fechaInicio(LocalDate.of(2026, 10, 1)).fechaFin(LocalDate.of(2026, 10, 31)).prioridad(0).build();
+        Producto pan = producto(1, "2.00", true);
+        when(productoRepository.findById(1)).thenReturn(Optional.of(pan));
+        when(promocionRepository.findByActivoTrue()).thenReturn(List.of(promo));
+        when(promocionProductoRepository.findByPromocionActivoTrue()).thenReturn(List.of(
+                PromocionProducto.builder().id(1).promocion(promo).producto(pan).build()));
+
+        VentaResponse venta = service.registrarMostrador(lineas(1, 3), 7);
+
+        verify(ventaDetalleRepository).saveAll(any());
+        VentaDetalleResponse linea = venta.getDetalles().get(0);
+        assertEquals(0, new BigDecimal("0.60").compareTo(linea.getDescuento()));
+        assertEquals("PROMOCION:5", linea.getReglaAplicada());
+        assertEquals(0, new BigDecimal("6.00").compareTo(linea.getSubtotal()));
+
+        assertEquals(0, new BigDecimal("6.00").compareTo(venta.getSubtotal()));
+        assertEquals(0, new BigDecimal("0.60").compareTo(venta.getDescuento()));
+        assertEquals(0, new BigDecimal("5.40").compareTo(venta.getTotal()));
+        assertEquals(0, venta.getTotal().compareTo(venta.getSubtotal().subtract(venta.getDescuento())));
+    }
+
+    @Test
+    @DisplayName("cotizar no registra ninguna venta")
+    void cotizarNoGuarda() {
+        when(productoRepository.findById(1)).thenReturn(Optional.of(producto(1, "2.00", true)));
+
+        var cotizacion = service.cotizar(lineas(1, 2));
+
+        assertEquals(0, new BigDecimal("4.00").compareTo(cotizacion.getTotal()));
+        verify(ventaRepository, never()).save(any());
+        verify(ventaDetalleRepository, never()).saveAll(any());
     }
 }

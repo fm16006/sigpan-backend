@@ -20,6 +20,7 @@ public class VentaDetalleMapper {
                 .precio(detalle.getPrecio())
                 .descuento(detalle.getDescuento())
                 .subtotal(detalle.getSubtotal())
+                .reglaAplicada(detalle.getReglaAplicada())
                 .build();
     }
 }

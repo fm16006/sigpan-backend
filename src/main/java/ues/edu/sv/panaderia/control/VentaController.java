@@ -17,6 +17,7 @@ import ues.edu.sv.panaderia.config.Roles;
 import ues.edu.sv.panaderia.config.SeguridadConfig;
 import ues.edu.sv.panaderia.modelo.dto.request.RegistroVentaRequest;
 import ues.edu.sv.panaderia.modelo.dto.response.CorteCajaResponse;
+import ues.edu.sv.panaderia.modelo.dto.response.CotizacionResponse;
 import ues.edu.sv.panaderia.modelo.dto.response.VentaResponse;
 import ues.edu.sv.panaderia.service.VentaService;
 
@@ -199,6 +200,23 @@ public class VentaController {
         return ResponseEntity
                 .status(HttpStatus.CREATED)
                 .body(ventaService.registrarMostrador(request, usuarioId(jwt)));
+    }
+
+    @Operation(
+            summary = "Cotizar canasta",
+            description = "Aplica el motor de promociones a las lineas y devuelve descuentos, regla ganadora y reglas descartadas. No guarda nada"
+    )
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Cotizacion calculada"),
+            @ApiResponse(responseCode = "404", description = "Producto no existe"),
+            @ApiResponse(responseCode = "400", description = "Producto no disponible")
+    })
+    @PostMapping("/cotizar")
+    public ResponseEntity<CotizacionResponse> cotizar(
+            @Valid @RequestBody RegistroVentaRequest request
+    ) {
+
+        return ResponseEntity.ok(ventaService.cotizar(request));
     }
 
     @Operation(

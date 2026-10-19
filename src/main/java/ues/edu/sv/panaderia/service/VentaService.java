@@ -14,6 +14,8 @@ import ues.edu.sv.panaderia.modelo.dto.request.LineaVentaRequest;
 import ues.edu.sv.panaderia.modelo.dto.request.MovimientoProductoRequest;
 import ues.edu.sv.panaderia.modelo.dto.request.RegistroVentaRequest;
 import ues.edu.sv.panaderia.modelo.dto.response.CorteCajaResponse;
+import ues.edu.sv.panaderia.modelo.dto.response.CotizacionResponse;
+import ues.edu.sv.panaderia.modelo.dto.response.LineaCotizadaResponse;
 import ues.edu.sv.panaderia.modelo.dto.response.VentaResponse;
 import ues.edu.sv.panaderia.modelo.entity.InventarioProducto;
 import ues.edu.sv.panaderia.modelo.entity.PedidoEstado;
@@ -36,6 +38,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -67,6 +71,14 @@ public class VentaService {
     private final ObjectMapper objectMapper;
     private final MovimientoInventarioService movimientoInventarioService;
     private final PedidoEstadoRepository pedidoEstadoRepository;
+    private final MotorPromocionesService motorPromociones;
+
+    /** Cotiza la canasta con el motor de promociones. No registra nada. */
+    @Transactional(readOnly = true)
+    public CotizacionResponse cotizar(RegistroVentaRequest request) {
+
+        return motorPromociones.cotizar(request.getLineas());
+    }
 
     @Transactional(readOnly = true)
     public List<VentaResponse> listar() {
@@ -259,6 +271,10 @@ public class VentaService {
                     "No hay existencia suficiente: " + String.join(", ", faltantes) + ".");
         }
 
+        CotizacionResponse cotizacion = motorPromociones.cotizar(request.getLineas());
+        Map<Integer, LineaCotizadaResponse> cotizadas = cotizacion.getLineas().stream()
+                .collect(Collectors.toMap(LineaCotizadaResponse::getProductoId, Function.identity()));
+
         Venta venta = ventaRepository.save(Venta.builder()
                 .usuario(usuario)
                 .tipo(tipo)
@@ -266,24 +282,21 @@ public class VentaService {
                 .build());
 
         List<VentaDetalle> detalles = new ArrayList<>();
-        BigDecimal subtotal = BigDecimal.ZERO;
 
         for (Map.Entry<Producto, Integer> linea : lineas.entrySet()) {
 
             Producto producto = linea.getKey();
-            BigDecimal importe = producto.getPrecio()
-                    .multiply(BigDecimal.valueOf(linea.getValue()));
+            LineaCotizadaResponse cotizada = cotizadas.get(producto.getId());
 
             detalles.add(VentaDetalle.builder()
                     .venta(venta)
                     .producto(producto)
                     .cantidad(linea.getValue())
                     .precio(producto.getPrecio())
-                    .descuento(BigDecimal.ZERO)
-                    .subtotal(importe)
+                    .descuento(cotizada.getDescuento())
+                    .reglaAplicada(cotizada.getRegla())
+                    .subtotal(cotizada.getSubtotal())
                     .build());
-
-            subtotal = subtotal.add(importe);
 
             moverInventario(producto.getInventario(), TipoMoviento.SALIDA,
                     linea.getValue(), "Venta #" + venta.getId());
@@ -291,9 +304,9 @@ public class VentaService {
 
         ventaDetalleRepository.saveAll(detalles);
 
-        venta.setSubtotal(subtotal);
-        venta.setDescuento(BigDecimal.ZERO);
-        venta.setTotal(subtotal);
+        venta.setSubtotal(cotizacion.getSubtotal());
+        venta.setDescuento(cotizacion.getDescuento());
+        venta.setTotal(cotizacion.getTotal());
 
         if (TIPO_EN_LINEA.equals(tipo)) {
             registrarHistorial(venta, estado);

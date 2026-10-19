@@ -38,4 +38,8 @@ public class VentaDetalle {
 
     @Column(nullable = false, precision = 10, scale = 2)
     private BigDecimal subtotal;
+
+    /** Regla del motor que originó el descuento, formato TIPO:ID (PROMOCION:5, COMBO:2, ESCALA:9). */
+    @Column(name = "regla_aplicada", length = 60)
+    private String reglaAplicada;
 }
