@@ -24,4 +24,8 @@ public class ComboResponse {
     private BigDecimal precio;
 
     private Boolean activo;
+
+    private Integer categoriaId;
+
+    private String categoria;
 }
