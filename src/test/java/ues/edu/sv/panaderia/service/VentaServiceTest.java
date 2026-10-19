@@ -9,7 +9,9 @@ import org.mockito.Mock;
 import org.mockito.ArgumentCaptor;
 import ues.edu.sv.panaderia.excepcion.AccesoDenegadoException;
 import ues.edu.sv.panaderia.excepcion.ConflictoException;
+import ues.edu.sv.panaderia.excepcion.TotalCambioException;
 import ues.edu.sv.panaderia.modelo.entity.Caja;
+import ues.edu.sv.panaderia.modelo.entity.Empresa;
 import ues.edu.sv.panaderia.modelo.entity.Sucursal;
 import ues.edu.sv.panaderia.repository.CajaRepository;
 import ues.edu.sv.panaderia.repository.SucursalRepository;
@@ -114,6 +116,9 @@ class VentaServiceTest {
     @Mock
     private EscalaPrecioRepository escalaPrecioRepository;
 
+    @Mock
+    private ues.edu.sv.panaderia.repository.EmpresaRepository empresaRepository;
+
     private VentaService service;
 
     /** Existencia por defecto de cada producto de la prueba, igual en todas las sucursales. */
@@ -137,7 +142,7 @@ class VentaServiceTest {
                 ventaDetalleRepository, new VentaDetalleMapper(), productoRepository,
                 logService, new ObjectMapper().findAndRegisterModules(),
                 movimientoInventarioService, pedidoEstadoRepository, motor, sucursalRepository, cajaRepository,
-                inventarioSucursalService);
+                inventarioSucursalService, new CalculadoraIva(empresaRepository));
 
         lenient().when(inventarioSucursalService.existenciaProducto(anyInt(), anyInt()))
                 .thenAnswer(i -> existencias.getOrDefault(i.<Integer>getArgument(0), new BigDecimal("100")));
@@ -591,5 +596,194 @@ class VentaServiceTest {
         assertEquals(0, new BigDecimal("4.00").compareTo(cotizacion.getTotal()));
         verify(ventaRepository, never()).save(any());
         verify(ventaDetalleRepository, never()).saveAll(any());
+    }
+
+    // ------------------------------------------------------------------
+    // HU-36: IVA configurable
+    // ------------------------------------------------------------------
+
+    private Empresa empresaConIva(boolean aplica, boolean incluido, String tasa) {
+        Empresa empresa = Empresa.builder().id(1).aplicaIva(aplica).ivaIncluido(incluido)
+                .tasaIva(new BigDecimal(tasa)).build();
+        lenient().when(empresaRepository.findById(1)).thenReturn(Optional.of(empresa));
+        return empresa;
+    }
+
+    private static void assertMonto(String esperado, BigDecimal real) {
+        assertEquals(0, new BigDecimal(esperado).compareTo(real), "esperado " + esperado + " pero fue " + real);
+    }
+
+    @Test
+    @DisplayName("regla de oro: con la configuracion por defecto el total es el de siempre (suma de precios menos descuentos)")
+    void reglaDeOroConfiguracionPorDefecto() throws Exception {
+        empresaConIva(true, true, "13.00");
+        when(productoRepository.findById(1)).thenReturn(Optional.of(producto(1, "0.25", true)));
+        when(productoRepository.findById(2)).thenReturn(Optional.of(producto(2, "12.50", true)));
+
+        var cotizacion = service.cotizar(lineas(1, 4, 2, 1));
+        VentaResponse mostrador = service.registrarMostrador(lineas(1, 4, 2, 1), 7);
+        VentaResponse pedido = service.registrarPedido(lineas(1, 4, 2, 1), 7);
+
+        // 4 x 0.25 + 12.50 = 13.50, igual que antes de existir la configuracion
+        assertMonto("13.50", cotizacion.getTotal());
+        assertMonto("13.50", mostrador.getTotal());
+        assertMonto("13.50", pedido.getTotal());
+        // el IVA va dentro del precio: 13.50 / 1.13 = 11.95 gravado
+        assertMonto("11.95", mostrador.getVentasGravadas());
+        assertMonto("1.55", mostrador.getIva());
+        assertMonto("0.00", mostrador.getVentasExentas());
+        assertTrue(mostrador.getIvaIncluido());
+        assertMonto("13.00", mostrador.getTasaIvaAplicada());
+    }
+
+    @Test
+    @DisplayName("sin datos de empresa se asume el IVA de siempre: 13 % incluido")
+    void sinEmpresaSeAsumeLoDeSiempre() {
+        when(productoRepository.findById(1)).thenReturn(Optional.of(producto(1, "1.13", true)));
+
+        var cotizacion = service.cotizar(lineas(1, 1));
+
+        assertMonto("1.13", cotizacion.getTotal());
+        assertMonto("1.00", cotizacion.getVentasGravadas());
+        assertMonto("0.13", cotizacion.getIva());
+    }
+
+    @Test
+    @DisplayName("la cotizacion con IVA no incluido trae gravadas, exentas, iva y total a pagar")
+    void cotizacionIvaNoIncluido() {
+        empresaConIva(true, false, "13.00");
+        when(productoRepository.findById(1)).thenReturn(Optional.of(producto(1, "1.13", true)));
+        Producto exento = producto(2, "1.00", true);
+        exento.setExentoIva(true);
+        when(productoRepository.findById(2)).thenReturn(Optional.of(exento));
+
+        var cotizacion = service.cotizar(lineas(1, 2, 2, 1));
+
+        assertMonto("2.26", cotizacion.getVentasGravadas());
+        assertMonto("1.00", cotizacion.getVentasExentas());
+        assertMonto("0.29", cotizacion.getIva());
+        assertMonto("3.55", cotizacion.getTotal());
+        assertMonto("3.26", cotizacion.getSubtotal());
+        assertEquals(false, cotizacion.getIvaIncluido());
+        assertEquals(true, cotizacion.getLineas().get(1).getExento());
+    }
+
+    @Test
+    @DisplayName("la venta de mostrador con IVA no incluido guarda el desglose y el total a pagar con IVA")
+    void mostradorIvaNoIncluido() throws Exception {
+        empresaConIva(true, false, "13.00");
+        when(productoRepository.findById(1)).thenReturn(Optional.of(producto(1, "1.13", true)));
+        Producto exento = producto(2, "1.00", true);
+        exento.setExentoIva(true);
+        when(productoRepository.findById(2)).thenReturn(Optional.of(exento));
+
+        RegistroVentaRequest request = lineas(1, 2, 2, 1);
+        request.setTotalEsperado(new BigDecimal("3.55"));
+        VentaResponse venta = service.registrarMostrador(request, 7);
+
+        assertMonto("3.55", venta.getTotal());
+        assertMonto("2.26", venta.getVentasGravadas());
+        assertMonto("1.00", venta.getVentasExentas());
+        assertMonto("0.29", venta.getIva());
+        assertMonto("13.00", venta.getTasaIvaAplicada());
+        assertEquals(false, venta.getIvaIncluido());
+        assertEquals(true, venta.getDetalles().get(1).getExento());
+        assertEquals(false, venta.getDetalles().get(0).getExento());
+    }
+
+    @Test
+    @DisplayName("el cobro exige el total con IVA: si el cliente cotizo antes de que el IVA dejara de ir incluido, se rechaza")
+    void cobroConTotalViejoSeRechaza() throws Exception {
+        empresaConIva(true, false, "13.00");
+        when(productoRepository.findById(1)).thenReturn(Optional.of(producto(1, "1.13", true)));
+
+        RegistroVentaRequest request = lineas(1, 2);
+        request.setTotalEsperado(new BigDecimal("2.26")); // total cotizado cuando el IVA iba incluido
+
+        TotalCambioException error = assertThrows(TotalCambioException.class,
+                () -> service.registrarMostrador(request, 7));
+
+        assertTrue(error.getMessage().contains("$2.26") && error.getMessage().contains("$2.55"), error.getMessage());
+        verify(ventaRepository, never()).save(any());
+        verify(movimientoInventarioService, never()).crear(any(MovimientoProductoRequest.class));
+    }
+
+    @Test
+    @DisplayName("la confirmacion del pedido en linea tambien recalcula y rechaza un total desactualizado")
+    void pedidoConTotalViejoSeRechaza() throws Exception {
+        empresaConIva(true, false, "13.00");
+        when(productoRepository.findById(1)).thenReturn(Optional.of(producto(1, "1.13", true)));
+
+        RegistroVentaRequest viejo = lineas(1, 2);
+        viejo.setTotalEsperado(new BigDecimal("2.26"));
+        assertThrows(TotalCambioException.class, () -> service.registrarPedido(viejo, 7));
+
+        RegistroVentaRequest vigente = lineas(1, 2);
+        vigente.setTotalEsperado(new BigDecimal("2.55"));
+        VentaResponse pedido = service.registrarPedido(vigente, 7);
+
+        assertMonto("2.55", pedido.getTotal());
+        assertMonto("2.26", pedido.getVentasGravadas());
+        assertMonto("0.29", pedido.getIva());
+        assertEquals(VentaService.TIPO_EN_LINEA, pedido.getTipo());
+    }
+
+    @Test
+    @DisplayName("si la empresa no aplica IVA, la venta es toda exenta y sin IVA")
+    void ventaSinIva() throws Exception {
+        empresaConIva(false, true, "13.00");
+        when(productoRepository.findById(1)).thenReturn(Optional.of(producto(1, "1.13", true)));
+
+        VentaResponse venta = service.registrarMostrador(lineas(1, 2), 7);
+
+        assertMonto("2.26", venta.getTotal());
+        assertMonto("0.00", venta.getVentasGravadas());
+        assertMonto("2.26", venta.getVentasExentas());
+        assertMonto("0.00", venta.getIva());
+        assertEquals(false, venta.getAplicaIva());
+    }
+
+    @Test
+    @DisplayName("cambiar la configuracion o marcar un producto exento no modifica las ventas ya registradas")
+    void cambiarConfiguracionNoTocaVentasAnteriores() throws Exception {
+        Empresa empresa = empresaConIva(true, true, "13.00");
+        Producto pan = producto(1, "1.13", true);
+        when(productoRepository.findById(1)).thenReturn(Optional.of(pan));
+
+        VentaResponse original = service.registrarMostrador(lineas(1, 2), 7);
+        assertMonto("2.26", original.getTotal());
+
+        ArgumentCaptor<Venta> ventaCaptor = ArgumentCaptor.forClass(Venta.class);
+        verify(ventaRepository).save(ventaCaptor.capture());
+        Venta guardada = ventaCaptor.getValue();
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<List<VentaDetalle>> detallesCaptor = ArgumentCaptor.forClass(List.class);
+        verify(ventaDetalleRepository).saveAll(detallesCaptor.capture());
+
+        // La empresa cambia todo: tasa 16 %, IVA no incluido y luego deja de aplicarlo; el producto pasa a exento.
+        empresa.setTasaIva(new BigDecimal("16.00"));
+        empresa.setIvaIncluido(false);
+        empresa.setAplicaIva(false);
+        pan.setExentoIva(true);
+
+        when(ventaRepository.findByUsuarioIdOrderByFechaDesc(7)).thenReturn(List.of(guardada));
+        when(ventaDetalleRepository.findByVentaId(100)).thenReturn(detallesCaptor.getValue());
+        VentaResponse reimpresa = service.misPedidos(7).get(0);
+
+        assertMonto("2.26", reimpresa.getTotal());
+        assertMonto("2.00", reimpresa.getVentasGravadas());
+        assertMonto("0.00", reimpresa.getVentasExentas());
+        assertMonto("0.26", reimpresa.getIva());
+        assertMonto("13.00", reimpresa.getTasaIvaAplicada());
+        assertEquals(true, reimpresa.getAplicaIva());
+        assertEquals(true, reimpresa.getIvaIncluido());
+        assertEquals(false, reimpresa.getDetalles().get(0).getExento());
+        assertMonto("1.0000", reimpresa.getDetalles().get(0).getPrecioUnitarioSinIva());
+
+        // Una venta nueva ya usa la configuracion nueva (no aplica IVA y el producto es exento).
+        VentaResponse nueva = service.registrarMostrador(lineas(1, 2), 7);
+        assertMonto("2.26", nueva.getVentasExentas());
+        assertMonto("0.00", nueva.getIva());
+        assertEquals(false, nueva.getAplicaIva());
     }
 }

@@ -60,4 +60,7 @@ public class ProductoRequest {
 
     /** Opcional: al crear se asume true; al actualizar, si falta se conserva el valor actual. */
     private Boolean disponibleTienda;
+
+    /** Opcional: al crear se asume false; al actualizar, si falta se conserva el valor actual. */
+    private Boolean exentoIva;
 }

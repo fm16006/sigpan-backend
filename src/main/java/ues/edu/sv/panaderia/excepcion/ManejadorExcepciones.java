@@ -36,6 +36,11 @@ public class ManejadorExcepciones {
         return respuesta(HttpStatus.BAD_REQUEST, ex.getMessage(), "BAD_REQUEST");
     }
 
+    @ExceptionHandler(TotalCambioException.class)
+    public ResponseEntity<ErrorResponse> totalCambio(TotalCambioException ex) {
+        return respuesta(HttpStatus.CONFLICT, ex.getMessage(), "TOTAL_CAMBIO");
+    }
+
     @ExceptionHandler(ConflictoException.class)
     public ResponseEntity<ErrorResponse> conflicto(ConflictoException ex) {
         return respuesta(HttpStatus.CONFLICT, ex.getMessage(), "CONFLICT");

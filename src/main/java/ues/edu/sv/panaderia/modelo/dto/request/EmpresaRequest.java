@@ -1,5 +1,8 @@
 package ues.edu.sv.panaderia.modelo.dto.request;
 
+import jakarta.validation.constraints.DecimalMax;
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
@@ -10,6 +13,8 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import ues.edu.sv.panaderia.modelo.dto.FormatosFiscales;
+
+import java.math.BigDecimal;
 
 @Getter
 @Setter
@@ -52,4 +57,16 @@ public class EmpresaRequest {
     @Email(message = "El correo no tiene un formato válido")
     @Size(max = 100, message = "El correo admite hasta 100 caracteres")
     private String correo;
+
+    /** Opcional: si falta se conserva la configuracion actual. */
+    private Boolean aplicaIva;
+
+    /** Opcional: si falta se conserva la configuracion actual. */
+    private Boolean ivaIncluido;
+
+    /** Porcentaje de IVA (13 = 13 %). Opcional: si falta se conserva la actual. */
+    @DecimalMin(value = "0.00", message = "La tasa de IVA no puede ser negativa")
+    @DecimalMax(value = "100.00", message = "La tasa de IVA no puede pasar de 100 %")
+    @Digits(integer = 3, fraction = 2, message = "La tasa de IVA admite hasta dos decimales")
+    private BigDecimal tasaIva;
 }
