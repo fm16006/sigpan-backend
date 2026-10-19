@@ -23,6 +23,8 @@ public class FormulaResponse {
 
     private BigDecimal cantidadProduccion;
 
+    private BigDecimal porcentajeMerma;
+
     private Integer productoId;
 
     private String producto;
