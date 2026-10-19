@@ -11,4 +11,6 @@ public interface ProduccionRepository
     List<Produccion> findByProductoId(Integer productoId);
 
     List<Produccion> findByEstado(String estado);
+
+    boolean existsByProductoId(Integer productoId);
 }

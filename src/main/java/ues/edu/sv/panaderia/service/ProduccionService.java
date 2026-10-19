@@ -69,6 +69,8 @@ public class ProduccionService {
                         "El producto no existe"
                 ));
 
+        ReglasProducto.exigirElaborado(producto);
+
         Formula formula = formulaRepository.findById(
                 request.getFormulaId()
         ).orElseThrow(() ->

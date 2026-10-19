@@ -14,20 +14,24 @@ import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import ues.edu.sv.panaderia.control.CompraController;
 import ues.edu.sv.panaderia.control.EmpresaController;
 import ues.edu.sv.panaderia.control.FormulaController;
 import ues.edu.sv.panaderia.control.MateriaPrimaController;
 import ues.edu.sv.panaderia.control.ProductoController;
+import ues.edu.sv.panaderia.control.ProveedorController;
 import ues.edu.sv.panaderia.control.RolController;
 import ues.edu.sv.panaderia.control.SucursalController;
 import ues.edu.sv.panaderia.control.UsuarioController;
 import ues.edu.sv.panaderia.control.VentaController;
+import ues.edu.sv.panaderia.service.CompraService;
 import ues.edu.sv.panaderia.service.CostoFormulaService;
 import ues.edu.sv.panaderia.service.EmpresaService;
 import ues.edu.sv.panaderia.service.ExplosionMaterialesService;
 import ues.edu.sv.panaderia.service.FormulaService;
 import ues.edu.sv.panaderia.service.MateriaPrimaService;
 import ues.edu.sv.panaderia.service.ProductoService;
+import ues.edu.sv.panaderia.service.ProveedorService;
 import ues.edu.sv.panaderia.service.RolService;
 import ues.edu.sv.panaderia.service.SesionService;
 import ues.edu.sv.panaderia.service.SucursalService;
@@ -41,7 +45,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @WebMvcTest(controllers = {
         ProductoController.class, UsuarioController.class, VentaController.class,
         FormulaController.class, MateriaPrimaController.class, RolController.class,
-        EmpresaController.class, SucursalController.class
+        EmpresaController.class, SucursalController.class,
+        CompraController.class, ProveedorController.class
 })
 @Import(SeguridadConfig.class)
 @EnableConfigurationProperties(SeguridadProperties.class)
@@ -87,6 +92,12 @@ class SeguridadConfigTest {
     @MockitoBean
     private SucursalService sucursalService;
 
+    @MockitoBean
+    private CompraService compraService;
+
+    @MockitoBean
+    private ProveedorService proveedorService;
+
     private MockHttpServletRequestBuilder como(String rol, String metodo, String ruta) {
         MockHttpServletRequestBuilder solicitud = request(HttpMethod.valueOf(metodo), ruta)
                 .contentType(MediaType.APPLICATION_JSON)
@@ -127,6 +138,19 @@ class SeguridadConfigTest {
             "JEFE_PRODUCCION, GET,   /materias-primas,     200",
             "JEFE_PRODUCCION, POST,  /productos,           403",
             "JEFE_PRODUCCION, GET,   /roles,               403",
+            "BODEGUERO,       GET,   /proveedores,         200",
+            "BODEGUERO,       GET,   /compras,             200",
+            "BODEGUERO,       POST,  /compras,             422",
+            "BODEGUERO,       POST,  /proveedores,         422",
+            "JEFE_PRODUCCION, GET,   /compras,             200",
+            "JEFE_PRODUCCION, GET,   /proveedores,         200",
+            "JEFE_PRODUCCION, POST,  /compras,             403",
+            "JEFE_PRODUCCION, PUT,   /proveedores/1,       403",
+            "JEFE_PRODUCCION, DELETE, /proveedores/1,      403",
+            "CAJERO,          GET,   /compras,             403",
+            "CLIENTE,         GET,   /proveedores,         403",
+            "ANONIMO,         GET,   /compras,             401",
+            "ADMINISTRADOR,   POST,  /compras,             422",
             "ADMINISTRADOR,   GET,   /usuarios,            200",
             "ADMINISTRADOR,   GET,   /roles,               200",
             "ADMINISTRADOR,   GET,   /ventas/corte,        200",

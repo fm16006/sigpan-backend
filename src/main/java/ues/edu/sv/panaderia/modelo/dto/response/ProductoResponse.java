@@ -6,6 +6,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import ues.edu.sv.panaderia.config.Especialidad;
+import ues.edu.sv.panaderia.config.TipoProducto;
 
 import java.math.BigDecimal;
 
@@ -45,4 +46,9 @@ public class ProductoResponse {
     private String alergenos;
 
     private Especialidad especialidad;
+
+    private TipoProducto tipo;
+
+    /** Solo REVENTA: costo promedio ponderado de sus compras. Null para los elaborados. */
+    private BigDecimal costoPromedio;
 }

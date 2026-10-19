@@ -12,6 +12,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import ues.edu.sv.panaderia.config.Especialidad;
+import ues.edu.sv.panaderia.config.TipoProducto;
 
 import java.math.BigDecimal;
 
@@ -50,5 +51,7 @@ public class ProductoRequest {
 
     @NotNull(message = "La especialidad es obligatoria")
     private Especialidad especialidad;
-}
 
+    /** Opcional: al crear se asume ELABORADO; al actualizar, si falta se conserva el tipo actual. */
+    private TipoProducto tipo;
+}

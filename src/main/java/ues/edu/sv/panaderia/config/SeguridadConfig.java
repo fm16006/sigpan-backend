@@ -66,6 +66,10 @@ public class SeguridadConfig {
             "/movimientos-inventario", "/movimientos-inventario/**"
     };
 
+    private static final String[] RUTAS_COMPRAS = {
+            "/proveedores", "/proveedores/**", "/compras", "/compras/**"
+    };
+
     private static final String[] RUTAS_PRODUCCION = {
             "/formulas", "/formulas/**", "/formula-detalles", "/formula-detalles/**",
             "/producciones", "/producciones/**", "/produccion-detalle", "/produccion-detalle/**"
@@ -106,6 +110,10 @@ public class SeguridadConfig {
                         .requestMatchers(HttpMethod.GET, RUTAS_INVENTARIO)
                         .hasAnyRole(Roles.ADMINISTRADOR, Roles.JEFE_PRODUCCION, Roles.BODEGUERO)
                         .requestMatchers(RUTAS_INVENTARIO)
+                        .hasAnyRole(Roles.ADMINISTRADOR, Roles.BODEGUERO)
+                        .requestMatchers(HttpMethod.GET, RUTAS_COMPRAS)
+                        .hasAnyRole(Roles.ADMINISTRADOR, Roles.JEFE_PRODUCCION, Roles.BODEGUERO)
+                        .requestMatchers(RUTAS_COMPRAS)
                         .hasAnyRole(Roles.ADMINISTRADOR, Roles.BODEGUERO)
                         .requestMatchers(RUTAS_PRODUCCION)
                         .hasAnyRole(Roles.ADMINISTRADOR, Roles.JEFE_PRODUCCION)

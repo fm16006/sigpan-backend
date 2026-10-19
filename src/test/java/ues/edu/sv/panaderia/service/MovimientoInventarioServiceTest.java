@@ -187,6 +187,31 @@ class MovimientoInventarioServiceTest {
     }
 
     @Test
+    @DisplayName("La entrada de un producto de reventa guarda el documento y promedia el costo de las compras")
+    void entradaDeProductoGuardaDocumento() throws Exception {
+        InventarioProducto inventario = InventarioProducto.builder()
+                .id(3).cantidad(new BigDecimal("24"))
+                .producto(Producto.builder().id(9).nombre("Gaseosa").build())
+                .build();
+        MovimientoProducto anterior = MovimientoProducto.builder()
+                .tipo("ENTRADA").cantidad(new BigDecimal("24"))
+                .costoInicial(new BigDecimal("0.40")).costoFinal(new BigDecimal("0.40")).build();
+
+        when(inventarioProductoRepository.findById(3)).thenReturn(Optional.of(inventario));
+        when(movimientoProductoRepository.findLastMovimientoByInventarioId(eq(3), any()))
+                .thenReturn(List.of(anterior));
+
+        service.crear(MovimientoProductoRequest.builder()
+                .inventarioId(3).tipo("ENTRADA").documento("  CCF 77 ")
+                .cantidad(new BigDecimal("24")).costoInicial(new BigDecimal("0.60")).build());
+
+        ArgumentCaptor<MovimientoProducto> guardado = ArgumentCaptor.forClass(MovimientoProducto.class);
+        verify(movimientoProductoRepository).save(guardado.capture());
+        assertEquals("CCF 77", guardado.getValue().getDocumento());
+        assertEquals(0, new BigDecimal("0.50").compareTo(guardado.getValue().getCostoFinal()));
+    }
+
+    @Test
     @DisplayName("Un ajuste manual de insumos registra AJUSTE_INVENTARIO con saldo anterior y posterior")
     void ajusteManualRegistraSaldos() throws Exception {
         when(inventarioRepository.findById(1)).thenReturn(Optional.of(inventario("10")));
