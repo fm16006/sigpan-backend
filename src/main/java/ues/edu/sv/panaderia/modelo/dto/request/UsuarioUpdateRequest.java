@@ -30,6 +30,9 @@ public class UsuarioUpdateRequest {
     @NotNull(message = "El rol es obligatorio")
     private Integer rolId;
 
+    /** Obligatoria para el personal (cualquier rol distinto de CLIENTE). */
+    private Integer sucursalId;
+
     @NotNull(message = "Indica si la cuenta esta activa")
     private Boolean activo;
 }

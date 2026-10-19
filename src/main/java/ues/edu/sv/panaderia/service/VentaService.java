@@ -3,10 +3,13 @@ package ues.edu.sv.panaderia.service;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import ues.edu.sv.panaderia.config.TipoEvento;
 import ues.edu.sv.panaderia.config.TipoMoviento;
+import ues.edu.sv.panaderia.excepcion.AccesoDenegadoException;
 import ues.edu.sv.panaderia.excepcion.ConflictoException;
 import ues.edu.sv.panaderia.excepcion.RecursoNoEncontradoException;
 import ues.edu.sv.panaderia.excepcion.SolicitudInvalidaException;
@@ -17,22 +20,27 @@ import ues.edu.sv.panaderia.modelo.dto.response.CorteCajaResponse;
 import ues.edu.sv.panaderia.modelo.dto.response.CotizacionResponse;
 import ues.edu.sv.panaderia.modelo.dto.response.LineaCotizadaResponse;
 import ues.edu.sv.panaderia.modelo.dto.response.VentaResponse;
+import ues.edu.sv.panaderia.modelo.entity.Caja;
 import ues.edu.sv.panaderia.modelo.entity.InventarioProducto;
 import ues.edu.sv.panaderia.modelo.entity.PedidoEstado;
 import ues.edu.sv.panaderia.modelo.entity.Producto;
+import ues.edu.sv.panaderia.modelo.entity.Sucursal;
 import ues.edu.sv.panaderia.modelo.entity.Usuario;
 import ues.edu.sv.panaderia.modelo.entity.Venta;
 import ues.edu.sv.panaderia.modelo.entity.VentaDetalle;
 import ues.edu.sv.panaderia.modelo.mapper.VentaDetalleMapper;
 import ues.edu.sv.panaderia.modelo.mapper.VentaMapper;
+import ues.edu.sv.panaderia.repository.CajaRepository;
 import ues.edu.sv.panaderia.repository.PedidoEstadoRepository;
 import ues.edu.sv.panaderia.repository.ProductoRepository;
+import ues.edu.sv.panaderia.repository.SucursalRepository;
 import ues.edu.sv.panaderia.repository.UsuarioRepository;
 import ues.edu.sv.panaderia.repository.VentaDetalleRepository;
 import ues.edu.sv.panaderia.repository.VentaRepository;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -72,6 +80,8 @@ public class VentaService {
     private final MovimientoInventarioService movimientoInventarioService;
     private final PedidoEstadoRepository pedidoEstadoRepository;
     private final MotorPromocionesService motorPromociones;
+    private final SucursalRepository sucursalRepository;
+    private final CajaRepository cajaRepository;
 
     /** Cotiza la canasta con el motor de promociones. No registra nada. */
     @Transactional(readOnly = true)
@@ -83,7 +93,24 @@ public class VentaService {
     @Transactional(readOnly = true)
     public List<VentaResponse> listar() {
 
-        return ventaRepository.findAll()
+        return listar(null, null);
+    }
+
+    /** Todas las ventas, opcionalmente de una sucursal y/o una caja (la mas reciente primero). */
+    @Transactional(readOnly = true)
+    public List<VentaResponse> listar(Integer sucursalId, Integer cajaId) {
+
+        if (sucursalId == null && cajaId == null) {
+            return ventaRepository.findAll()
+                    .stream()
+                    .map(ventaMapper::toResponse)
+                    .toList();
+        }
+
+        validarCajaDeSucursal(sucursalId, cajaId);
+
+        return ventaRepository.findAll(filtro(null, null, null, null, sucursalId, cajaId),
+                        Sort.by(Sort.Direction.DESC, "fecha"))
                 .stream()
                 .map(ventaMapper::toResponse)
                 .toList();
@@ -193,16 +220,44 @@ public class VentaService {
         return conDetalles(venta);
     }
 
+    /**
+     * Corte de las ventas de mostrador del dia. El administrador ve todas (o filtra por sucursal/caja);
+     * el cajero queda limitado a su sucursal y a sus propias ventas.
+     */
     @Transactional(readOnly = true)
-    public CorteCajaResponse corte(LocalDate fecha, Integer usuarioId) {
+    public CorteCajaResponse corte(
+            LocalDate fecha,
+            Integer sesionUsuarioId,
+            boolean esAdmin,
+            Integer sucursalId,
+            Integer cajaId
+    ) {
 
         var desde = fecha.atStartOfDay();
         var hasta = fecha.plusDays(1).atStartOfDay();
 
-        List<Venta> ventas = (usuarioId == null
-                ? ventaRepository.findByTipoAndFechaBetweenOrderByFechaDesc(TIPO_MOSTRADOR, desde, hasta)
-                : ventaRepository.findByTipoAndUsuarioIdAndFechaBetweenOrderByFechaDesc(
-                        TIPO_MOSTRADOR, usuarioId, desde, hasta))
+        Integer usuarioId = null;
+
+        if (!esAdmin) {
+            Usuario sesion = usuarioRepository.findById(sesionUsuarioId)
+                    .orElseThrow(() -> new RecursoNoEncontradoException("El usuario no existe."));
+
+            if (sesion.getSucursal() == null) {
+                throw new SolicitudInvalidaException("Tu usuario no tiene una sucursal asignada.");
+            }
+            if (sucursalId != null && !sucursalId.equals(sesion.getSucursal().getId())) {
+                throw new AccesoDenegadoException("Solo podes consultar las ventas de tu sucursal.");
+            }
+
+            usuarioId = sesionUsuarioId;
+            sucursalId = sesion.getSucursal().getId();
+        }
+
+        validarCajaDeSucursal(sucursalId, cajaId);
+
+        List<Venta> ventas = ventaRepository
+                .findAll(filtro(TIPO_MOSTRADOR, desde, hasta, usuarioId, sucursalId, cajaId),
+                        Sort.by(Sort.Direction.DESC, "fecha"))
                 .stream()
                 .filter(venta -> !CANCELADO.equals(venta.getEstado()))
                 .toList();
@@ -227,6 +282,75 @@ public class VentaService {
                 .build();
     }
 
+    private Specification<Venta> filtro(
+            String tipo,
+            LocalDateTime desde,
+            LocalDateTime hasta,
+            Integer usuarioId,
+            Integer sucursalId,
+            Integer cajaId
+    ) {
+
+        return (venta, consulta, cb) -> {
+            List<jakarta.persistence.criteria.Predicate> condiciones = new ArrayList<>();
+            if (tipo != null) {
+                condiciones.add(cb.equal(venta.get("tipo"), tipo));
+            }
+            if (desde != null) {
+                condiciones.add(cb.greaterThanOrEqualTo(venta.<LocalDateTime>get("fecha"), desde));
+                condiciones.add(cb.lessThan(venta.<LocalDateTime>get("fecha"), hasta));
+            }
+            if (usuarioId != null) {
+                condiciones.add(cb.equal(venta.get("usuario").get("id"), usuarioId));
+            }
+            if (sucursalId != null) {
+                condiciones.add(cb.equal(venta.get("sucursal").get("id"), sucursalId));
+            }
+            if (cajaId != null) {
+                condiciones.add(cb.equal(venta.get("caja").get("id"), cajaId));
+            }
+            return cb.and(condiciones.toArray(new jakarta.persistence.criteria.Predicate[0]));
+        };
+    }
+
+    /** Si se pide una caja junto con una sucursal, la caja debe ser de esa sucursal. */
+    private void validarCajaDeSucursal(Integer sucursalId, Integer cajaId) {
+
+        if (cajaId == null) {
+            return;
+        }
+
+        Caja caja = cajaRepository.findById(cajaId)
+                .orElseThrow(() -> new RecursoNoEncontradoException("La caja no existe."));
+
+        if (sucursalId != null && !sucursalId.equals(caja.getSucursal().getId())) {
+            throw new SolicitudInvalidaException("La caja no pertenece a la sucursal indicada.");
+        }
+    }
+
+    /** Caja de una venta de mostrador: la pedida (de la sucursal del cajero) o la primera activa. */
+    private Caja cajaDeMostrador(Usuario cajero, Integer cajaId) {
+
+        Sucursal sucursal = cajero.getSucursal();
+
+        if (cajaId == null) {
+            return cajaRepository.findFirstBySucursalIdAndActivoTrueOrderByIdAsc(sucursal.getId())
+                    .orElseThrow(() -> new SolicitudInvalidaException(
+                            "La sucursal " + sucursal.getNombre() + " no tiene cajas activas."));
+        }
+
+        Caja caja = cajaRepository.findById(cajaId)
+                .orElseThrow(() -> new RecursoNoEncontradoException("La caja no existe."));
+
+        if (!sucursal.getId().equals(caja.getSucursal().getId())) {
+            throw new SolicitudInvalidaException("La caja " + caja.getNombre() + " no es de tu sucursal.");
+        }
+        if (!Boolean.TRUE.equals(caja.getActivo())) {
+            throw new SolicitudInvalidaException("La caja " + caja.getNombre() + " esta desactivada.");
+        }
+        return caja;
+    }
+
     private VentaResponse registrar(
             RegistroVentaRequest request,
             Integer usuarioId,
@@ -236,6 +360,22 @@ public class VentaService {
 
         Usuario usuario = usuarioRepository.findById(usuarioId)
                 .orElseThrow(() -> new RecursoNoEncontradoException("El usuario no existe."));
+
+        Sucursal sucursal;
+        Caja caja = null;
+
+        if (TIPO_MOSTRADOR.equals(tipo)) {
+            if (usuario.getSucursal() == null) {
+                throw new SolicitudInvalidaException("Tu usuario no tiene una sucursal asignada.");
+            }
+            sucursal = usuario.getSucursal();
+            caja = cajaDeMostrador(usuario, request.getCajaId());
+        } else {
+            // Los pedidos en linea los atiende la sucursal activa mas antigua (la principal) y no usan caja.
+            sucursal = sucursalRepository.findFirstByActivoTrueOrderByIdAsc()
+                    .orElseThrow(() -> new SolicitudInvalidaException(
+                            "No hay una sucursal activa para atender el pedido."));
+        }
 
         Map<Integer, Integer> cantidades = new LinkedHashMap<>();
         for (LineaVentaRequest linea : request.getLineas()) {
@@ -280,6 +420,8 @@ public class VentaService {
 
         Venta venta = ventaRepository.save(Venta.builder()
                 .usuario(usuario)
+                .sucursal(sucursal)
+                .caja(caja)
                 .tipo(tipo)
                 .estado(estado)
                 .build());
