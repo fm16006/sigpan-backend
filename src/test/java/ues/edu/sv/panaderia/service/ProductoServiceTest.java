@@ -95,6 +95,38 @@ class ProductoServiceTest {
     }
 
     @Test
+    @DisplayName("No se puede crear un producto en una categoria desactivada")
+    void crearEnCategoriaInactiva() {
+        when(productoRepository.existsByCodigo("PAN-02")).thenReturn(false);
+        when(categoriaRepository.findById(1)).thenReturn(Optional.of(
+                Categoria.builder().id(1).nombre("Vieja").activo(false).build()));
+
+        SolicitudInvalidaException error = assertThrows(SolicitudInvalidaException.class,
+                () -> service.crear(solicitud("pan-02")));
+
+        assertEquals("La categoría 'Vieja' está desactivada", error.getMessage());
+        verify(productoRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("Un producto conserva su categoria aunque se haya desactivado, pero no puede pasar a otra inactiva")
+    void actualizarConCategoriaInactiva() throws Exception {
+        Categoria vieja = Categoria.builder().id(1).nombre("Vieja").activo(false).build();
+        Categoria otra = Categoria.builder().id(2).nombre("Otra").activo(false).build();
+        Producto existente = Producto.builder().id(3).nombre("Concha")
+                .categoria(vieja).precio(BigDecimal.ONE).build();
+        when(productoRepository.findById(3)).thenReturn(Optional.of(existente));
+        when(categoriaRepository.findById(1)).thenReturn(Optional.of(vieja));
+        when(categoriaRepository.findById(2)).thenReturn(Optional.of(otra));
+
+        service.actualizar(3, solicitud("PAN-03"), true);
+
+        ProductoRequest haciaOtra = solicitud("PAN-03");
+        haciaOtra.setCategoriaId(2);
+        assertThrows(SolicitudInvalidaException.class, () -> service.actualizar(3, haciaOtra, true));
+    }
+
+    @Test
     @DisplayName("El codigo se normaliza a mayusculas y sin espacios al crear")
     void crearNormalizaCodigo() throws Exception {
         when(productoRepository.existsByCodigo("PAN-02")).thenReturn(false);

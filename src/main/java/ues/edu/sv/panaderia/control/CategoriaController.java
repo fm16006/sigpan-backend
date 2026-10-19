@@ -54,7 +54,7 @@ public class CategoriaController {
 
     @Operation(
             summary = "Listar categorías",
-            description = "Obtiene todas las categorías registradas"
+            description = "Obtiene todas las categorías (activas e inactivas) con la cantidad de productos y de combos que usa cada una"
     )
     @ApiResponse(
             responseCode = "200",
@@ -122,13 +122,14 @@ public class CategoriaController {
     }
 
     @Operation(
-            summary = "Eliminar categoría",
-            description = "Elimina una categoría utilizando su ID"
+            summary = "Desactivar categoría",
+            description = "Desactiva una categoría (no se borra: sus productos, combos y ventas históricas la conservan). "
+                    + "Se reactiva con PATCH /categorias/{id}/activar. Queda en la bitácora con el valor anterior y el posterior."
     )
     @ApiResponses({
             @ApiResponse(
                     responseCode = "204",
-                    description = "Categoría eliminada correctamente"
+                    description = "Categoría desactivada correctamente"
             ),
             @ApiResponse(
                     responseCode = "404",
@@ -140,9 +141,30 @@ public class CategoriaController {
             @PathVariable Integer id
     ) throws JsonProcessingException {
 
-        categoriaService.eliminar(id);
+        categoriaService.desactivar(id);
 
         return ResponseEntity.noContent().build();
     }
-}
 
+    @Operation(
+            summary = "Reactivar categoría",
+            description = "Vuelve a activar una categoría desactivada. Queda en la bitácora con el valor anterior y el posterior."
+    )
+    @ApiResponses({
+            @ApiResponse(
+                    responseCode = "200",
+                    description = "Categoría reactivada correctamente"
+            ),
+            @ApiResponse(
+                    responseCode = "404",
+                    description = "Categoría no encontrada"
+            )
+    })
+    @PatchMapping("/{id}/activar")
+    public ResponseEntity<CategoriaResponse> activar(
+            @PathVariable Integer id
+    ) throws JsonProcessingException {
+
+        return ResponseEntity.ok(categoriaService.activar(id));
+    }
+}

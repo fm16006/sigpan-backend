@@ -30,4 +30,9 @@ public class Combo {
     @Column(nullable = false)
     @Builder.Default
     private Boolean activo = true;
+
+    /** Categoria del combo en el punto de venta; null = va a la categoria "Combos". */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "categoria_id")
+    private Categoria categoria;
 }
