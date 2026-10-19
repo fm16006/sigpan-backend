@@ -94,6 +94,8 @@ public class SeguridadConfig {
                         .hasRole(Roles.ADMINISTRADOR)
 
                         .requestMatchers(HttpMethod.GET, RUTAS_CATALOGO).permitAll()
+                        .requestMatchers(HttpMethod.GET, "/empresa").permitAll()
+                        .requestMatchers("/empresa", "/empresa/**").hasRole(Roles.ADMINISTRADOR)
                         .requestMatchers("/productos/*/imagen")
                         .hasAnyRole(Roles.ADMINISTRADOR, Roles.JEFE_PRODUCCION)
                         .requestMatchers(HttpMethod.PUT, "/productos/*")

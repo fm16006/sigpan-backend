@@ -14,6 +14,7 @@ import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import ues.edu.sv.panaderia.control.EmpresaController;
 import ues.edu.sv.panaderia.control.FormulaController;
 import ues.edu.sv.panaderia.control.MateriaPrimaController;
 import ues.edu.sv.panaderia.control.ProductoController;
@@ -21,6 +22,7 @@ import ues.edu.sv.panaderia.control.RolController;
 import ues.edu.sv.panaderia.control.UsuarioController;
 import ues.edu.sv.panaderia.control.VentaController;
 import ues.edu.sv.panaderia.service.CostoFormulaService;
+import ues.edu.sv.panaderia.service.EmpresaService;
 import ues.edu.sv.panaderia.service.ExplosionMaterialesService;
 import ues.edu.sv.panaderia.service.FormulaService;
 import ues.edu.sv.panaderia.service.MateriaPrimaService;
@@ -36,7 +38,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @WebMvcTest(controllers = {
         ProductoController.class, UsuarioController.class, VentaController.class,
-        FormulaController.class, MateriaPrimaController.class, RolController.class
+        FormulaController.class, MateriaPrimaController.class, RolController.class,
+        EmpresaController.class
 })
 @Import(SeguridadConfig.class)
 @EnableConfigurationProperties(SeguridadProperties.class)
@@ -75,6 +78,9 @@ class SeguridadConfigTest {
 
     @MockitoBean
     private RolService rolService;
+
+    @MockitoBean
+    private EmpresaService empresaService;
 
     private MockHttpServletRequestBuilder como(String rol, String metodo, String ruta) {
         MockHttpServletRequestBuilder solicitud = request(HttpMethod.valueOf(metodo), ruta)
@@ -118,7 +124,15 @@ class SeguridadConfigTest {
             "JEFE_PRODUCCION, GET,   /roles,               403",
             "ADMINISTRADOR,   GET,   /usuarios,            200",
             "ADMINISTRADOR,   GET,   /roles,               200",
-            "ADMINISTRADOR,   GET,   /ventas/corte,        200"
+            "ADMINISTRADOR,   GET,   /ventas/corte,        200",
+            "ANONIMO,         GET,   /empresa,             200",
+            "CAJERO,          GET,   /empresa,             200",
+            "ANONIMO,         PUT,   /empresa,             401",
+            "CAJERO,          PUT,   /empresa,             403",
+            "JEFE_PRODUCCION, PUT,   /empresa,             403",
+            "CLIENTE,         POST,  /empresa/logo,        403",
+            "CAJERO,          DELETE, /empresa/logo,       403",
+            "ADMINISTRADOR,   PUT,   /empresa,             422"
     })
     void matrizDePermisos(String rol, String metodo, String ruta, int esperado) throws Exception {
         mvc.perform(como(rol, metodo, ruta)).andExpect(status().is(esperado));
