@@ -36,6 +36,10 @@ public class MovimientoProducto {
     @Column(length = 255)
     private String motivo;
 
+    /** Documento de respaldo (compras de reventa). */
+    @Column(length = 50)
+    private String documento;
+
     @Column(nullable = false, precision = 10, scale = 3)
     @Builder.Default
     private BigDecimal costoInicial = BigDecimal.ZERO;

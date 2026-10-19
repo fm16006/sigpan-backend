@@ -13,6 +13,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 import ues.edu.sv.panaderia.config.Roles;
+import ues.edu.sv.panaderia.config.TipoProducto;
 import ues.edu.sv.panaderia.modelo.dto.request.ProductoRequest;
 import ues.edu.sv.panaderia.modelo.dto.response.ProductoResponse;
 import ues.edu.sv.panaderia.service.ProductoService;
@@ -60,17 +61,19 @@ public class ProductoController {
 
     @Operation(
             summary = "Listar productos",
-            description = "Obtiene todos los productos registrados"
+            description = "Obtiene todos los productos registrados; con ?tipo=ELABORADO o REVENTA filtra por tipo"
     )
     @ApiResponse(
             responseCode = "200",
             description = "Productos obtenidos correctamente"
     )
     @GetMapping
-    public ResponseEntity<List<ProductoResponse>> listar() {
+    public ResponseEntity<List<ProductoResponse>> listar(
+            @RequestParam(required = false) TipoProducto tipo
+    ) {
 
         return ResponseEntity.ok(
-                productoService.listar()
+                productoService.listar(tipo)
         );
     }
 
@@ -131,10 +134,12 @@ public class ProductoController {
             description = "Productos activos obtenidos correctamente"
     )
     @GetMapping("/activos")
-    public ResponseEntity<List<ProductoResponse>> listarActivos() {
+    public ResponseEntity<List<ProductoResponse>> listarActivos(
+            @RequestParam(required = false) TipoProducto tipo
+    ) {
 
         return ResponseEntity.ok(
-                productoService.listarActivos()
+                productoService.listarActivos(tipo)
         );
     }
 

@@ -9,19 +9,26 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import ues.edu.sv.panaderia.config.Especialidad;
+import ues.edu.sv.panaderia.config.TipoProducto;
+import ues.edu.sv.panaderia.modelo.dto.response.ProductoResponse;
+import ues.edu.sv.panaderia.modelo.entity.Formula;
+import ues.edu.sv.panaderia.modelo.entity.InventarioProducto;
 import ues.edu.sv.panaderia.excepcion.ConflictoException;
 import ues.edu.sv.panaderia.modelo.dto.request.ProductoRequest;
 import ues.edu.sv.panaderia.modelo.entity.Categoria;
 import ues.edu.sv.panaderia.modelo.entity.Producto;
 import ues.edu.sv.panaderia.modelo.mapper.ProductoMapper;
 import ues.edu.sv.panaderia.repository.CategoriaRepository;
+import ues.edu.sv.panaderia.repository.FormulaRepository;
 import ues.edu.sv.panaderia.repository.InventarioProductoRepository;
+import ues.edu.sv.panaderia.repository.ProduccionRepository;
 import ues.edu.sv.panaderia.repository.ProductoRepository;
 
 import java.math.BigDecimal;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -46,6 +53,15 @@ class ProductoServiceTest {
     @Mock
     private LogService logService;
 
+    @Mock
+    private FormulaRepository formulaRepository;
+
+    @Mock
+    private ProduccionRepository produccionRepository;
+
+    @Mock
+    private MovimientoInventarioService movimientoInventarioService;
+
     private ProductoService service;
     private Categoria categoria;
 
@@ -57,7 +73,10 @@ class ProductoServiceTest {
                 inventarioProductoRepository,
                 new ProductoMapper(),
                 logService,
-                new ObjectMapper().findAndRegisterModules()
+                new ObjectMapper().findAndRegisterModules(),
+                formulaRepository,
+                produccionRepository,
+                movimientoInventarioService
         );
         categoria = Categoria.builder().id(1).nombre("Pan").build();
         lenient().when(productoRepository.save(any())).thenAnswer(i -> i.getArgument(0));
@@ -144,6 +163,95 @@ class ProductoServiceTest {
         service.actualizar(3, solicitud("PAN-03"), true);
 
         verify(logService, never()).registrarCambio(anyString(), anyString(), any(), any());
+    }
+
+    @Test
+    @DisplayName("Un producto nuevo sin tipo se crea como ELABORADO")
+    void crearSinTipoEsElaborado() throws Exception {
+        when(productoRepository.existsByCodigo("PAN-02")).thenReturn(false);
+        when(categoriaRepository.findById(1)).thenReturn(Optional.of(categoria));
+
+        ProductoResponse respuesta = service.crear(solicitud("pan-02"));
+
+        assertEquals(TipoProducto.ELABORADO, respuesta.getTipo());
+        assertNull(respuesta.getCostoPromedio());
+    }
+
+    @Test
+    @DisplayName("Un producto de reventa se crea con su tipo y costo promedio en cero")
+    void crearReventa() throws Exception {
+        when(productoRepository.existsByCodigo("GAS-01")).thenReturn(false);
+        when(categoriaRepository.findById(1)).thenReturn(Optional.of(categoria));
+        ProductoRequest request = solicitud("gas-01");
+        request.setTipo(TipoProducto.REVENTA);
+
+        ProductoResponse respuesta = service.crear(request);
+
+        assertEquals(TipoProducto.REVENTA, respuesta.getTipo());
+        assertEquals(0, BigDecimal.ZERO.compareTo(respuesta.getCostoPromedio()));
+    }
+
+    @Test
+    @DisplayName("El costo de un producto de reventa es el promedio ponderado de sus compras")
+    void reventaExponeCostoPromedio() {
+        Producto reventa = Producto.builder().id(8).nombre("Gaseosa").tipo(TipoProducto.REVENTA)
+                .categoria(categoria).precio(BigDecimal.ONE).build();
+        InventarioProducto inventario = InventarioProducto.builder().id(40).producto(reventa)
+                .cantidad(new BigDecimal("12")).build();
+        reventa.setInventario(inventario);
+        when(productoRepository.findById(8)).thenReturn(Optional.of(reventa));
+        when(inventarioProductoRepository.findByProductoId(8)).thenReturn(Optional.of(inventario));
+        when(movimientoInventarioService.costoVigenteProducto(40)).thenReturn(new BigDecimal("0.6250"));
+
+        ProductoResponse respuesta = service.buscarPorId(8);
+
+        assertEquals(new BigDecimal("0.6250"), respuesta.getCostoPromedio());
+    }
+
+    @Test
+    @DisplayName("El listado filtra por tipo")
+    void listarFiltraPorTipo() {
+        Producto elaborado = Producto.builder().id(1).nombre("Concha").categoria(categoria)
+                .precio(BigDecimal.ONE).build();
+        Producto reventa = Producto.builder().id(2).nombre("Gaseosa").tipo(TipoProducto.REVENTA)
+                .categoria(categoria).precio(BigDecimal.ONE).build();
+        when(productoRepository.findAll()).thenReturn(java.util.List.of(elaborado, reventa));
+
+        assertEquals(1, service.listar(TipoProducto.REVENTA).size());
+        assertEquals("Gaseosa", service.listar(TipoProducto.REVENTA).get(0).getNombre());
+        assertEquals(1, service.listar(TipoProducto.ELABORADO).size());
+        assertEquals(2, service.listar().size());
+    }
+
+    @Test
+    @DisplayName("Un producto con fórmula no puede pasar a reventa")
+    void noPasaAReventaConFormula() {
+        Producto existente = Producto.builder().id(3).nombre("Concha")
+                .categoria(categoria).precio(BigDecimal.ONE).build();
+        when(productoRepository.findById(3)).thenReturn(Optional.of(existente));
+        when(productoRepository.existsByCodigoAndIdNot(anyString(), eq(3))).thenReturn(false);
+        when(formulaRepository.findByProductoId(3)).thenReturn(Optional.of(new Formula()));
+        ProductoRequest request = solicitud("PAN-03");
+        request.setTipo(TipoProducto.REVENTA);
+
+        assertThrows(ConflictoException.class, () -> service.actualizar(3, request, true));
+
+        assertEquals(TipoProducto.ELABORADO, existente.getTipo());
+        verify(productoRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("Actualizar sin indicar el tipo conserva el actual")
+    void actualizarSinTipoConservaElActual() throws Exception {
+        Producto existente = Producto.builder().id(3).nombre("Gaseosa").tipo(TipoProducto.REVENTA)
+                .categoria(categoria).precio(new BigDecimal("0.25")).build();
+        when(productoRepository.findById(3)).thenReturn(Optional.of(existente));
+        when(productoRepository.existsByCodigoAndIdNot(anyString(), eq(3))).thenReturn(false);
+        when(categoriaRepository.findById(1)).thenReturn(Optional.of(categoria));
+
+        service.actualizar(3, solicitud("GAS-03"), true);
+
+        assertEquals(TipoProducto.REVENTA, existente.getTipo());
     }
 
     private ProductoRequest solicitud(String codigo) {
