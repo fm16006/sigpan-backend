@@ -35,7 +35,11 @@ public class ProductoResponse {
 
     private String imagenUrl;
 
+    /** Existencia en la sucursal consultada (la tienda en linea por defecto) o la suma de todas. */
     private Integer disponible;
+
+    /** Sucursal a la que corresponde `disponible`; null cuando es la suma de todas. */
+    private Integer sucursalId;
 
     private Integer stockMinimo;
 

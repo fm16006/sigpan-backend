@@ -18,6 +18,11 @@ public class InventarioProductoResponse {
 
     private String producto;
 
+    /** Sucursal de la existencia; null cuando la respuesta suma todas las sucursales. */
+    private Integer sucursalId;
+
+    private String sucursal;
+
     private BigDecimal cantidad;
 
     private BigDecimal cantidadMinima;

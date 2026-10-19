@@ -10,7 +10,10 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
+import ues.edu.sv.panaderia.service.InventarioSucursalService;
 import ues.edu.sv.panaderia.modelo.dto.request.CompraRequest;
 import ues.edu.sv.panaderia.modelo.dto.response.CompraItemResponse;
 import ues.edu.sv.panaderia.modelo.dto.response.CompraResponse;
@@ -43,10 +46,12 @@ public class CompraController {
     })
     @PostMapping
     public ResponseEntity<CompraResponse> registrar(
-            @Valid @RequestBody CompraRequest request
+            @Valid @RequestBody CompraRequest request,
+            @AuthenticationPrincipal Jwt jwt
     ) throws JsonProcessingException {
 
-        return ResponseEntity.status(HttpStatus.CREATED).body(compraService.registrar(request));
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(compraService.registrar(request, InventarioSucursalService.usuarioDe(jwt)));
     }
 
     @Operation(
