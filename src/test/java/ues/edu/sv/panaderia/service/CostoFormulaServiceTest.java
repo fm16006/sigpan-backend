@@ -11,7 +11,6 @@ import ues.edu.sv.panaderia.modelo.dto.response.CostoUnitarioResponse;
 import ues.edu.sv.panaderia.modelo.entity.Categoria;
 import ues.edu.sv.panaderia.modelo.entity.Formula;
 import ues.edu.sv.panaderia.modelo.entity.FormulaDetalle;
-import ues.edu.sv.panaderia.modelo.entity.InventarioMateriaPrima;
 import ues.edu.sv.panaderia.modelo.entity.MateriaPrima;
 import ues.edu.sv.panaderia.modelo.entity.MovimientoInventario;
 import ues.edu.sv.panaderia.modelo.entity.Producto;
@@ -58,9 +57,9 @@ class CostoFormulaServiceTest {
         agregarInsumo(formula, materia(5, "Harina", 50), "2");
         agregarInsumo(formula, materia(6, "Azucar", 51), "1");
 
-        when(movimientoInventarioRepository.findLastMovimientoByInventarioId(eq(50), any()))
+        when(movimientoInventarioRepository.findLastMovimientoByMateriaPrimaId(eq(5), any()))
                 .thenReturn(List.of(movimiento("1.50")));
-        when(movimientoInventarioRepository.findLastMovimientoByInventarioId(eq(51), any()))
+        when(movimientoInventarioRepository.findLastMovimientoByMateriaPrimaId(eq(6), any()))
                 .thenReturn(List.of(movimiento("0.50")));
         when(formulaRepository.findById(2)).thenReturn(Optional.of(formula));
 
@@ -75,13 +74,13 @@ class CostoFormulaServiceTest {
     }
 
     @Test
-    @DisplayName("Un insumo sin movimientos ni inventario cuenta como costo cero")
+    @DisplayName("Un insumo sin movimientos cuenta como costo cero")
     void insumoSinMovimientosCuestaCero() {
         agregarInsumo(formula, materia(5, "Harina", 50), "2");
         agregarInsumo(formula, materia(7, "Sal", 52), "1");
         agregarInsumo(formula, MateriaPrima.builder().id(8).nombre("Agua").unidadMedida("l").build(), "3");
 
-        when(movimientoInventarioRepository.findLastMovimientoByInventarioId(eq(50), any()))
+        when(movimientoInventarioRepository.findLastMovimientoByMateriaPrimaId(eq(5), any()))
                 .thenReturn(List.of(movimiento("2.00")));
         when(formulaRepository.findById(2)).thenReturn(Optional.of(formula));
 
@@ -106,10 +105,7 @@ class CostoFormulaServiceTest {
     }
 
     private MateriaPrima materia(Integer id, String nombre, Integer inventarioId) {
-        MateriaPrima materia = MateriaPrima.builder().id(id).nombre(nombre).unidadMedida("kg").build();
-        materia.setInventario(InventarioMateriaPrima.builder().id(inventarioId)
-                .materiaPrima(materia).cantidad(BigDecimal.TEN).build());
-        return materia;
+        return MateriaPrima.builder().id(id).nombre(nombre).unidadMedida("kg").build();
     }
 
     private MovimientoInventario movimiento(String costoFinal) {

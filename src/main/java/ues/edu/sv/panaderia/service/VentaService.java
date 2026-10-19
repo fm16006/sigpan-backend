@@ -82,6 +82,7 @@ public class VentaService {
     private final MotorPromocionesService motorPromociones;
     private final SucursalRepository sucursalRepository;
     private final CajaRepository cajaRepository;
+    private final InventarioSucursalService inventarioSucursalService;
 
     /** Cotiza la canasta con el motor de promociones. No registra nada. */
     @Transactional(readOnly = true)
@@ -396,9 +397,8 @@ public class VentaService {
                         "El producto '" + producto.getNombre() + "' no esta disponible.");
             }
 
-            BigDecimal disponible = producto.getInventario() == null
-                    ? BigDecimal.ZERO
-                    : producto.getInventario().getCantidad();
+            // La existencia que cuenta es la de la sucursal que atiende la venta.
+            BigDecimal disponible = inventarioSucursalService.existenciaProducto(producto.getId(), sucursal.getId());
 
             if (disponible.compareTo(BigDecimal.valueOf(entrada.getValue())) < 0) {
                 faltantes.add(producto.getNombre() + " (disponible "
@@ -443,7 +443,7 @@ public class VentaService {
                     .subtotal(cotizada.getSubtotal())
                     .build());
 
-            moverInventario(producto.getInventario(), TipoMoviento.SALIDA,
+            moverInventario(producto, venta.getSucursal(), TipoMoviento.SALIDA,
                     linea.getValue(), "Venta #" + venta.getId());
         }
 
@@ -470,17 +470,21 @@ public class VentaService {
     private void devolverInventario(Venta venta) throws JsonProcessingException {
 
         for (VentaDetalle detalle : ventaDetalleRepository.findByVentaId(venta.getId())) {
-            moverInventario(detalle.getProducto().getInventario(), TipoMoviento.ENTRADA,
+            // La devolucion vuelve a la sucursal que despacho el pedido.
+            moverInventario(detalle.getProducto(), venta.getSucursal(), TipoMoviento.ENTRADA,
                     detalle.getCantidad(), "Cancelacion del pedido #" + venta.getId());
         }
     }
 
     private void moverInventario(
-            InventarioProducto inventario,
+            Producto producto,
+            Sucursal sucursal,
             TipoMoviento tipo,
             Integer cantidad,
             String motivo
     ) throws JsonProcessingException {
+
+        InventarioProducto inventario = inventarioSucursalService.productoEn(producto, sucursal);
 
         MovimientoProductoRequest movimiento = new MovimientoProductoRequest();
         movimiento.setInventarioId(inventario.getId());

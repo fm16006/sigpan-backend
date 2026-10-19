@@ -10,7 +10,10 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
+import ues.edu.sv.panaderia.service.InventarioSucursalService;
 import ues.edu.sv.panaderia.modelo.dto.request.ProduccionRequest;
 import ues.edu.sv.panaderia.modelo.dto.response.ProduccionResponse;
 import ues.edu.sv.panaderia.service.ProduccionService;
@@ -53,12 +56,13 @@ public class ProduccionController {
     })
     @PostMapping
     public ResponseEntity<ProduccionResponse> crear(
-            @Valid @RequestBody ProduccionRequest request
+            @Valid @RequestBody ProduccionRequest request,
+            @AuthenticationPrincipal Jwt jwt
     ) throws JsonProcessingException {
 
         return ResponseEntity
                 .status(HttpStatus.CREATED)
-                .body(produccionService.crear(request));
+                .body(produccionService.crear(request, InventarioSucursalService.usuarioDe(jwt)));
     }
 
     @Operation(
