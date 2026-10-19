@@ -9,4 +9,8 @@ public interface ProductoRepository extends JpaRepository<Producto, Integer> {
     List<Producto> findByCategoriaId(Integer categoriaId);
 
     List<Producto> findByActivoTrue();
+
+    boolean existsByCodigo(String codigo);
+
+    boolean existsByCodigoAndIdNot(String codigo, Integer id);
 }

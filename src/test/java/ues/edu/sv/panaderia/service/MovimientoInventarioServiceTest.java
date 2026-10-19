@@ -107,7 +107,7 @@ class MovimientoInventarioServiceTest {
                 .thenReturn(List.of(ultimaSalida));
 
         service.crear(MovimientoInventarioRequest.builder()
-                .inventarioId(1).tipo("ENTRADA")
+                .inventarioId(1).tipo("ENTRADA").documento("FAC-001")
                 .cantidad(new BigDecimal("10")).costoInicial(new BigDecimal("2.00")).build());
 
         ArgumentCaptor<MovimientoInventario> guardado = ArgumentCaptor.forClass(MovimientoInventario.class);
@@ -122,6 +122,30 @@ class MovimientoInventarioServiceTest {
         assertThrows(SolicitudInvalidaException.class, () -> service.crear(
                 MovimientoInventarioRequest.builder()
                         .inventarioId(1).tipo("ENTRADA").cantidad(BigDecimal.ONE).build()));
+    }
+
+    @Test
+    @DisplayName("Una entrada de insumos sin documento se rechaza")
+    void entradaSinDocumento() {
+        SolicitudInvalidaException error = assertThrows(SolicitudInvalidaException.class, () -> service.crear(
+                MovimientoInventarioRequest.builder()
+                        .inventarioId(1).tipo("ENTRADA").cantidad(BigDecimal.ONE)
+                        .costoInicial(BigDecimal.ONE).documento("   ").build()));
+
+        assertEquals("El número de documento es obligatorio para una entrada", error.getMessage());
+        verify(movimientoRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("Una salida de insumos no requiere documento")
+    void salidaSinDocumento() throws Exception {
+        when(inventarioRepository.findById(1)).thenReturn(Optional.of(inventario("10")));
+        when(movimientoRepository.findLastMovimientoByInventarioId(eq(1), any())).thenReturn(List.of());
+
+        service.crear(MovimientoInventarioRequest.builder()
+                .inventarioId(1).tipo("SALIDA").cantidad(BigDecimal.ONE).build());
+
+        verify(movimientoRepository).save(any());
     }
 
     @Test

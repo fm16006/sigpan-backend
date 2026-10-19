@@ -27,8 +27,11 @@ import ues.edu.sv.panaderia.repository.ProduccionRepository;
 import ues.edu.sv.panaderia.repository.ProductoRepository;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
+
+import org.mockito.ArgumentCaptor;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -72,12 +75,12 @@ class ProduccionServiceTest {
         service = new ProduccionService(
                 produccionRepository,
                 productoRepository,
-                movimientoInventarioRepository,
                 formulaRepository,
                 movimientoInventarioService,
                 new ProduccionMapper(),
                 logService,
-                new ObjectMapper().findAndRegisterModules()
+                new ObjectMapper().findAndRegisterModules(),
+                new CostoFormulaService(formulaRepository, movimientoInventarioRepository)
         );
 
         producto = Producto.builder().id(1).nombre("Pan frances")
@@ -178,13 +181,18 @@ class ProduccionServiceTest {
     }
 
     @Test
-    @DisplayName("El costo unitario reparte el costo de la formula entre lo producido")
-    void costoUnitario() {
-        when(movimientoInventarioRepository.findLastMovimientoByInventarioId(any(), any()))
-                .thenReturn(List.of(ues.edu.sv.panaderia.modelo.entity.MovimientoInventario.builder()
-                        .costoFinal(new BigDecimal("1.50")).build()));
+    @DisplayName("La orden guarda la fecha planificada indicada")
+    void guardaFechaPlanificada() throws Exception {
+        LocalDate fecha = LocalDate.now().plusDays(3);
+        when(productoRepository.findById(1)).thenReturn(Optional.of(producto));
+        when(formulaRepository.findById(2)).thenReturn(Optional.of(formula));
 
-        assertEquals(0, new BigDecimal("0.15").compareTo(service.calculoDeCosto(formula)));
+        service.crear(ProduccionRequest.builder().productoId(1).formulaId(2).cantidad(1)
+                .fechaPlanificada(fecha).build());
+
+        ArgumentCaptor<Produccion> guardada = ArgumentCaptor.forClass(Produccion.class);
+        verify(produccionRepository).save(guardada.capture());
+        assertEquals(fecha, guardada.getValue().getFechaPlanificada());
     }
 
     private Produccion orden(String estado, int lotes) {

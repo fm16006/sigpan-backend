@@ -36,6 +36,9 @@ public class MovimientoInventario {
     @Column(length = 255)
     private String motivo;
 
+    @Column(length = 50)
+    private String documento;
+
     @Column(nullable = false, precision = 10, scale = 3)
     @Builder.Default
     private BigDecimal costoInicial = BigDecimal.ZERO;

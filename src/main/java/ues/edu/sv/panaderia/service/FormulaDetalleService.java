@@ -49,6 +49,7 @@ public class FormulaDetalleService {
         ).orElseThrow(() -> new RecursoNoEncontradoException("La materia prima no existe"));
 
         validarInsumo(formula, materiaPrima, 0);
+        validarUnidad(request, materiaPrima);
 
         FormulaDetalle detalle = formulaDetalleMapper.toEntity(
                 request,
@@ -125,6 +126,7 @@ public class FormulaDetalleService {
                 ).orElseThrow(() -> new RecursoNoEncontradoException("La materia prima no existe"));
 
         validarInsumo(formula, materiaPrima, detalle.getId());
+        validarUnidad(request, materiaPrima);
 
         formulaDetalleMapper.updateEntity(
                 detalle,
@@ -156,6 +158,16 @@ public class FormulaDetalleService {
         if (formulaDetalleRepository.existsByFormulaIdAndMateriaPrimaIdAndIdNot(
                 formula.getId(), materiaPrima.getId(), detalleId)) {
             throw new ConflictoException("La formula ya contiene la materia prima '" + materiaPrima.getNombre() + "'");
+        }
+    }
+
+    /** No hay conversion entre unidades: la unidad debe ser la base del insumo (sin distinguir mayusculas). */
+    private void validarUnidad(FormulaDetalleRequest request, MateriaPrima materiaPrima) {
+        String unidad = request.getUnidadMedida() == null ? "" : request.getUnidadMedida().trim();
+        String base = materiaPrima.getUnidadMedida();
+        if (!unidad.equalsIgnoreCase(base == null ? "" : base.trim())) {
+            throw new SolicitudInvalidaException("La unidad '" + unidad
+                    + "' no es compatible con la unidad base del insumo '" + base + "'");
         }
     }
 }

@@ -25,6 +25,7 @@ public class MovimientoInventarioMapper {
                 .tipo(request.getTipo())
                 .cantidad(request.getCantidad())
                 .motivo(request.getMotivo())
+                .documento(limpiar(request.getDocumento()))
                 .costoInicial(request.getCostoInicial())
                 .build();
     }
@@ -52,6 +53,7 @@ public class MovimientoInventarioMapper {
                 .cantidad(movimiento.getCantidad())
                 .fecha(movimiento.getFecha())
                 .motivo(movimiento.getMotivo())
+                .documento(movimiento.getDocumento())
                 .costoInicial(movimiento.getCostoInicial())
                 .costoFinal(movimiento.getCostoFinal())
                 .build();
@@ -97,5 +99,12 @@ public class MovimientoInventarioMapper {
                 .costoInicial(movimiento.getCostoInicial())
                 .costoFinal(movimiento.getCostoFinal())
                 .build();
+    }
+
+    private static String limpiar(String valor) {
+        if (valor == null || valor.isBlank()) {
+            return null;
+        }
+        return valor.trim();
     }
 }

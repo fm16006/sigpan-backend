@@ -57,6 +57,11 @@ public class MovimientoInventarioService {
         validar(request.getInventarioId(), request.getTipo(),
                 request.getCantidad(), request.getCostoInicial());
 
+        if (ENTRADA.equals(request.getTipo())
+                && (request.getDocumento() == null || request.getDocumento().isBlank())) {
+            throw new SolicitudInvalidaException("El número de documento es obligatorio para una entrada");
+        }
+
         InventarioMateriaPrima inventario =
                 inventarioRepository.findById(
                         request.getInventarioId()

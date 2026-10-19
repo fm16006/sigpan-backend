@@ -7,7 +7,6 @@ import ues.edu.sv.panaderia.excepcion.RecursoNoEncontradoException;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import ues.edu.sv.panaderia.config.ProducionEstado;
@@ -23,7 +22,6 @@ import ues.edu.sv.panaderia.modelo.mapper.ProduccionMapper;
 import ues.edu.sv.panaderia.repository.*;
 
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
@@ -46,12 +44,12 @@ public class ProduccionService {
 
     private final ProduccionRepository produccionRepository;
     private final ProductoRepository productoRepository;
-    private final MovimientoInventarioRepository movimientoInventarioRepository;
     private final FormulaRepository formulaRepository;
     private final MovimientoInventarioService movimientoInventarioService;
     private final ProduccionMapper produccionMapper;
     private final LogService logService;
     private final ObjectMapper objectMapper;
+    private final CostoFormulaService costoFormulaService;
 
     @Transactional
     public ProduccionResponse crear(ProduccionRequest request) throws JsonProcessingException {
@@ -198,7 +196,7 @@ public class ProduccionService {
 
         verificarFactibilidad(formula, lotes);
 
-        BigDecimal costoUnitario = calculoDeCosto(formula);
+        BigDecimal costoUnitario = costoFormulaService.calcular(formula).getCostoUnitario();
 
         for (FormulaDetalle detalle : formula.getDetalles()) {
             MovimientoInventarioRequest salida = new MovimientoInventarioRequest();
@@ -253,29 +251,6 @@ public class ProduccionService {
             throw new SolicitudInvalidaException(
                     "Insumos insuficientes: " + String.join(", ", faltantes));
         }
-    }
-
-    protected BigDecimal calculoDeCosto(Formula formula) {
-
-        BigDecimal costo = BigDecimal.ZERO;
-
-        for (FormulaDetalle d : formula.getDetalles()) {
-
-            InventarioMateriaPrima inventario = d.getMateriaPrima().getInventario();
-
-            BigDecimal costoVigente = inventario == null
-                    ? BigDecimal.ZERO
-                    : movimientoInventarioRepository
-                            .findLastMovimientoByInventarioId(inventario.getId(), PageRequest.of(0, 1))
-                            .stream()
-                            .findFirst()
-                            .map(MovimientoInventario::getCostoFinal)
-                            .orElse(BigDecimal.ZERO);
-
-            costo = costo.add(d.getCantidad().multiply(costoVigente));
-        }
-
-        return costo.divide(formula.getCantidadProduccion(), 4, RoundingMode.HALF_UP);
     }
 
     private Produccion buscar(Integer id) {

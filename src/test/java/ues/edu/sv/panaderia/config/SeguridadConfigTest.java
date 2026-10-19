@@ -20,6 +20,7 @@ import ues.edu.sv.panaderia.control.ProductoController;
 import ues.edu.sv.panaderia.control.RolController;
 import ues.edu.sv.panaderia.control.UsuarioController;
 import ues.edu.sv.panaderia.control.VentaController;
+import ues.edu.sv.panaderia.service.CostoFormulaService;
 import ues.edu.sv.panaderia.service.FormulaService;
 import ues.edu.sv.panaderia.service.MateriaPrimaService;
 import ues.edu.sv.panaderia.service.ProductoService;
@@ -61,6 +62,9 @@ class SeguridadConfigTest {
 
     @MockitoBean
     private FormulaService formulaService;
+
+    @MockitoBean
+    private CostoFormulaService costoFormulaService;
 
     @MockitoBean
     private MateriaPrimaService materiaPrimaService;
