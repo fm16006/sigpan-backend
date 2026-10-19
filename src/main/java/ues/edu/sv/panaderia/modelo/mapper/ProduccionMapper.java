@@ -21,6 +21,7 @@ public class ProduccionMapper {
                 .formula(formula)
                 .cantidad(request.getCantidad())
                 .comentario(request.getComentario())
+                .fechaPlanificada(request.getFechaPlanificada())
                 .build();
     }
 
@@ -42,6 +43,7 @@ public class ProduccionMapper {
                 .estado(produccion.getEstado())
                 .fecha(produccion.getFecha())
                 .comentario(produccion.getComentario())
+                .fechaPlanificada(produccion.getFechaPlanificada())
                 .build();
     }
 }

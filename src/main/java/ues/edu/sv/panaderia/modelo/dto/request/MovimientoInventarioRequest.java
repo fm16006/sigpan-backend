@@ -4,6 +4,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.PositiveOrZero;
+import jakarta.validation.constraints.Size;
 
 import lombok.*;
 
@@ -27,6 +28,9 @@ public class MovimientoInventarioRequest {
     private BigDecimal cantidad;
 
     private String motivo;
+
+    @Size(max = 50, message = "El documento no puede tener mas de 50 caracteres")
+    private String documento;
 
     @PositiveOrZero(message = "El costo no puede ser negativo")
     private  BigDecimal costoInicial;

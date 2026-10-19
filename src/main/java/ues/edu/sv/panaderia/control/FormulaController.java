@@ -12,7 +12,9 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import ues.edu.sv.panaderia.modelo.dto.request.FormulaRequest;
+import ues.edu.sv.panaderia.modelo.dto.response.CostoUnitarioResponse;
 import ues.edu.sv.panaderia.modelo.dto.response.FormulaResponse;
+import ues.edu.sv.panaderia.service.CostoFormulaService;
 import ues.edu.sv.panaderia.service.FormulaService;
 
 import java.util.List;
@@ -27,6 +29,7 @@ import java.util.List;
 public class FormulaController {
 
     private final FormulaService formulaService;
+    private final CostoFormulaService costoFormulaService;
 
     @Operation(
             summary = "Crear fórmula",
@@ -172,5 +175,28 @@ public class FormulaController {
 
         return ResponseEntity.noContent().build();
     }
-}
 
+    @Operation(
+            summary = "Costo unitario de una fórmula",
+            description = "Calcula el costo total y unitario de la fórmula con el costo vigente de cada insumo"
+    )
+    @ApiResponses({
+            @ApiResponse(
+                    responseCode = "200",
+                    description = "Costo calculado correctamente"
+            ),
+            @ApiResponse(
+                    responseCode = "404",
+                    description = "Fórmula no encontrada"
+            )
+    })
+    @GetMapping("/{id}/costo-unitario")
+    public ResponseEntity<CostoUnitarioResponse> costoUnitario(
+            @PathVariable Integer id
+    ) {
+
+        return ResponseEntity.ok(
+                costoFormulaService.calcularCostoUnitario(id)
+        );
+    }
+}

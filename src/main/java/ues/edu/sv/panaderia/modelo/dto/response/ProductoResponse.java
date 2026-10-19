@@ -5,6 +5,7 @@ import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import ues.edu.sv.panaderia.config.Especialidad;
 
 import java.math.BigDecimal;
 
@@ -16,6 +17,8 @@ import java.math.BigDecimal;
 public class ProductoResponse {
 
     private Integer id;
+
+    private String codigo;
 
     private String nombre;
 
@@ -34,4 +37,12 @@ public class ProductoResponse {
     private Integer disponible;
 
     private Integer stockMinimo;
+
+    private Boolean agotado;
+
+    private String unidadVenta;
+
+    private String alergenos;
+
+    private Especialidad especialidad;
 }

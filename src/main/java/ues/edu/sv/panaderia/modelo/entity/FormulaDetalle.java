@@ -28,4 +28,7 @@ public class FormulaDetalle {
 
     @Column(nullable = false, precision = 12, scale = 3)
     private BigDecimal cantidad;
+
+    @Column(name = "unidad_medida", nullable = false, length = 30)
+    private String unidadMedida;
 }

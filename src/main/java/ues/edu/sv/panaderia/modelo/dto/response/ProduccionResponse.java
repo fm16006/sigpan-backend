@@ -2,6 +2,7 @@ package ues.edu.sv.panaderia.modelo.dto.response;
 
 import lombok.*;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 @Getter
@@ -28,4 +29,6 @@ public class ProduccionResponse {
     private LocalDateTime fecha;
 
     private String comentario;
+
+    private LocalDate fechaPlanificada;
 }

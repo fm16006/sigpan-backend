@@ -4,12 +4,14 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.PositiveOrZero;
+import jakarta.validation.constraints.Size;
 
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import ues.edu.sv.panaderia.config.Especialidad;
 
 import java.math.BigDecimal;
 
@@ -19,6 +21,10 @@ import java.math.BigDecimal;
 @AllArgsConstructor
 @Builder
 public class ProductoRequest {
+
+    @NotBlank(message = "El codigo es obligatorio")
+    @Size(max = 30, message = "El codigo no puede tener mas de 30 caracteres")
+    private String codigo;
 
     @NotBlank(message = "El nombre es obligatorio")
     private String nombre;
@@ -34,5 +40,15 @@ public class ProductoRequest {
 
     @PositiveOrZero(message = "El stock minimo no puede ser negativo")
     private Integer stockMinimo;
+
+    @NotBlank(message = "La unidad de venta es obligatoria")
+    @Size(max = 30, message = "La unidad de venta no puede tener mas de 30 caracteres")
+    private String unidadVenta;
+
+    @Size(max = 255, message = "Los alergenos no pueden tener mas de 255 caracteres")
+    private String alergenos;
+
+    @NotNull(message = "La especialidad es obligatoria")
+    private Especialidad especialidad;
 }
 

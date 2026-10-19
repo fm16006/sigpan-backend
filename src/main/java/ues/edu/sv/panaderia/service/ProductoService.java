@@ -9,6 +9,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import ues.edu.sv.panaderia.config.TipoEvento;
 import ues.edu.sv.panaderia.excepcion.AccesoDenegadoException;
+import ues.edu.sv.panaderia.excepcion.ConflictoException;
 import ues.edu.sv.panaderia.modelo.dto.request.ProductoRequest;
 import ues.edu.sv.panaderia.modelo.dto.response.ProductoResponse;
 import ues.edu.sv.panaderia.modelo.entity.Categoria;
@@ -20,6 +21,7 @@ import ues.edu.sv.panaderia.repository.InventarioProductoRepository;
 import ues.edu.sv.panaderia.repository.ProductoRepository;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 
 @Service
@@ -35,6 +37,11 @@ public class ProductoService {
 
     @Transactional
     public ProductoResponse crear(ProductoRequest request) throws JsonProcessingException {
+
+        request.setCodigo(normalizarCodigo(request.getCodigo()));
+        if (productoRepository.existsByCodigo(request.getCodigo())) {
+            throw new ConflictoException("Ya existe un producto con el código " + request.getCodigo());
+        }
 
         Categoria categoria = categoriaRepository.findById(request.getCategoriaId())
                 .orElseThrow(() -> new RecursoNoEncontradoException("La categoría no existe"));
@@ -102,6 +109,11 @@ public class ProductoService {
         Producto producto = productoRepository.findById(id)
                 .orElseThrow(() -> new RecursoNoEncontradoException("El producto no existe"));
 
+        request.setCodigo(normalizarCodigo(request.getCodigo()));
+        if (productoRepository.existsByCodigoAndIdNot(request.getCodigo(), id)) {
+            throw new ConflictoException("Ya existe un producto con el código " + request.getCodigo());
+        }
+
         if (!puedeCambiarPrecio && request.getPrecio() != null
                 && request.getPrecio().compareTo(producto.getPrecio()) != 0) {
             throw new AccesoDenegadoException("Solo el administrador puede cambiar el precio.");
@@ -129,5 +141,8 @@ public class ProductoService {
         producto.setActivo(false);
         logService.guardar(TipoEvento.ELIMINAR_INFORMACION.name(), "Se desactivo un producto", objectMapper.writeValueAsString(productoMapper.toResponse(producto)));
     }
-}
 
+    private static String normalizarCodigo(String codigo) {
+        return codigo == null ? null : codigo.trim().toUpperCase(Locale.ROOT);
+    }
+}

@@ -3,6 +3,7 @@ package ues.edu.sv.panaderia.modelo.entity;
 import jakarta.persistence.*;
 import lombok.*;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -41,6 +42,9 @@ public class Produccion {
 
     @Column(length = 255)
     private String comentario;
+
+    @Column(name = "fecha_planificada", nullable = false)
+    private LocalDate fechaPlanificada;
 
     @OneToMany(
             mappedBy = "produccion",
