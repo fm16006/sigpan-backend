@@ -5,6 +5,9 @@ import lombok.*;
 import org.hibernate.annotations.ColumnDefault;
 
 import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
 
 @Entity
 @Table(name = "materias_primas")
@@ -40,6 +43,20 @@ public class MateriaPrima {
     @Builder.Default
     private Boolean activo = true;
 
-    @OneToOne(mappedBy = "materiaPrima", fetch = FetchType.LAZY)
-    private InventarioMateriaPrima inventario;
+    /** Existencias de esta materia prima, una por sucursal. */
+    @OneToMany(mappedBy = "materiaPrima", fetch = FetchType.LAZY)
+    @Builder.Default
+    private List<InventarioMateriaPrima> inventarios = new ArrayList<>();
+
+    /**
+     * Inventario de la sucursal mas antigua (la principal). Solo para codigo anterior a HU-61;
+     * el codigo nuevo debe pedir el inventario de una sucursal concreta a InventarioSucursalService.
+     */
+    @Deprecated
+    public InventarioMateriaPrima getInventario() {
+        return inventarios.stream()
+                .filter(i -> i.getSucursal() != null)
+                .min(Comparator.comparing(i -> i.getSucursal().getId()))
+                .orElse(null);
+    }
 }

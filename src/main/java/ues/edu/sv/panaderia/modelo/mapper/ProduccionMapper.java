@@ -6,6 +6,7 @@ import ues.edu.sv.panaderia.modelo.dto.response.ProduccionResponse;
 import ues.edu.sv.panaderia.modelo.entity.Formula;
 import ues.edu.sv.panaderia.modelo.entity.Producto;
 import ues.edu.sv.panaderia.modelo.entity.Produccion;
+import ues.edu.sv.panaderia.modelo.entity.Sucursal;
 
 @Component
 public class ProduccionMapper {
@@ -13,11 +14,13 @@ public class ProduccionMapper {
     public Produccion toEntity(
             ProduccionRequest request,
             Producto producto,
-            Formula formula
+            Formula formula,
+            Sucursal sucursal
     ) {
 
         return Produccion.builder()
                 .producto(producto)
+                .sucursal(sucursal)
                 .formula(formula)
                 .cantidad(request.getCantidad())
                 .comentario(request.getComentario())
@@ -39,6 +42,8 @@ public class ProduccionMapper {
                 )
                 .formulaId(produccion.getFormula().getId())
                 .formula(produccion.getFormula().getNombre())
+                .sucursalId(produccion.getSucursal() == null ? null : produccion.getSucursal().getId())
+                .sucursal(produccion.getSucursal() == null ? null : produccion.getSucursal().getNombre())
                 .cantidad(produccion.getCantidad())
                 .estado(produccion.getEstado())
                 .fecha(produccion.getFecha())

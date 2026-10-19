@@ -25,6 +25,10 @@ public class CompraResponse {
 
     private String proveedor;
 
+    private Integer sucursalId;
+
+    private String sucursal;
+
     private TipoDocumentoCompra tipoDocumento;
 
     private String numeroDocumento;

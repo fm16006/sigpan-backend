@@ -22,6 +22,7 @@ public class MovimientoInventarioMapper {
 
         return MovimientoInventario.builder()
                 .inventario(inventario)
+                .sucursal(inventario.getSucursal())
                 .tipo(request.getTipo())
                 .cantidad(request.getCantidad())
                 .motivo(request.getMotivo())
@@ -49,6 +50,8 @@ public class MovimientoInventarioMapper {
                                 .getMateriaPrima()
                                 .getNombre()
                 )
+                .sucursalId(movimiento.getSucursal() == null ? null : movimiento.getSucursal().getId())
+                .sucursal(movimiento.getSucursal() == null ? null : movimiento.getSucursal().getNombre())
                 .tipo(movimiento.getTipo())
                 .cantidad(movimiento.getCantidad())
                 .fecha(movimiento.getFecha())
@@ -66,6 +69,7 @@ public class MovimientoInventarioMapper {
 
         return MovimientoProducto.builder()
                 .inventario(inventario)
+                .sucursal(inventario.getSucursal())
                 .tipo(request.getTipo())
                 .cantidad(request.getCantidad())
                 .motivo(request.getMotivo())
@@ -93,6 +97,8 @@ public class MovimientoInventarioMapper {
                                 .getProducto()
                                 .getNombre()
                 )
+                .sucursalId(movimiento.getSucursal() == null ? null : movimiento.getSucursal().getId())
+                .sucursal(movimiento.getSucursal() == null ? null : movimiento.getSucursal().getNombre())
                 .tipo(movimiento.getTipo())
                 .cantidad(movimiento.getCantidad())
                 .fecha(movimiento.getFecha())

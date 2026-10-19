@@ -14,19 +14,17 @@ import ues.edu.sv.panaderia.excepcion.ConflictoException;
 import ues.edu.sv.panaderia.modelo.dto.request.ProductoRequest;
 import ues.edu.sv.panaderia.modelo.dto.response.ProductoResponse;
 import ues.edu.sv.panaderia.modelo.entity.Categoria;
-import ues.edu.sv.panaderia.modelo.entity.InventarioProducto;
 import ues.edu.sv.panaderia.modelo.entity.Producto;
 import ues.edu.sv.panaderia.modelo.mapper.ProductoMapper;
 import ues.edu.sv.panaderia.repository.CategoriaRepository;
 import ues.edu.sv.panaderia.repository.FormulaRepository;
 import ues.edu.sv.panaderia.repository.ProduccionRepository;
-import ues.edu.sv.panaderia.repository.InventarioProductoRepository;
 import ues.edu.sv.panaderia.repository.ProductoRepository;
 
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Locale;
-import java.util.Optional;
+import java.util.Map;
 
 @Service
 @RequiredArgsConstructor
@@ -34,13 +32,13 @@ public class ProductoService {
 
     private final ProductoRepository productoRepository;
     private final CategoriaRepository categoriaRepository;
-    private final InventarioProductoRepository inventarioProductoRepository;
     private final ProductoMapper productoMapper;
     private final LogService logService;
     private final ObjectMapper objectMapper;
     private final FormulaRepository formulaRepository;
     private final ProduccionRepository produccionRepository;
     private final MovimientoInventarioService movimientoInventarioService;
+    private final InventarioSucursalService inventarioSucursalService;
 
     @Transactional
     public ProductoResponse crear(ProductoRequest request) throws JsonProcessingException {
@@ -56,9 +54,7 @@ public class ProductoService {
         Producto producto = productoMapper.toEntity(request, categoria);
 
         producto = productoRepository.save(producto);
-        inventarioProductoRepository.save(InventarioProducto.builder()
-                .producto(producto)
-                .build());
+        inventarioSucursalService.abrirInventarios(producto);
         logService.guardar(TipoEvento.REGISTRO_INFORMACION.name(), "Se creo un nuevo producto", objectMapper.writeValueAsString(productoMapper.toResponse(producto)));
         return conCosto(producto);
     }
@@ -69,38 +65,50 @@ public class ProductoService {
         return listar(null);
     }
 
-    /** Lista los productos; si se indica el tipo, solo los de ese tipo (HU-58). */
+    /** Lista los productos con la existencia de la tienda en linea; si se indica el tipo, solo los de ese tipo. */
     @Transactional(readOnly = true)
     public List<ProductoResponse> listar(TipoProducto tipo) {
 
-        return productoRepository.findAll()
-                .stream()
+        return listar(tipo, sucursalEnLinea());
+    }
+
+    /**
+     * Lista los productos con la existencia de una sucursal (HU-61); con {@code sucursalId} null,
+     * la suma de todas las sucursales.
+     */
+    @Transactional(readOnly = true)
+    public List<ProductoResponse> listar(TipoProducto tipo, Integer sucursalId) {
+
+        return respuestas(productoRepository.findAll().stream()
                 .filter(p -> tipo == null || p.getTipo() == tipo)
-                .map(this::conCosto)
-                .toList();
+                .toList(), sucursalId);
     }
 
     @Transactional(readOnly = true)
     public ProductoResponse buscarPorId(Integer id) {
 
+        return buscarPorId(id, sucursalEnLinea());
+    }
+
+    @Transactional(readOnly = true)
+    public ProductoResponse buscarPorId(Integer id, Integer sucursalId) {
+
         Producto producto = productoRepository.findById(id)
                 .orElseThrow(() -> new RecursoNoEncontradoException("El producto no existe"));
 
-        Optional<InventarioProducto> inv = inventarioProductoRepository.findByProductoId(producto.getId());
-        ProductoResponse respuesta = inv.isPresent()
-                ? productoMapper.toResponse(producto, inv.get())
-                : productoMapper.toResponse(producto);
-        respuesta.setCostoPromedio(costoPromedio(producto, inv.orElse(null)));
-        return respuesta;
+        return respuestas(List.of(producto), sucursalId).get(0);
     }
 
     @Transactional(readOnly = true)
     public List<ProductoResponse> listarPorCategoria(Integer categoriaId) {
 
-        return productoRepository.findByCategoriaId(categoriaId)
-                .stream()
-                .map(this::conCosto)
-                .toList();
+        return listarPorCategoria(categoriaId, sucursalEnLinea());
+    }
+
+    @Transactional(readOnly = true)
+    public List<ProductoResponse> listarPorCategoria(Integer categoriaId, Integer sucursalId) {
+
+        return respuestas(productoRepository.findByCategoriaId(categoriaId), sucursalId);
     }
 
     @Transactional(readOnly = true)
@@ -112,11 +120,15 @@ public class ProductoService {
     @Transactional(readOnly = true)
     public List<ProductoResponse> listarActivos(TipoProducto tipo) {
 
-        return productoRepository.findByActivoTrue()
-                .stream()
+        return listarActivos(tipo, sucursalEnLinea());
+    }
+
+    @Transactional(readOnly = true)
+    public List<ProductoResponse> listarActivos(TipoProducto tipo, Integer sucursalId) {
+
+        return respuestas(productoRepository.findByActivoTrue().stream()
                 .filter(p -> tipo == null || p.getTipo() == tipo)
-                .map(this::conCosto)
-                .toList();
+                .toList(), sucursalId);
     }
 
     @Transactional
@@ -184,23 +196,35 @@ public class ProductoService {
         }
     }
 
-    private ProductoResponse conCosto(Producto producto) {
+    /** Sucursal que atiende la tienda en linea: la del catalogo publico cuando no se pide otra. */
+    private Integer sucursalEnLinea() {
 
-        ProductoResponse respuesta = productoMapper.toResponse(producto);
-        respuesta.setCostoPromedio(costoPromedio(producto, producto.getInventario()));
-        return respuesta;
+        return inventarioSucursalService.sucursalEnLinea().getId();
     }
 
-    /** HU-58: el costo de un producto de reventa es el promedio ponderado de sus compras. */
-    private BigDecimal costoPromedio(Producto producto, InventarioProducto inventario) {
+    private ProductoResponse conCosto(Producto producto) {
 
-        if (!producto.esReventa()) {
-            return null;
-        }
-        if (inventario == null || inventario.getId() == null) {
-            return BigDecimal.ZERO;
-        }
-        return movimientoInventarioService.costoVigenteProducto(inventario.getId());
+        return respuestas(List.of(producto), sucursalEnLinea()).get(0);
+    }
+
+    /**
+     * Arma las respuestas con la existencia de la sucursal (o la suma de todas si es null) en una sola
+     * consulta de existencias, y el costo promedio de los productos de reventa (HU-58).
+     */
+    private List<ProductoResponse> respuestas(List<Producto> productos, Integer sucursalId) {
+
+        Map<Integer, BigDecimal> existencias = inventarioSucursalService.existenciasProductos(sucursalId);
+
+        return productos.stream()
+                .map(producto -> {
+                    ProductoResponse respuesta = productoMapper.toResponse(
+                            producto, existencias.getOrDefault(producto.getId(), BigDecimal.ZERO), sucursalId);
+                    respuesta.setCostoPromedio(producto.esReventa()
+                            ? movimientoInventarioService.costoVigenteProductoEn(producto.getId(), sucursalId)
+                            : null);
+                    return respuesta;
+                })
+                .toList();
     }
 
     private static boolean precioCambio(BigDecimal anterior, BigDecimal nuevo) {

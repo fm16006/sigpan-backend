@@ -22,6 +22,10 @@ public class ProduccionResponse {
 
     private String formula;
 
+    private Integer sucursalId;
+
+    private String sucursal;
+
     private Integer cantidad;
 
     private String estado;

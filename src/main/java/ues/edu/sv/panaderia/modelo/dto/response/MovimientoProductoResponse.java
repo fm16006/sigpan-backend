@@ -20,6 +20,10 @@ public class MovimientoProductoResponse {
 
     private String producto;
 
+    private Integer sucursalId;
+
+    private String sucursal;
+
     private String tipo;
 
     private BigDecimal cantidad;

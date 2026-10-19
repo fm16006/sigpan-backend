@@ -28,11 +28,10 @@ import ues.edu.sv.panaderia.modelo.entity.InventarioProducto;
 import ues.edu.sv.panaderia.modelo.entity.MateriaPrima;
 import ues.edu.sv.panaderia.modelo.entity.Producto;
 import ues.edu.sv.panaderia.modelo.entity.Proveedor;
+import ues.edu.sv.panaderia.modelo.entity.Sucursal;
 import ues.edu.sv.panaderia.modelo.mapper.CompraMapper;
 import ues.edu.sv.panaderia.repository.CompraDetalleRepository;
 import ues.edu.sv.panaderia.repository.CompraRepository;
-import ues.edu.sv.panaderia.repository.InventarioMateriaPrimaRepository;
-import ues.edu.sv.panaderia.repository.InventarioProductoRepository;
 import ues.edu.sv.panaderia.repository.MateriaPrimaRepository;
 import ues.edu.sv.panaderia.repository.ProductoRepository;
 import ues.edu.sv.panaderia.repository.ProveedorRepository;
@@ -61,8 +60,7 @@ public class CompraService {
     private final ProveedorRepository proveedorRepository;
     private final MateriaPrimaRepository materiaPrimaRepository;
     private final ProductoRepository productoRepository;
-    private final InventarioMateriaPrimaRepository inventarioMateriaPrimaRepository;
-    private final InventarioProductoRepository inventarioProductoRepository;
+    private final InventarioSucursalService inventarioSucursalService;
     private final MovimientoInventarioService movimientoInventarioService;
     private final CompraMapper mapper;
     private final LogService logService;
@@ -71,6 +69,21 @@ public class CompraService {
 
     @Transactional
     public CompraResponse registrar(CompraRequest request) throws JsonProcessingException {
+
+        return registrar(request, null);
+    }
+
+    /**
+     * Registra la compra y entra la mercaderia a una sucursal (HU-61): la indicada en la solicitud;
+     * si no, la del usuario que registra; si tampoco, la principal.
+     */
+    @Transactional
+    public CompraResponse registrar(CompraRequest request, Integer usuarioId) throws JsonProcessingException {
+
+        Sucursal sucursal = inventarioSucursalService.sucursalDe(request.getSucursalId(), usuarioId);
+        if (!Boolean.TRUE.equals(sucursal.getActivo())) {
+            throw new SolicitudInvalidaException("La sucursal " + sucursal.getNombre() + " está desactivada");
+        }
 
         Proveedor proveedor = proveedorRepository.findById(request.getProveedorId())
                 .orElseThrow(() -> new RecursoNoEncontradoException("El proveedor no existe"));
@@ -90,6 +103,7 @@ public class CompraService {
 
         Compra compra = Compra.builder()
                 .proveedor(proveedor)
+                .sucursal(sucursal)
                 .tipoDocumento(request.getTipoDocumento())
                 .numeroDocumento(numero)
                 .fecha(request.getFecha())
@@ -112,9 +126,10 @@ public class CompraService {
         compra = compraRepository.saveAndFlush(compra);
 
         String documento = request.getTipoDocumento().name() + " " + numero;
-        String motivo = "Compra #" + compra.getId() + " a " + proveedor.getNombre();
+        String motivo = "Compra #" + compra.getId() + " a " + proveedor.getNombre()
+                + " (" + sucursal.getNombre() + ")";
         for (CompraDetalle detalle : compra.getLineas()) {
-            registrarEntrada(detalle, documento, motivo);
+            registrarEntrada(detalle, sucursal, documento, motivo);
         }
 
         CompraResponse respuesta = mapper.toResponse(compra, true);
@@ -229,14 +244,12 @@ public class CompraService {
         return detalle.build();
     }
 
-    private void registrarEntrada(CompraDetalle detalle, String documento, String motivo)
+    private void registrarEntrada(CompraDetalle detalle, Sucursal sucursal, String documento, String motivo)
             throws JsonProcessingException {
 
         if (detalle.getMateriaPrima() != null) {
-            InventarioMateriaPrima inventario = inventarioMateriaPrimaRepository
-                    .findByMateriaPrimaId(detalle.getMateriaPrima().getId())
-                    .orElseThrow(() -> new SolicitudInvalidaException("La materia prima '"
-                            + detalle.getMateriaPrima().getNombre() + "' no tiene inventario"));
+            InventarioMateriaPrima inventario =
+                    inventarioSucursalService.materiaEn(detalle.getMateriaPrima(), sucursal);
 
             MovimientoInventarioRequest entrada = new MovimientoInventarioRequest();
             entrada.setInventarioId(inventario.getId());
@@ -249,10 +262,7 @@ public class CompraService {
             return;
         }
 
-        InventarioProducto inventario = inventarioProductoRepository
-                .findByProductoId(detalle.getProducto().getId())
-                .orElseThrow(() -> new SolicitudInvalidaException("El producto '"
-                        + detalle.getProducto().getNombre() + "' no tiene inventario"));
+        InventarioProducto inventario = inventarioSucursalService.productoEn(detalle.getProducto(), sucursal);
 
         MovimientoProductoRequest entrada = new MovimientoProductoRequest();
         entrada.setInventarioId(inventario.getId());
