@@ -111,4 +111,27 @@ class EmpresaRequestValidacionTest {
         r.setTelefono("abc");
         assertEquals(Set.of("correo", "telefono"), camposInvalidos(r));
     }
+
+    @Test
+    @DisplayName("la configuracion del IVA es opcional y una tasa de 0 a 100 con hasta dos decimales es valida")
+    void ivaValido() {
+        EmpresaRequest r = valido();
+        assertTrue(validador.validate(r).isEmpty());
+        for (String tasa : new String[]{"0", "13", "13.00", "16.5", "100", "100.00"}) {
+            r.setTasaIva(new java.math.BigDecimal(tasa));
+            r.setAplicaIva(true);
+            r.setIvaIncluido(false);
+            assertTrue(validador.validate(r).isEmpty(), tasa);
+        }
+    }
+
+    @Test
+    @DisplayName("la tasa de IVA no puede ser negativa, pasar de 100 ni tener mas de dos decimales")
+    void ivaInvalido() {
+        for (String tasa : new String[]{"-0.01", "100.01", "101", "13.005", "1000"}) {
+            EmpresaRequest r = valido();
+            r.setTasaIva(new java.math.BigDecimal(tasa));
+            assertEquals(Set.of("tasaIva"), camposInvalidos(r), tasa);
+        }
+    }
 }

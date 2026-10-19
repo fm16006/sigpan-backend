@@ -207,6 +207,7 @@ public class ProductoService {
                 .orElseThrow(() -> new RecursoNoEncontradoException("La categoría no existe"));
 
         BigDecimal precioAnterior = producto.getPrecio();
+        boolean exentoAnterior = Boolean.TRUE.equals(producto.getExentoIva());
 
         productoMapper.updateEntity(
                 producto,
@@ -220,6 +221,12 @@ public class ProductoService {
             logService.registrarCambio(TipoEvento.CAMBIO_PRECIO.name(),
                     "Se cambio el precio del producto " + producto.getNombre(),
                     precioAnterior, producto.getPrecio());
+        }
+        if (exentoAnterior != Boolean.TRUE.equals(producto.getExentoIva())) {
+            // Solo aplica a las ventas futuras; las ya registradas conservan su desglose.
+            logService.registrarCambio(TipoEvento.ACTUALIZACION_INFORMACION.name(),
+                    "Se cambió la condición de exento de IVA del producto " + producto.getNombre(),
+                    exentoAnterior, Boolean.TRUE.equals(producto.getExentoIva()));
         }
         return conCosto(producto);
     }

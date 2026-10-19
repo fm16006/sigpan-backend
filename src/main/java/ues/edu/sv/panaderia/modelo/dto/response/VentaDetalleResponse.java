@@ -29,4 +29,10 @@ public class VentaDetalleResponse {
 
     /** Regla del motor que originó el descuento (TIPO:ID), o null. */
     private String reglaAplicada;
+
+    /** La linea era exenta de IVA al venderse. */
+    private Boolean exento;
+
+    /** Precio unitario sin IVA (4 decimales), segun la configuracion guardada en la venta. */
+    private BigDecimal precioUnitarioSinIva;
 }

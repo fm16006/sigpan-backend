@@ -164,6 +164,23 @@ class ProductoServiceTest {
     }
 
     @Test
+    @DisplayName("Marcar un producto como exento de IVA queda en la bitacora con el valor anterior y el nuevo")
+    void cambioDeExencionSeRegistra() throws Exception {
+        Producto existente = Producto.builder().id(3).nombre("Concha")
+                .categoria(categoria).precio(new BigDecimal("0.25")).build();
+        when(productoRepository.findById(3)).thenReturn(Optional.of(existente));
+        when(productoRepository.existsByCodigoAndIdNot(anyString(), eq(3))).thenReturn(false);
+        when(categoriaRepository.findById(1)).thenReturn(Optional.of(categoria));
+        ProductoRequest request = solicitud("PAN-03");
+        request.setExentoIva(true);
+
+        ProductoResponse respuesta = service.actualizar(3, request, true);
+
+        assertEquals(true, respuesta.getExentoIva());
+        verify(logService).registrarCambio(eq("ACTUALIZACION_INFORMACION"), anyString(), eq(false), eq(true));
+    }
+
+    @Test
     @DisplayName("Actualizar sin cambiar el precio no registra CAMBIO_PRECIO")
     void actualizarSinCambioDePrecioNoRegistra() throws Exception {
         Producto existente = Producto.builder().id(3).nombre("Concha")

@@ -23,9 +23,24 @@ public class CotizacionResponse {
 
     private BigDecimal descuento;
 
+    /** Total a pagar. Ya incluye el IVA, vaya o no incluido en los precios. */
     private BigDecimal total;
 
     private BigDecimal ahorro;
+
+    /** Configuracion del IVA con la que se calculo la cotizacion. */
+    private Boolean aplicaIva;
+
+    private Boolean ivaIncluido;
+
+    /** Porcentaje (13.00 = 13 %). */
+    private BigDecimal tasaIva;
+
+    private BigDecimal ventasGravadas;
+
+    private BigDecimal ventasExentas;
+
+    private BigDecimal iva;
 
     /** Regla ganadora en formato TIPO:ID, o null si ninguna aplica. */
     private String reglaAplicada;

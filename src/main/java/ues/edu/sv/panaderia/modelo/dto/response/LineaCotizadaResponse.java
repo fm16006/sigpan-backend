@@ -30,4 +30,7 @@ public class LineaCotizadaResponse {
 
     /** Regla que originó el descuento de esta linea (TIPO:ID), o null. */
     private String regla;
+
+    /** El producto es exento de IVA. */
+    private Boolean exento;
 }

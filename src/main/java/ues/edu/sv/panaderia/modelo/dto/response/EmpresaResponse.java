@@ -6,6 +6,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 @Getter
@@ -23,6 +24,10 @@ public class EmpresaResponse {
     private String direccion;
     private String telefono;
     private String correo;
+    private Boolean aplicaIva;
+    private Boolean ivaIncluido;
+    /** Porcentaje (13.00 = 13 %). */
+    private BigDecimal tasaIva;
     private String logoUrl;
     private LocalDateTime actualizadoEn;
 }

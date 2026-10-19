@@ -13,6 +13,8 @@ import ues.edu.sv.panaderia.modelo.entity.Empresa;
 import ues.edu.sv.panaderia.modelo.mapper.EmpresaMapper;
 import ues.edu.sv.panaderia.repository.EmpresaRepository;
 
+import java.math.BigDecimal;
+
 /** Datos de la empresa (una sola fila) y su logo. Cada cambio queda en la bitacora. */
 @Service
 @RequiredArgsConstructor
@@ -40,6 +42,20 @@ public class EmpresaService {
     record LogoEmpresa(String logoUrl) {
     }
 
+    /** Configuracion del IVA tal como se guarda en la bitacora (valor anterior y posterior). */
+    record ConfiguracionIvaLog(boolean aplicaIva, boolean ivaIncluido, BigDecimal tasaIva) {
+        static ConfiguracionIvaLog de(Empresa e) {
+            return new ConfiguracionIvaLog(!Boolean.FALSE.equals(e.getAplicaIva()),
+                    !Boolean.FALSE.equals(e.getIvaIncluido()), e.getTasaIva());
+        }
+
+        /** compareTo: 13 y 13.00 son la misma tasa. */
+        boolean igualA(ConfiguracionIvaLog otra) {
+            return aplicaIva == otra.aplicaIva && ivaIncluido == otra.ivaIncluido
+                    && tasaIva.compareTo(otra.tasaIva) == 0;
+        }
+    }
+
     @Transactional(readOnly = true)
     public EmpresaResponse obtener() {
         return empresaMapper.toResponse(buscar());
@@ -49,12 +65,21 @@ public class EmpresaService {
     public EmpresaResponse actualizar(EmpresaRequest request) throws JsonProcessingException {
         Empresa empresa = buscar();
         DatosEmpresa anterior = DatosEmpresa.de(empresa);
+        ConfiguracionIvaLog ivaAnterior = ConfiguracionIvaLog.de(empresa);
 
         empresaMapper.updateEntity(empresa, request);
         empresa = empresaRepository.save(empresa);
 
         logService.registrarCambio(TipoEvento.ACTUALIZACION_INFORMACION.name(),
                 "se actualizaron los datos de la empresa", anterior, DatosEmpresa.de(empresa));
+
+        // El IVA tiene su propio registro: aunque cambie un solo campo queda el valor anterior y el nuevo.
+        ConfiguracionIvaLog ivaNuevo = ConfiguracionIvaLog.de(empresa);
+        if (!ivaAnterior.igualA(ivaNuevo)) {
+            logService.registrarCambio(TipoEvento.ACTUALIZACION_INFORMACION.name(),
+                    "se cambió la configuración del IVA de la empresa (aplica el cambio desde la próxima venta)",
+                    ivaAnterior, ivaNuevo);
+        }
         return empresaMapper.toResponse(empresa);
     }
 

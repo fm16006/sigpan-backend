@@ -145,4 +145,67 @@ class EmpresaServiceTest {
         when(repository.findById(1)).thenReturn(Optional.empty());
         assertThrows(RecursoNoEncontradoException.class, () -> service.obtener());
     }
+
+    @Test
+    @DisplayName("cambiar solo un campo del IVA queda en la bitacora con valor anterior y posterior")
+    void cambiarSoloUnCampoDeIva_registraBitacora() throws Exception {
+        when(repository.findById(1)).thenReturn(Optional.of(empresa));
+        when(repository.save(any(Empresa.class))).thenAnswer(i -> i.getArgument(0));
+        EmpresaRequest request = request();
+        request.setIvaIncluido(false);
+
+        EmpresaResponse respuesta = service.actualizar(request);
+
+        assertEquals(false, respuesta.getIvaIncluido());
+        assertEquals(true, respuesta.getAplicaIva());
+        assertEquals(0, new java.math.BigDecimal("13.00").compareTo(respuesta.getTasaIva()));
+        ArgumentCaptor<Object> anterior = ArgumentCaptor.forClass(Object.class);
+        ArgumentCaptor<Object> nuevo = ArgumentCaptor.forClass(Object.class);
+        // una vez por los datos generales y otra por el IVA
+        verify(logService, org.mockito.Mockito.times(2))
+                .registrarCambio(eq("ACTUALIZACION_INFORMACION"), any(), anterior.capture(), nuevo.capture());
+        EmpresaService.ConfiguracionIvaLog antes = (EmpresaService.ConfiguracionIvaLog) anterior.getAllValues().get(1);
+        EmpresaService.ConfiguracionIvaLog despues = (EmpresaService.ConfiguracionIvaLog) nuevo.getAllValues().get(1);
+        assertEquals(true, antes.ivaIncluido());
+        assertEquals(false, despues.ivaIncluido());
+    }
+
+    @Test
+    @DisplayName("la tasa de IVA se guarda con dos decimales y la bitacora trae la tasa anterior y la nueva")
+    void cambiarTasa_registraBitacora() throws Exception {
+        when(repository.findById(1)).thenReturn(Optional.of(empresa));
+        when(repository.save(any(Empresa.class))).thenAnswer(i -> i.getArgument(0));
+        EmpresaRequest request = request();
+        request.setAplicaIva(true);
+        request.setIvaIncluido(true);
+        request.setTasaIva(new java.math.BigDecimal("16.5"));
+
+        EmpresaResponse respuesta = service.actualizar(request);
+
+        assertEquals("16.50", respuesta.getTasaIva().toPlainString());
+        ArgumentCaptor<Object> anterior = ArgumentCaptor.forClass(Object.class);
+        ArgumentCaptor<Object> nuevo = ArgumentCaptor.forClass(Object.class);
+        verify(logService, org.mockito.Mockito.times(2))
+                .registrarCambio(eq("ACTUALIZACION_INFORMACION"), any(), anterior.capture(), nuevo.capture());
+        assertEquals("13.00", ((EmpresaService.ConfiguracionIvaLog) anterior.getAllValues().get(1)).tasaIva().toPlainString());
+        assertEquals("16.50", ((EmpresaService.ConfiguracionIvaLog) nuevo.getAllValues().get(1)).tasaIva().toPlainString());
+    }
+
+    @Test
+    @DisplayName("desactivar el IVA se guarda y se registra; sin cambios de IVA no hay registro aparte")
+    void desactivarIva_yBitacoraSoloSiCambia() throws Exception {
+        when(repository.findById(1)).thenReturn(Optional.of(empresa));
+        when(repository.save(any(Empresa.class))).thenAnswer(i -> i.getArgument(0));
+
+        // Sin campos de IVA en el request: se conserva la configuracion y solo hay un registro (datos generales)
+        service.actualizar(request());
+        verify(logService, org.mockito.Mockito.times(1)).registrarCambio(eq("ACTUALIZACION_INFORMACION"), any(), any(), any());
+
+        EmpresaRequest sinIva = request();
+        sinIva.setAplicaIva(false);
+        EmpresaResponse respuesta = service.actualizar(sinIva);
+
+        assertEquals(false, respuesta.getAplicaIva());
+        verify(logService, org.mockito.Mockito.times(3)).registrarCambio(eq("ACTUALIZACION_INFORMACION"), any(), any(), any());
+    }
 }

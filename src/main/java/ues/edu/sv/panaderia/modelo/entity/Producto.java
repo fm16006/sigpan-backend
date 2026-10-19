@@ -54,6 +54,11 @@ public class Producto {
     @Builder.Default
     private Boolean disponibleTienda = true;
 
+    /** Producto exento de IVA: nunca se grava, aunque la empresa aplique IVA. */
+    @Column(name = "exento_iva", nullable = false)
+    @Builder.Default
+    private Boolean exentoIva = false;
+
     @Column(name = "imagen_url", length = 500)
     private String imagenUrl;
 

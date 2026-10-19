@@ -34,6 +34,12 @@ public class VentaMapper {
                 .subtotal(venta.getSubtotal())
                 .descuento(venta.getDescuento())
                 .total(venta.getTotal())
+                .aplicaIva(venta.getAplicaIva())
+                .ivaIncluido(venta.getIvaIncluido())
+                .tasaIvaAplicada(venta.getTasaIvaAplicada())
+                .ventasGravadas(venta.getVentasGravadas())
+                .ventasExentas(venta.getVentasExentas())
+                .iva(venta.getIva())
                 .build();
     }
 

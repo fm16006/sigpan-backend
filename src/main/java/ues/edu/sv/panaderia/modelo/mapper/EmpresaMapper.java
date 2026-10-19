@@ -5,6 +5,8 @@ import ues.edu.sv.panaderia.modelo.dto.request.EmpresaRequest;
 import ues.edu.sv.panaderia.modelo.dto.response.EmpresaResponse;
 import ues.edu.sv.panaderia.modelo.entity.Empresa;
 
+import java.math.RoundingMode;
+
 @Component
 public class EmpresaMapper {
 
@@ -18,6 +20,15 @@ public class EmpresaMapper {
         empresa.setTelefono(request.getTelefono().trim());
         String correo = request.getCorreo() == null ? "" : request.getCorreo().trim();
         empresa.setCorreo(correo.isEmpty() ? null : correo);
+        if (request.getAplicaIva() != null) {
+            empresa.setAplicaIva(request.getAplicaIva());
+        }
+        if (request.getIvaIncluido() != null) {
+            empresa.setIvaIncluido(request.getIvaIncluido());
+        }
+        if (request.getTasaIva() != null) {
+            empresa.setTasaIva(request.getTasaIva().setScale(2, RoundingMode.HALF_UP));
+        }
     }
 
     public EmpresaResponse toResponse(Empresa empresa) {
@@ -30,6 +41,9 @@ public class EmpresaMapper {
                 .direccion(empresa.getDireccion())
                 .telefono(empresa.getTelefono())
                 .correo(empresa.getCorreo())
+                .aplicaIva(empresa.getAplicaIva())
+                .ivaIncluido(empresa.getIvaIncluido())
+                .tasaIva(empresa.getTasaIva())
                 .logoUrl(empresa.getLogoUrl())
                 .actualizadoEn(empresa.getActualizadoEn())
                 .build();

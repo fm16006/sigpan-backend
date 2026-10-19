@@ -23,6 +23,13 @@ public class RegistroVentaRequest {
      */
     private Integer cajaId;
 
+    /**
+     * Total a pagar que el cliente vio al cotizar. Opcional: si viene y ya no coincide con lo que el servidor
+     * calcula al confirmar (cambio la configuracion del IVA, un precio o una promocion), se responde 409
+     * con el codigo TOTAL_CAMBIO para que el cliente vuelva a cotizar.
+     */
+    private java.math.BigDecimal totalEsperado;
+
     public RegistroVentaRequest(List<LineaVentaRequest> lineas) {
         this.lineas = lineas;
     }

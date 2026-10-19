@@ -38,7 +38,21 @@ public class VentaResponse {
 
     private BigDecimal descuento;
 
+    /** Total a pagar (incluye el IVA). */
     private BigDecimal total;
+
+    /** Configuracion y desglose del IVA guardados con la venta; no cambian si la empresa cambia su configuracion. */
+    private Boolean aplicaIva;
+
+    private Boolean ivaIncluido;
+
+    private BigDecimal tasaIvaAplicada;
+
+    private BigDecimal ventasGravadas;
+
+    private BigDecimal ventasExentas;
+
+    private BigDecimal iva;
 
     private List<VentaDetalleResponse> detalles;
 }
