@@ -80,7 +80,8 @@ class ProduccionServiceTest {
                 new ProduccionMapper(),
                 logService,
                 new ObjectMapper().findAndRegisterModules(),
-                new CostoFormulaService(formulaRepository, movimientoInventarioRepository)
+                new CostoFormulaService(formulaRepository, movimientoInventarioRepository),
+                new ExplosionMaterialesService(formulaRepository)
         );
 
         producto = Producto.builder().id(1).nombre("Pan frances")
@@ -193,6 +194,21 @@ class ProduccionServiceTest {
         ArgumentCaptor<Produccion> guardada = ArgumentCaptor.forClass(Produccion.class);
         verify(produccionRepository).save(guardada.capture());
         assertEquals(fecha, guardada.getValue().getFechaPlanificada());
+    }
+
+    @Test
+    @DisplayName("La descarga de insumos aplica la merma de la formula y redondea hacia arriba")
+    void descargaAplicaMerma() throws Exception {
+        formula.setPorcentajeMerma(new BigDecimal("10"));
+        when(produccionRepository.findById(7)).thenReturn(Optional.of(orden("PRODUCION", 2)));
+
+        service.cambiarEstado(7, "TERMINADO");
+
+        ArgumentCaptor<MovimientoInventarioRequest> salida =
+                ArgumentCaptor.forClass(MovimientoInventarioRequest.class);
+        verify(movimientoInventarioService).crear(salida.capture());
+        // 2 lotes x 2 kg x 1.10 de merma = 4.400 kg
+        assertEquals(0, new BigDecimal("4.400").compareTo(salida.getValue().getCantidad()));
     }
 
     private Produccion orden(String estado, int lotes) {

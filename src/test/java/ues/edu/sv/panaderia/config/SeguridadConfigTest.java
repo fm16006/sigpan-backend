@@ -21,6 +21,7 @@ import ues.edu.sv.panaderia.control.RolController;
 import ues.edu.sv.panaderia.control.UsuarioController;
 import ues.edu.sv.panaderia.control.VentaController;
 import ues.edu.sv.panaderia.service.CostoFormulaService;
+import ues.edu.sv.panaderia.service.ExplosionMaterialesService;
 import ues.edu.sv.panaderia.service.FormulaService;
 import ues.edu.sv.panaderia.service.MateriaPrimaService;
 import ues.edu.sv.panaderia.service.ProductoService;
@@ -65,6 +66,9 @@ class SeguridadConfigTest {
 
     @MockitoBean
     private CostoFormulaService costoFormulaService;
+
+    @MockitoBean
+    private ExplosionMaterialesService explosionMaterialesService;
 
     @MockitoBean
     private MateriaPrimaService materiaPrimaService;

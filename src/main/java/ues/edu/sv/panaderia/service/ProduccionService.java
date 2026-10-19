@@ -50,6 +50,7 @@ public class ProduccionService {
     private final LogService logService;
     private final ObjectMapper objectMapper;
     private final CostoFormulaService costoFormulaService;
+    private final ExplosionMaterialesService explosionMaterialesService;
 
     @Transactional
     public ProduccionResponse crear(ProduccionRequest request) throws JsonProcessingException {
@@ -194,21 +195,24 @@ public class ProduccionService {
                     "El producto '" + produccion.getProducto().getNombre() + "' no tiene inventario");
         }
 
-        verificarFactibilidad(formula, lotes);
+        List<ExplosionMaterialesService.InsumoRequerido> requeridos =
+                explosionMaterialesService.calcular(formula, lotes);
+
+        verificarFactibilidad(formula, requeridos);
 
         BigDecimal costoUnitario = costoFormulaService.calcular(formula).getCostoUnitario();
 
-        for (FormulaDetalle detalle : formula.getDetalles()) {
+        for (ExplosionMaterialesService.InsumoRequerido requerido : requeridos) {
             MovimientoInventarioRequest salida = new MovimientoInventarioRequest();
-            salida.setInventarioId(detalle.getMateriaPrima().getInventario().getId());
+            salida.setInventarioId(requerido.materiaPrima().getInventario().getId());
             salida.setTipo(TipoMoviento.SALIDA.name());
-            salida.setCantidad(detalle.getCantidad().multiply(lotes));
+            salida.setCantidad(requerido.cantidadRequerida());
             salida.setMotivo("Produccion #" + produccion.getId() + " de " + produccion.getProducto().getNombre());
             movimientoInventarioService.crear(salida);
 
             produccion.getDetalles().add(ProduccionDetalle.builder()
                     .produccion(produccion)
-                    .materiaPrima(detalle.getMateriaPrima())
+                    .materiaPrima(requerido.materiaPrima())
                     .cantidad(salida.getCantidad())
                     .build());
         }
@@ -222,7 +226,10 @@ public class ProduccionService {
         movimientoInventarioService.crear(entrada);
     }
 
-    private void verificarFactibilidad(Formula formula, BigDecimal lotes) {
+    private void verificarFactibilidad(
+            Formula formula,
+            List<ExplosionMaterialesService.InsumoRequerido> requeridos
+    ) {
 
         if (formula.getDetalles().isEmpty()) {
             throw new SolicitudInvalidaException(
@@ -231,9 +238,9 @@ public class ProduccionService {
 
         List<String> faltantes = new ArrayList<>();
 
-        for (FormulaDetalle detalle : formula.getDetalles()) {
-            MateriaPrima materia = detalle.getMateriaPrima();
-            BigDecimal requerido = detalle.getCantidad().multiply(lotes);
+        for (ExplosionMaterialesService.InsumoRequerido insumo : requeridos) {
+            MateriaPrima materia = insumo.materiaPrima();
+            BigDecimal requerido = insumo.cantidadRequerida();
             BigDecimal disponible = materia.getInventario() == null
                     ? BigDecimal.ZERO
                     : materia.getInventario().getCantidad();
