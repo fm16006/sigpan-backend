@@ -491,7 +491,7 @@ class ReportesGeneralesIntegracionTest {
         assertDinero("130", harina.get("existencia"));          // 120 (PRI) + 10 (NOR)
         // valor = 120 x 0.7333 + 10 x 0.80 = 87.996 + 8.00 = 95.996 -> 96.00; costo = 95.996 / 130 = 0.7384
         assertDinero("96.00", harina.get("valor"));
-        assertDinero("0.74", harina.get("costoUnitario"));
+        assertDinero("0.7384", harina.get("costoUnitario")); // 4 decimales: el costo de un insumo barato no se pierde
         assertEquals("2031-03-10", harina.get("ultimoMovimiento").asText());
         assertEquals(36, harina.get("diasSinMovimiento").asInt());
         assertEquals("Sin movimiento", harina.get("estado").asText());

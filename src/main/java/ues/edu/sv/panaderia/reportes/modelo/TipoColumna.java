@@ -6,6 +6,10 @@ public enum TipoColumna {
     ENTERO(Alineacion.DERECHA, 2),
     DECIMAL(Alineacion.DERECHA, 2),
     MONEDA(Alineacion.DERECHA, 3),
+    /** Monto unitario con 4 decimales: costos de insumos baratos (por gramo, por mililitro). */
+    COSTO(Alineacion.DERECHA, 3),
+    /** Cantidad física con 3 decimales (kg, l): las existencias y consumos se guardan con 3. */
+    CANTIDAD(Alineacion.DERECHA, 2),
     FECHA(Alineacion.CENTRO, 2),
     PORCENTAJE(Alineacion.DERECHA, 2);
 

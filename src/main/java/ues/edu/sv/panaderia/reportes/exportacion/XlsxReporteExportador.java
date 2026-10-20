@@ -42,6 +42,8 @@ public class XlsxReporteExportador {
     public static final String FORMATO_MONEDA = "$#,##0.00";
     public static final String FORMATO_ENTERO = "#,##0";
     public static final String FORMATO_DECIMAL = "#,##0.00";
+    public static final String FORMATO_CANTIDAD = "#,##0.000";
+    public static final String FORMATO_COSTO = "$#,##0.0000";
     public static final String FORMATO_PORCENTAJE = "#,##0.00\" %\"";
     public static final String FORMATO_FECHA = "dd/mm/yyyy";
 
@@ -138,7 +140,7 @@ public class XlsxReporteExportador {
             switch (columna.tipo()) {
                 case TEXTO -> celda.setCellValue(valor.toString());
                 case ENTERO -> celda.setCellValue(((Number) valor).longValue());
-                case DECIMAL, MONEDA, PORCENTAJE -> celda.setCellValue(aDecimal(valor).doubleValue());
+                case DECIMAL, MONEDA, PORCENTAJE, CANTIDAD, COSTO -> celda.setCellValue(aDecimal(valor).doubleValue());
                 case FECHA -> {
                     if (valor instanceof LocalDate fecha) {
                         celda.setCellValue(fecha);
@@ -228,6 +230,8 @@ public class XlsxReporteExportador {
                 case ENTERO -> FORMATO_ENTERO;
                 case DECIMAL -> FORMATO_DECIMAL;
                 case MONEDA -> FORMATO_MONEDA;
+                case CANTIDAD -> FORMATO_CANTIDAD;
+                case COSTO -> FORMATO_COSTO;
                 case PORCENTAJE -> FORMATO_PORCENTAJE;
                 case FECHA -> FORMATO_FECHA;
             };

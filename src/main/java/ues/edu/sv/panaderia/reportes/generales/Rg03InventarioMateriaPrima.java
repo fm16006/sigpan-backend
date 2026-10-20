@@ -53,9 +53,9 @@ public class Rg03InventarioMateriaPrima implements Reporte {
     private static final List<ColumnaReporte> COLUMNAS = List.of(
             ColumnaReporte.de("insumo", "Insumo", TipoColumna.TEXTO, 5),
             ColumnaReporte.de("unidad", "Unidad", TipoColumna.TEXTO, 2),
-            ColumnaReporte.de("existencia", "Existencia", TipoColumna.DECIMAL),
-            ColumnaReporte.de("stockMinimo", "Mínimo", TipoColumna.DECIMAL),
-            ColumnaReporte.de("costoUnitario", "Costo unitario", TipoColumna.MONEDA),
+            ColumnaReporte.de("existencia", "Existencia", TipoColumna.CANTIDAD),
+            ColumnaReporte.de("stockMinimo", "Mínimo", TipoColumna.CANTIDAD),
+            ColumnaReporte.de("costoUnitario", "Costo unitario", TipoColumna.COSTO),
             ColumnaReporte.de("valor", "Valor", TipoColumna.MONEDA),
             ColumnaReporte.de("ultimoMovimiento", "Último movimiento", TipoColumna.FECHA, 3),
             ColumnaReporte.de("diasSinMovimiento", "Días sin movimiento", TipoColumna.ENTERO, 3),
@@ -164,8 +164,8 @@ public class Rg03InventarioMateriaPrima implements Reporte {
             // Costo promedio ponderado de la existencia, calculado con el valor sin redondear;
             // si no hay existencia, no hay valor que repartir.
             BigDecimal costo = existencia.signum() > 0
-                    ? valorSinRedondear.divide(existencia, 2, RoundingMode.HALF_UP)
-                    : BigDecimal.ZERO.setScale(2);
+                    ? valorSinRedondear.divide(existencia, 4, RoundingMode.HALF_UP)
+                    : BigDecimal.ZERO.setScale(4);
             return new Fila(insumo, unidad, existencia, stockMinimo,
                     valorSinRedondear.setScale(2, RoundingMode.HALF_UP), costo, ultimo, activo);
         }

@@ -28,6 +28,12 @@ public final class FormateadorValores {
             case TEXTO -> valor.toString();
             case ENTERO -> String.format(Locale.US, "%,d", ((Number) valor).longValue());
             case DECIMAL -> String.format(Locale.US, "%,.2f", aDecimal(valor));
+            case CANTIDAD -> String.format(Locale.US, "%,.3f", aDecimal(valor));
+            case COSTO -> {
+                BigDecimal monto = aDecimal(valor);
+                String texto = String.format(Locale.US, "%,.4f", monto.abs());
+                yield (monto.signum() < 0 ? "-$" : "$") + texto;
+            }
             case MONEDA -> {
                 BigDecimal monto = aDecimal(valor);
                 String texto = String.format(Locale.US, "%,.2f", monto.abs());
