@@ -64,18 +64,19 @@ public class Re04EfectividadPromocion implements Reporte {
     public static final String AGRUPACION_SEMANA = "SEMANA";
 
     private static final List<ColumnaReporte> COLUMNAS = List.of(
-            ColumnaReporte.de("periodo", "Período", TipoColumna.TEXTO, 6),
-            ColumnaReporte.de("unidadesPromo", "Uds. con promoción", TipoColumna.ENTERO),
-            ColumnaReporte.de("unidadesSinPromo", "Uds. sin promoción", TipoColumna.ENTERO),
-            ColumnaReporte.de("ventasBrutas", "Ventas brutas con promoción", TipoColumna.MONEDA),
-            ColumnaReporte.de("descuento", "Descuento otorgado", TipoColumna.MONEDA),
-            ColumnaReporte.de("ventaNetaPromo", "Venta neta con promoción", TipoColumna.MONEDA),
-            ColumnaReporte.de("ventaAlcanzados", "Venta neta de alcanzados", TipoColumna.MONEDA),
-            ColumnaReporte.de("unidadesAnterior", "Uds. período anterior", TipoColumna.ENTERO),
-            ColumnaReporte.de("ventaAnterior", "Venta período anterior", TipoColumna.MONEDA),
-            ColumnaReporte.de("variacionUnidades", "Variación uds.", TipoColumna.ENTERO),
-            ColumnaReporte.de("variacionUnidadesPorcentaje", "Variación uds. %", TipoColumna.PORCENTAJE),
-            ColumnaReporte.de("variacionVenta", "Variación venta", TipoColumna.MONEDA));
+            // Pesos en puntos sobre 720 de ancho util (carta horizontal): ninguna palabra ni cifra se parte.
+            ColumnaReporte.de("periodo", "Período", TipoColumna.TEXTO, 76),
+            ColumnaReporte.de("unidadesPromo", "Uds. con promo", TipoColumna.ENTERO, 54),
+            ColumnaReporte.de("unidadesSinPromo", "Uds. sin promo", TipoColumna.ENTERO, 54),
+            ColumnaReporte.de("ventasBrutas", "Bruto con promo", TipoColumna.MONEDA, 62),
+            ColumnaReporte.de("descuento", "Descuento", TipoColumna.MONEDA, 62),
+            ColumnaReporte.de("ventaNetaPromo", "Neto con promo", TipoColumna.MONEDA, 62),
+            ColumnaReporte.de("ventaAlcanzados", "Neto alcanzados", TipoColumna.MONEDA, 62),
+            ColumnaReporte.de("unidadesAnterior", "Uds. anteriores", TipoColumna.ENTERO, 62),
+            ColumnaReporte.de("ventaAnterior", "Venta anterior", TipoColumna.MONEDA, 62),
+            ColumnaReporte.de("variacionUnidades", "Var. uds.", TipoColumna.ENTERO, 46),
+            ColumnaReporte.de("variacionUnidadesPorcentaje", "Var. uds. %", TipoColumna.PORCENTAJE, 56),
+            ColumnaReporte.de("variacionVenta", "Var. venta", TipoColumna.MONEDA, 62));
 
     private final NamedParameterJdbcTemplate jdbc;
     private final ConsultasVentasBase base;
@@ -110,7 +111,10 @@ public class Re04EfectividadPromocion implements Reporte {
                         + "habrían ocurrido. Compara los productos que la promoción alcanza (según su alcance) con el "
                         + "período anterior de igual duración. Si las unidades y la venta neta de esos productos suben "
                         + "frente al período anterior, hubo volumen incremental; si no suben mientras el descuento "
-                        + "otorgado es alto, solo se cedió margen. Es una estimación: no separa la estacionalidad.",
+                        + "otorgado es alto, solo se cedió margen. Es una estimación: no separa la estacionalidad. "
+                        + "Columnas: «con promo» son las líneas vendidas con esta promoción y «sin promo» las demás "
+                        + "de los mismos productos; «neto alcanzados» es la venta neta de todos esos productos; "
+                        + "«anteriores» y «Var.» comparan con el período anterior de igual duración.",
                 List.of(
                         ParametroReporte.lista("promocionId", "Promoción", true, null, promociones)
                                 .conAyuda("Elegí la promoción a evaluar; incluye las vencidas e inactivas."),

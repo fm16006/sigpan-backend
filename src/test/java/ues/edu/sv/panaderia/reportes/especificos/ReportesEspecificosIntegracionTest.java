@@ -433,6 +433,15 @@ class ReportesEspecificosIntegracionTest {
         assertTrue(valor == null || valor.isNull(), "esperado vacío pero fue " + valor);
     }
 
+    /** El resumen de estados une cada estado con su cantidad con espacio duro: el PDF solo lo parte entre estados. */
+    private static String resumenEstados(String... pares) {
+        List<String> duros = new ArrayList<>();
+        for (String par : pares) {
+            duros.add(par.replace(' ', '\u00A0'));
+        }
+        return String.join(" · ", duros);
+    }
+
     private static void assertTexto(String esperado, JsonNode valor) {
         assertEquals(esperado, valor.asText());
     }
@@ -722,7 +731,7 @@ class ReportesEspecificosIntegracionTest {
         JsonNode t = r.get("totales");
         assertTexto("Totales", t.get("pedido"));
         assertTexto("7 pedidos", t.get("cliente"));
-        assertTexto("Pendiente 2 · En preparación 1 · Listo 1 · Entregado 2 · Cancelado 1", t.get("estado"));
+        assertTexto(resumenEstados("Pendiente 2", "En preparación 1", "Listo 1", "Entregado 2", "Cancelado 1"), t.get("estado"));
         assertNumero("13.75", t.get("horasCiclo")); // (24 + 3.5) / 2
         assertNumero("155.00", t.get("total"));      // sin el cancelado de 60.00
     }
@@ -733,7 +742,8 @@ class ReportesEspecificosIntegracionTest {
         JsonNode listos = verJson(RE03 + "&estado=LISTO");
         assertEquals(1, listos.get("filas").size());
         assertTexto("#" + o3, listos.get("filas").get(0).get("pedido"));
-        assertTexto("Pendiente 0 · En preparación 0 · Listo 1 · Entregado 0 · Cancelado 0", listos.get("totales").get("estado"));
+        assertTexto(resumenEstados("Pendiente 0", "En preparación 0", "Listo 1", "Entregado 0", "Cancelado 0"),
+                listos.get("totales").get("estado"));
         assertTexto("1 pedido", listos.get("totales").get("cliente"));
         assertVacio(listos.get("totales").get("horasCiclo"));
 
@@ -973,6 +983,7 @@ class ReportesEspecificosIntegracionTest {
         }
         assertTrue(textoPdf.contains(normalizar(lineaDe(columnas, totales))),
                 "Falta en el PDF: " + lineaDe(columnas, totales) + "\n" + textoPdf);
+        verificarSinCortes(textoPdf(pdf), columnas, filas, totales);
         assertTrue(textoPdf.contains(codigo + " · "), textoPdf);
         assertTrue(textoPdf.contains("Ana María Gerente"), textoPdf);
     }
@@ -1010,6 +1021,60 @@ class ReportesEspecificosIntegracionTest {
             celdas.add(FormateadorValores.formatear(columna.tipo(), objeto));
         }
         return String.join(" ", celdas);
+    }
+
+    /**
+     * Ninguna palabra de un encabezado ni ningún valor se parte en el PDF. Un encabezado cortado a mitad de palabra
+     * ("Variaci / ón") deja menos apariciones de esa palabra de las que hay en los títulos; un monto, porcentaje o fecha
+     * partido ("100.00 / %") deja de aparecer en una sola línea. Los textos largos se verifican palabra por palabra
+     * (los espacios duros mantienen unidos, por ejemplo, un estado con su cantidad).
+     */
+    private static void verificarSinCortes(String crudo, List<ColumnaReporte> columnas, List<JsonNode> filas,
+                                           JsonNode totales) {
+        String texto = crudo.replace('\u00A0', ' ');
+
+        java.util.Map<String, Integer> esperadas = new java.util.LinkedHashMap<>();
+        for (ColumnaReporte columna : columnas) {
+            for (String palabra : columna.titulo().split("\\s+")) {
+                esperadas.merge(palabra, 1, Integer::sum);
+            }
+        }
+        esperadas.forEach((palabra, veces) -> {
+            java.util.regex.Matcher m = java.util.regex.Pattern
+                    .compile("(?<![\\p{L}\\p{N}])" + java.util.regex.Pattern.quote(palabra) + "(?![\\p{L}\\p{N}])")
+                    .matcher(texto);
+            int encontradas = 0;
+            while (m.find()) {
+                encontradas++;
+            }
+            assertTrue(encontradas >= veces, "El encabezado «" + palabra + "» se parte en el PDF (" + encontradas
+                    + " de " + veces + ")\n" + texto);
+        });
+
+        List<JsonNode> todas = new ArrayList<>(filas);
+        todas.add(totales);
+        for (JsonNode fila : todas) {
+            for (ColumnaReporte columna : columnas) {
+                JsonNode valor = fila.get(columna.clave());
+                if (valor == null || valor.isNull()) {
+                    continue;
+                }
+                if (columna.tipo() == TipoColumna.TEXTO) {
+                    // Cada palabra entera, y cada par con espacio duro (p. ej. «Listo 1») en una sola línea.
+                    for (String palabra : valor.asText().split("[\\s·]+")) {
+                        if (!palabra.isEmpty()) {
+                            assertTrue(texto.contains(palabra.replace('\u00A0', ' ')),
+                                    "Falta o se parte «" + palabra + "» de " + columna.clave() + "\n" + texto);
+                        }
+                    }
+                } else {
+                    Object objeto = columna.tipo() == TipoColumna.ENTERO ? (Object) valor.asLong() : valor.decimalValue();
+                    String formateado = FormateadorValores.formatear(columna.tipo(), objeto);
+                    assertTrue(texto.contains(formateado), columna.clave() + " = «" + formateado
+                            + "» se parte o falta en el PDF\n" + texto);
+                }
+            }
+        }
     }
 
     private static String textoPdf(byte[] pdf) throws Exception {

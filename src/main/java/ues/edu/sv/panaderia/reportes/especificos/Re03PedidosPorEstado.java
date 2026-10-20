@@ -58,13 +58,14 @@ public class Re03PedidosPorEstado implements Reporte {
     private static final BigDecimal MINUTOS_POR_HORA = BigDecimal.valueOf(60);
 
     private static final List<ColumnaReporte> COLUMNAS = List.of(
-            ColumnaReporte.de("pedido", "Pedido", TipoColumna.TEXTO, 3),
-            ColumnaReporte.de("cliente", "Cliente", TipoColumna.TEXTO, 5),
-            ColumnaReporte.de("fecha", "Fecha del pedido", TipoColumna.TEXTO, 4),
-            ColumnaReporte.de("estado", "Estado actual", TipoColumna.TEXTO, 6),
-            ColumnaReporte.de("horasEnEstado", "Horas en el estado actual", TipoColumna.DECIMAL),
-            ColumnaReporte.de("horasCiclo", "Horas de ciclo hasta entregado", TipoColumna.DECIMAL),
-            ColumnaReporte.de("total", "Total", TipoColumna.MONEDA));
+            // Pesos en puntos sobre 540 de ancho util (carta vertical): ninguna palabra ni cifra se parte.
+            ColumnaReporte.de("pedido", "Pedido", TipoColumna.TEXTO, 44),
+            ColumnaReporte.de("cliente", "Cliente", TipoColumna.TEXTO, 84),
+            ColumnaReporte.de("fecha", "Fecha del pedido", TipoColumna.TEXTO, 92),
+            ColumnaReporte.de("estado", "Estado actual", TipoColumna.TEXTO, 106),
+            ColumnaReporte.de("horasEnEstado", "Horas en estado", TipoColumna.DECIMAL, 74),
+            ColumnaReporte.de("horasCiclo", "Horas de ciclo", TipoColumna.DECIMAL, 74),
+            ColumnaReporte.de("total", "Total", TipoColumna.MONEDA, 66));
 
     private final NamedParameterJdbcTemplate jdbc;
     private final Clock reloj;
@@ -186,7 +187,8 @@ public class Re03PedidosPorEstado implements Reporte {
         }
 
         List<String> resumen = new ArrayList<>();
-        porEstado.forEach((estado, cantidad) -> resumen.add(etiqueta(estado) + " " + cantidad));
+        // Espacio duro entre el estado y su cantidad: el PDF solo parte el resumen entre estado y estado.
+        porEstado.forEach((estado, cantidad) -> resumen.add((etiqueta(estado) + " " + cantidad).replace(' ', '\u00A0')));
 
         Map<String, Object> totales = new LinkedHashMap<>();
         totales.put("pedido", "Totales");
