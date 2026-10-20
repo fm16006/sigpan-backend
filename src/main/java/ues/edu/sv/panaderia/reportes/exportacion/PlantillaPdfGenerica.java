@@ -430,6 +430,7 @@ final class PlantillaPdfGenerica {
             case COSTO -> 10;          // -$999.9999
             case PORCENTAJE -> 9;      // -100.00 %
             case FECHA -> 10;          // 31/12/2026
+            case FECHA_HORA -> 19;     // 31/12/2026 23:59:59
         };
     }
 
