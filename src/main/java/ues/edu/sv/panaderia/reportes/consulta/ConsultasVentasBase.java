@@ -9,10 +9,16 @@ import java.time.LocalDate;
 import java.util.List;
 
 /**
- * Consultas base compartidas de ventas. UNA sola definicion de "venta neta": toda venta o pedido en linea
- * que no esta anulado/cancelado (DD-01). Las anuladas conservan su fila y siguen visibles en la auditoria
- * (RD-03), pero no cuentan en ninguna cifra de venta. Todo reporte que hable de ventas debe partir de
- * {@link #ventasNetas(FiltroVentas)} para que los reportes sean consistentes entre si.
+ * Consultas base compartidas de ventas. UNA sola definicion de "venta neta":
+ * <ul>
+ *   <li>Ventas de MOSTRADOR que no estan anuladas ni canceladas (DD-01: conservan su fila y siguen visibles en
+ *       la auditoria, RD-03, pero no cuentan en ninguna cifra de venta).</li>
+ *   <li>Pedidos EN_LINEA solo cuando estan ENTREGADO (DD-07): mientras estan PENDIENTE, EN_PREPARACION o LISTO
+ *       son una reserva, no una venta; CANCELADO nunca cuenta.</li>
+ * </ul>
+ * La fecha que agrupa y filtra es siempre la de la venta ({@code ventas.fecha}, cuando se hizo el pedido),
+ * no la de entrega. Todo reporte que hable de ventas debe partir de {@link #ventasNetas(FiltroVentas)} para
+ * que los reportes sean consistentes entre si.
  */
 @Component
 public class ConsultasVentasBase {
@@ -20,8 +26,11 @@ public class ConsultasVentasBase {
     public static final String TIPO_MOSTRADOR = "MOSTRADOR";
     public static final String TIPO_EN_LINEA = "EN_LINEA";
 
-    /** Estados que sacan una venta de las cifras: pedido CANCELADO (hoy) y ANULADA (DD-01). */
+    /** Estados que sacan una venta de mostrador de las cifras: CANCELADO y ANULADA (DD-01). */
     public static final List<String> ESTADOS_ANULADOS = List.of("CANCELADO", "ANULADA");
+
+    /** Unico estado en que un pedido en linea cuenta como venta (DD-07). */
+    public static final String ESTADO_ENTREGADO = "ENTREGADO";
 
     private final NamedParameterJdbcTemplate jdbc;
 
@@ -47,12 +56,14 @@ public class ConsultasVentasBase {
 
         StringBuilder sql = new StringBuilder("""
                 FROM ventas v
-                WHERE v.estado NOT IN (:estadosAnulados)
+                WHERE ((v.tipo = 'MOSTRADOR' AND v.estado NOT IN (:estadosAnulados))
+                       OR (v.tipo = 'EN_LINEA' AND v.estado = :estadoEntregado))
                   AND v.fecha >= :desde
                   AND v.fecha < :hastaExclusivo
                 """);
         MapSqlParameterSource parametros = new MapSqlParameterSource()
                 .addValue("estadosAnulados", ESTADOS_ANULADOS)
+                .addValue("estadoEntregado", ESTADO_ENTREGADO)
                 .addValue("desde", filtro.desde().atStartOfDay())
                 .addValue("hastaExclusivo", filtro.hasta().plusDays(1).atStartOfDay());
 

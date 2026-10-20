@@ -34,7 +34,7 @@ import java.util.Map;
 
 /**
  * RG-01 Ventas globales por periodo: comportamiento total del negocio y comparacion entre periodos.
- * Parte de las ventas netas de la capa base (sin anuladas, DD-01) y agrupa por dia, semana o mes.
+ * Parte de las ventas netas de la capa base (mostrador sin anuladas, DD-01; pedidos en linea solo entregados, DD-07) y agrupa por dia, semana o mes.
  */
 @Component
 @RequiredArgsConstructor

@@ -60,7 +60,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 /**
  * Motor de reportes contra PostgreSQL real con un conjunto de datos conocido (2031, para no chocar con
- * nada): cifras exactas de RG-01, anuladas fuera (DD-01), consistencia entre JSON, PDF y XLSX (criterio 3),
+ * nada): cifras exactas de RG-01, anuladas fuera (DD-01), pedidos en línea solo ENTREGADO (DD-07), consistencia entre JSON, PDF y XLSX (criterio 3),
  * validación de parámetros y autorización por rol.
  *
  * <pre>
@@ -71,8 +71,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  *  4  2031-03-02 19:00  PRI       MOSTRADOR  CANCELADO   99.99  (no cuenta)
  *  5  2031-03-02 20:00  PRI       EN_LINEA   CANCELADO   77.00  (no cuenta)
  *  6  2031-03-03 09:00  NOR       MOSTRADOR  COMPLETADA  15.00    0.00   13.27    0.00    1.73   15.00
- *  7  2031-03-03 23:59  PRI       EN_LINEA   PENDIENTE    8.00    1.00    6.19    0.00    0.81    7.00
+ *  7  2031-03-03 23:59  PRI       EN_LINEA   PENDIENTE    8.00  (reserva, no cuenta: DD-07)
  *  8  2031-03-04 00:00  PRI       MOSTRADOR  ANULADA     50.00  (no cuenta)
+ * 11  2031-03-04 10:00  PRI       EN_LINEA   LISTO       20.00  (reserva, no cuenta: DD-07)
  *  9  2031-04-01 08:00  PRI       MOSTRADOR  COMPLETADA  12.00    0.00   10.62    0.00    1.38   12.00
  * 10  2031-04-15 12:00  PRI       EN_LINEA   ENTREGADO   30.00    0.00   26.55    0.00    3.45   30.00
  * </pre>
@@ -149,7 +150,9 @@ class ReportesIntegracionTest {
         venta(principal, "MOSTRADOR", "CANCELADO", "2031-03-02T19:00", "99.99", "0.00", "88.49", "0.00", "11.50", "99.99");
         venta(principal, "EN_LINEA", "CANCELADO", "2031-03-02T20:00", "77.00", "0.00", "68.14", "0.00", "8.86", "77.00");
         venta(norte, "MOSTRADOR", "COMPLETADA", "2031-03-03T09:00", "15.00", "0.00", "13.27", "0.00", "1.73", "15.00");
+        // Pedidos en línea sin entregar: son una reserva, no una venta (DD-07). No deben contar.
         venta(principal, "EN_LINEA", "PENDIENTE", "2031-03-03T23:59:59", "8.00", "1.00", "6.19", "0.00", "0.81", "7.00");
+        venta(principal, "EN_LINEA", "LISTO", "2031-03-04T10:00", "20.00", "0.00", "17.70", "0.00", "2.30", "20.00");
         venta(principal, "MOSTRADOR", "ANULADA", "2031-03-04T00:00", "50.00", "0.00", "44.25", "0.00", "5.75", "50.00");
         venta(principal, "MOSTRADOR", "COMPLETADA", "2031-04-01T08:00", "12.00", "0.00", "10.62", "0.00", "1.38", "12.00");
         venta(principal, "EN_LINEA", "ENTREGADO", "2031-04-15T12:00", "30.00", "0.00", "26.55", "0.00", "3.45", "30.00");
@@ -204,10 +207,13 @@ class ReportesIntegracionTest {
         assertDinero("72.50", filas.get(0).get("total"));
         assertDinero("24.17", filas.get(0).get("ticketPromedio"));
 
+        // 03/03: solo la venta de mostrador de Norte; el pedido PENDIENTE de las 23:59 es reserva.
         assertEquals("03/03/2031", filas.get(1).get("periodo").asText());
-        assertEquals(2, filas.get(1).get("ventas").asInt());
-        assertDinero("22.00", filas.get(1).get("total"));
-        assertDinero("11.00", filas.get(1).get("ticketPromedio"));
+        assertEquals(1, filas.get(1).get("ventas").asInt());
+        assertEquals(1, filas.get(1).get("ventasMostrador").asInt());
+        assertEquals(0, filas.get(1).get("ventasEnLinea").asInt());
+        assertDinero("15.00", filas.get(1).get("total"));
+        assertDinero("15.00", filas.get(1).get("ticketPromedio"));
 
         assertEquals("01/04/2031", filas.get(2).get("periodo").asText());
         assertDinero("12.00", filas.get(2).get("total"));
@@ -216,16 +222,16 @@ class ReportesIntegracionTest {
 
         JsonNode t = r.get("totales");
         assertEquals("Totales", t.get("periodo").asText());
-        assertEquals(7, t.get("ventas").asInt());
+        assertEquals(6, t.get("ventas").asInt());
         assertEquals(4, t.get("ventasMostrador").asInt());
-        assertEquals(3, t.get("ventasEnLinea").asInt());
-        assertDinero("140.00", t.get("subtotal"));
-        assertDinero("3.50", t.get("descuentos"));
-        assertDinero("111.94", t.get("ventasGravadas"));
+        assertEquals(2, t.get("ventasEnLinea").asInt());
+        assertDinero("132.00", t.get("subtotal"));
+        assertDinero("2.50", t.get("descuentos"));
+        assertDinero("105.75", t.get("ventasGravadas"));
         assertDinero("10.00", t.get("ventasExentas"));
-        assertDinero("14.56", t.get("iva"));
-        assertDinero("136.50", t.get("total"));
-        assertDinero("19.50", t.get("ticketPromedio"));
+        assertDinero("13.75", t.get("iva"));
+        assertDinero("129.50", t.get("total"));
+        assertDinero("21.58", t.get("ticketPromedio"));
         // gravadas + exentas + IVA = total
         assertEquals(0, t.get("ventasGravadas").decimalValue().add(t.get("ventasExentas").decimalValue())
                 .add(t.get("iva").decimalValue()).compareTo(t.get("total").decimalValue()));
@@ -239,23 +245,23 @@ class ReportesIntegracionTest {
 
         assertEquals(2, filas.size());
         assertEquals("Marzo 2031", filas.get(0).get("periodo").asText());
-        assertEquals(5, filas.get(0).get("ventas").asInt());
+        assertEquals(4, filas.get(0).get("ventas").asInt());
         assertEquals(3, filas.get(0).get("ventasMostrador").asInt());
-        assertEquals(2, filas.get(0).get("ventasEnLinea").asInt());
-        assertDinero("98.00", filas.get(0).get("subtotal"));
-        assertDinero("3.50", filas.get(0).get("descuentos"));
-        assertDinero("74.77", filas.get(0).get("ventasGravadas"));
-        assertDinero("9.73", filas.get(0).get("iva"));
-        assertDinero("94.50", filas.get(0).get("total"));
-        assertDinero("18.90", filas.get(0).get("ticketPromedio"));
+        assertEquals(1, filas.get(0).get("ventasEnLinea").asInt());
+        assertDinero("90.00", filas.get(0).get("subtotal"));
+        assertDinero("2.50", filas.get(0).get("descuentos"));
+        assertDinero("68.58", filas.get(0).get("ventasGravadas"));
+        assertDinero("8.92", filas.get(0).get("iva"));
+        assertDinero("87.50", filas.get(0).get("total"));
+        assertDinero("21.88", filas.get(0).get("ticketPromedio"));
 
         assertEquals("Abril 2031", filas.get(1).get("periodo").asText());
         assertEquals(2, filas.get(1).get("ventas").asInt());
         assertDinero("42.00", filas.get(1).get("total"));
         assertDinero("21.00", filas.get(1).get("ticketPromedio"));
 
-        assertEquals(7, r.get("totales").get("ventas").asInt());
-        assertDinero("136.50", r.get("totales").get("total"));
+        assertEquals(6, r.get("totales").get("ventas").asInt());
+        assertDinero("129.50", r.get("totales").get("total"));
     }
 
     @Test
@@ -269,17 +275,17 @@ class ReportesIntegracionTest {
                 filas.get(0).get("periodo").asText());
         assertEquals(3, filas.get(0).get("ventas").asInt());
         assertTrue(filas.get(1).get("periodo").asText().endsWith("03/03/2031 al 09/03/2031"));
-        assertEquals(2, filas.get(1).get("ventas").asInt());
-        assertDinero("136.50", r.get("totales").get("total"));
+        assertEquals(1, filas.get(1).get("ventas").asInt());
+        assertDinero("129.50", r.get("totales").get("total"));
     }
 
     @Test
     @DisplayName("los parámetros y el rango de fechas se aplican al resultado (criterio 1)")
     void parametrosAplicados() throws Exception {
-        // hasta incluye todo el día (la venta de las 23:59:59 entra)
+        // El 03/03 solo hay una venta neta: la de las 23:59:59 es un pedido PENDIENTE (reserva).
         JsonNode soloMarzo3 = verJson("/reportes/RG-01?desde=2031-03-03&hasta=2031-03-03");
-        assertEquals(2, soloMarzo3.get("totales").get("ventas").asInt());
-        assertDinero("22.00", soloMarzo3.get("totales").get("total"));
+        assertEquals(1, soloMarzo3.get("totales").get("ventas").asInt());
+        assertDinero("15.00", soloMarzo3.get("totales").get("total"));
 
         // desde excluye lo anterior
         JsonNode abril = verJson("/reportes/RG-01?desde=2031-03-04&hasta=2031-04-30");
@@ -290,10 +296,11 @@ class ReportesIntegracionTest {
         assertEquals(1, sucursalNorte.get("totales").get("ventas").asInt());
         assertDinero("15.00", sucursalNorte.get("totales").get("total"));
 
+        // En línea: solo los ENTREGADO (#3 y #10); el PENDIENTE y el LISTO no cuentan.
         JsonNode enLinea = verJson(RG01 + "&canal=EN_LINEA");
-        assertEquals(3, enLinea.get("totales").get("ventas").asInt());
+        assertEquals(2, enLinea.get("totales").get("ventas").asInt());
         assertEquals(0, enLinea.get("totales").get("ventasMostrador").asInt());
-        assertDinero("77.00", enLinea.get("totales").get("total"));
+        assertDinero("70.00", enLinea.get("totales").get("total"));
 
         JsonNode mostrador = verJson(RG01 + "&canal=MOSTRADOR");
         assertEquals(4, mostrador.get("totales").get("ventas").asInt());
@@ -325,7 +332,7 @@ class ReportesIntegracionTest {
         assertEquals(3, r.get("paginacion").get("tamano").asInt());
         assertEquals(4, r.get("paginacion").get("totalFilas").asInt());
         assertEquals(2, r.get("paginacion").get("totalPaginas").asInt());
-        assertEquals(7, r.get("totales").get("ventas").asInt());
+        assertEquals(6, r.get("totales").get("ventas").asInt());
 
         mvc.perform(get(RG01 + "&size=0").with(como(Roles.ADMINISTRADOR))).andExpect(status().isBadRequest());
         mvc.perform(get(RG01 + "&size=100000").with(como(Roles.ADMINISTRADOR))).andExpect(status().isBadRequest());
@@ -343,11 +350,17 @@ class ReportesIntegracionTest {
         // Verificación 1: la capa base, contra el conteo crudo de la tabla.
         Long enTabla = jdbc.queryForObject("SELECT COUNT(*) FROM ventas WHERE fecha >= '2031-03-01' AND fecha < '2031-05-01'",
                 Long.class);
-        assertEquals(10, enTabla);
+        assertEquals(11, enTabla);
         ResumenVentas base = consultasBase.resumen(new FiltroVentas(desde, hasta, null, null));
-        assertEquals(7, base.ventas());
-        assertEquals(0, new BigDecimal("136.50").compareTo(base.total()));
-        assertEquals(0, new BigDecimal("14.56").compareTo(base.iva()));
+        assertEquals(6, base.ventas());
+        assertEquals(0, new BigDecimal("129.50").compareTo(base.total()));
+        assertEquals(0, new BigDecimal("13.75").compareTo(base.iva()));
+
+        // Por canal: mostrador sin anuladas; en línea solo entregados (DD-07).
+        assertEquals(4, consultasBase.resumen(new FiltroVentas(desde, hasta, null, "MOSTRADOR")).ventas());
+        ResumenVentas enLinea = consultasBase.resumen(new FiltroVentas(desde, hasta, null, "EN_LINEA"));
+        assertEquals(2, enLinea.ventas());
+        assertEquals(0, new BigDecimal("70.00").compareTo(enLinea.total()));
 
         // Verificación 2: RG-01, con cualquier agrupación, da exactamente las cifras de la capa base.
         for (String agrupacion : List.of("DIA", "SEMANA", "MES")) {
@@ -366,6 +379,12 @@ class ReportesIntegracionTest {
                 "SELECT COUNT(*) FROM ventas WHERE estado IN ('CANCELADO','ANULADA') AND fecha >= '2031-03-01' AND fecha < '2031-05-01'",
                 Long.class);
         assertEquals(3, anuladas);
+
+        // Los pedidos en línea sin entregar también siguen en la tabla, como reserva (DD-07).
+        Long reservas = jdbc.queryForObject(
+                "SELECT COUNT(*) FROM ventas WHERE tipo = 'EN_LINEA' AND estado IN ('PENDIENTE','EN_PREPARACION','LISTO') "
+                        + "AND fecha >= '2031-03-01' AND fecha < '2031-05-01'", Long.class);
+        assertEquals(2, reservas);
     }
 
     // ---------------------------------------------------------------- consistencia JSON = PDF = XLSX
