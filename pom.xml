@@ -29,6 +29,9 @@
 	<properties>
 		<java.version>21</java.version>
 		<azure-sdk-bom.version>1.2.35</azure-sdk-bom.version>
+		<jasperreports.version>7.1.0</jasperreports.version>
+		<poi.version>5.5.1</poi.version>
+		<pdfbox.version>3.0.8</pdfbox.version>
 	</properties>
 
 	<!-- El BOM alinea las versiones de los SDK de Azure entre si -->
@@ -104,6 +107,43 @@
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-oauth2-resource-server</artifactId>
+		</dependency>
+
+		<!-- Reportes (HU-45). JasperReports genera el PDF; desde la 7.x el exportador PDF vive en su propio
+			 artefacto. jasperreports-jdt compila las plantillas sin necesitar un JDK en el servidor y
+			 jasperreports-fonts trae DejaVu Sans (licencia libre) para no depender de fuentes del sistema. -->
+		<dependency>
+			<groupId>net.sf.jasperreports</groupId>
+			<artifactId>jasperreports</artifactId>
+			<version>${jasperreports.version}</version>
+		</dependency>
+		<dependency>
+			<groupId>net.sf.jasperreports</groupId>
+			<artifactId>jasperreports-pdf</artifactId>
+			<version>${jasperreports.version}</version>
+		</dependency>
+		<dependency>
+			<groupId>net.sf.jasperreports</groupId>
+			<artifactId>jasperreports-jdt</artifactId>
+			<version>${jasperreports.version}</version>
+		</dependency>
+		<dependency>
+			<groupId>net.sf.jasperreports</groupId>
+			<artifactId>jasperreports-fonts</artifactId>
+			<version>${jasperreports.version}</version>
+		</dependency>
+		<!-- Apache POI: hoja de calculo (.xlsx) -->
+		<dependency>
+			<groupId>org.apache.poi</groupId>
+			<artifactId>poi-ooxml</artifactId>
+			<version>${poi.version}</version>
+		</dependency>
+		<!-- Para leer el texto de los PDF generados en las pruebas de consistencia -->
+		<dependency>
+			<groupId>org.apache.pdfbox</groupId>
+			<artifactId>pdfbox</artifactId>
+			<version>${pdfbox.version}</version>
+			<scope>test</scope>
 		</dependency>
 
 		<!-- Faltaba: ya existia PanaderiaApplicationTests pero sin esta dependencia

@@ -6,6 +6,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -75,6 +76,12 @@ public class SeguridadConfig {
             "/producciones", "/producciones/**", "/produccion-detalle", "/produccion-detalle/**"
     };
 
+    /**
+     * Roles que pueden generar al menos un reporte. Es la primera barrera; cada reporte declara en su contrato
+     * los roles que lo pueden generar y el servidor lo vuelve a verificar (403).
+     */
+    private static final String[] ROLES_REPORTES = {Roles.ADMINISTRADOR, Roles.JEFE_PRODUCCION};
+
     private final SeguridadProperties propiedades;
     private final ObjectMapper objectMapper;
 
@@ -139,6 +146,9 @@ public class SeguridadConfig {
                         .hasAnyRole(Roles.CAJERO, Roles.DESPACHADOR, Roles.ADMINISTRADOR)
                         .requestMatchers(HttpMethod.PATCH, "/ventas/*/estado")
                         .hasAnyRole(Roles.CAJERO, Roles.DESPACHADOR, Roles.ADMINISTRADOR)
+
+                        .requestMatchers(HttpMethod.GET, "/reportes", "/reportes/**")
+                        .hasAnyRole(ROLES_REPORTES)
 
                         .requestMatchers(HttpMethod.GET, "/sucursales/mi-sucursal")
                         .hasAnyRole(Roles.ADMINISTRADOR, Roles.JEFE_PRODUCCION, Roles.BODEGUERO,
@@ -207,6 +217,8 @@ public class SeguridadConfig {
         configuracion.setAllowedOrigins(propiedades.getOrigenesCors());
         configuracion.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         configuracion.setAllowedHeaders(List.of("Authorization", "Content-Type", "X-XSRF-TOKEN"));
+        // Para que el navegador pueda leer el nombre del archivo de las descargas de reportes.
+        configuracion.setExposedHeaders(List.of(HttpHeaders.CONTENT_DISPOSITION));
         configuracion.setAllowCredentials(true);
         configuracion.setMaxAge(3600L);
 
