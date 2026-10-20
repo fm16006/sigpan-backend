@@ -2,6 +2,7 @@ package ues.edu.sv.panaderia.modelo.entity;
 
 import jakarta.persistence.*;
 import lombok.*;
+import ues.edu.sv.panaderia.config.UsuarioActual;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -52,10 +53,17 @@ public class MovimientoInventario {
     @Builder.Default
     private BigDecimal costoFinal = BigDecimal.ZERO;
 
+    /** Usuario que hizo el movimiento (el de la sesion); nulo en los anteriores a V28 y en procesos del sistema. */
+    @Column(name = "usuario_id")
+    private Integer usuarioId;
+
     @PrePersist
     void completarSucursal() {
         if (sucursal == null && inventario != null) {
             sucursal = inventario.getSucursal();
+        }
+        if (usuarioId == null) {
+            usuarioId = UsuarioActual.id().orElse(null);
         }
     }
 }

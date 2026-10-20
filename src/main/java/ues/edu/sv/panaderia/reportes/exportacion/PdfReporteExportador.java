@@ -151,8 +151,21 @@ public class PdfReporteExportador {
         List<ColumnaReporte> columnas = definicion.columnas();
         for (int i = 0; i < columnas.size(); i++) {
             ColumnaReporte columna = columnas.get(i);
-            textos.put("c" + i, FormateadorValores.formatear(columna.tipo(), fila.get(columna.clave())));
+            textos.put("c" + i, recortar(columna, FormateadorValores.formatear(columna.tipo(), fila.get(columna.clave()))));
         }
         return textos;
+    }
+
+    /** Recorta con "…" los textos que superan el limite de la columna; solo afecta al PDF. */
+    public static String recortar(ColumnaReporte columna, String texto) {
+        int maximo = columna.maxCaracteresPdf();
+        if (maximo <= 0 || texto.length() <= maximo) {
+            return texto;
+        }
+        int corte = maximo - 1;
+        if (corte > 0 && Character.isHighSurrogate(texto.charAt(corte - 1))) {
+            corte--;
+        }
+        return texto.substring(0, corte) + "…";
     }
 }

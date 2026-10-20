@@ -4,6 +4,7 @@ import ues.edu.sv.panaderia.reportes.modelo.TipoColumna;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
 
@@ -16,6 +17,7 @@ public final class FormateadorValores {
 
     public static final DateTimeFormatter FECHA = DateTimeFormatter.ofPattern("dd/MM/yyyy");
     public static final DateTimeFormatter FECHA_HORA = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
+    public static final DateTimeFormatter FECHA_HORA_SEGUNDOS = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm:ss");
 
     private FormateadorValores() {
     }
@@ -28,6 +30,7 @@ public final class FormateadorValores {
             case TEXTO -> valor.toString();
             case ENTERO -> String.format(Locale.US, "%,d", ((Number) valor).longValue());
             case DECIMAL -> String.format(Locale.US, "%,.2f", aDecimal(valor));
+            case CANTIDAD -> String.format(Locale.US, "%,.3f", aDecimal(valor));
             case MONEDA -> {
                 BigDecimal monto = aDecimal(valor);
                 String texto = String.format(Locale.US, "%,.2f", monto.abs());
@@ -35,6 +38,7 @@ public final class FormateadorValores {
             }
             case PORCENTAJE -> String.format(Locale.US, "%,.2f", aDecimal(valor)) + " %";
             case FECHA -> valor instanceof LocalDate fecha ? fecha.format(FECHA) : valor.toString();
+            case FECHA_HORA -> valor instanceof LocalDateTime fecha ? fecha.format(FECHA_HORA_SEGUNDOS) : valor.toString();
         };
     }
 
