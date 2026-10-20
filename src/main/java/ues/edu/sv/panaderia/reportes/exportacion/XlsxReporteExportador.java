@@ -24,6 +24,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
@@ -42,8 +43,11 @@ public class XlsxReporteExportador {
     public static final String FORMATO_MONEDA = "$#,##0.00";
     public static final String FORMATO_ENTERO = "#,##0";
     public static final String FORMATO_DECIMAL = "#,##0.00";
+    public static final String FORMATO_CANTIDAD = "#,##0.000";
+    public static final String FORMATO_COSTO = "$#,##0.0000";
     public static final String FORMATO_PORCENTAJE = "#,##0.00\" %\"";
     public static final String FORMATO_FECHA = "dd/mm/yyyy";
+    public static final String FORMATO_FECHA_HORA = "dd/mm/yyyy hh:mm:ss";
 
     private static final int MAX_CARACTERES_ANCHO = 60;
     private static final int MIN_CARACTERES_ANCHO = 8;
@@ -138,9 +142,16 @@ public class XlsxReporteExportador {
             switch (columna.tipo()) {
                 case TEXTO -> celda.setCellValue(valor.toString());
                 case ENTERO -> celda.setCellValue(((Number) valor).longValue());
-                case DECIMAL, MONEDA, PORCENTAJE -> celda.setCellValue(aDecimal(valor).doubleValue());
+                case DECIMAL, CANTIDAD, MONEDA, PORCENTAJE, COSTO -> celda.setCellValue(aDecimal(valor).doubleValue());
                 case FECHA -> {
                     if (valor instanceof LocalDate fecha) {
+                        celda.setCellValue(fecha);
+                    } else {
+                        celda.setCellValue(valor.toString());
+                    }
+                }
+                case FECHA_HORA -> {
+                    if (valor instanceof LocalDateTime fecha) {
                         celda.setCellValue(fecha);
                     } else {
                         celda.setCellValue(valor.toString());
@@ -227,9 +238,12 @@ public class XlsxReporteExportador {
                 case TEXTO -> "@";
                 case ENTERO -> FORMATO_ENTERO;
                 case DECIMAL -> FORMATO_DECIMAL;
+                case CANTIDAD -> FORMATO_CANTIDAD;
                 case MONEDA -> FORMATO_MONEDA;
+                case COSTO -> FORMATO_COSTO;
                 case PORCENTAJE -> FORMATO_PORCENTAJE;
                 case FECHA -> FORMATO_FECHA;
+                case FECHA_HORA -> FORMATO_FECHA_HORA;
             };
         }
 

@@ -23,6 +23,7 @@ import net.sf.jasperreports.engine.type.VerticalTextAlignEnum;
 import net.sf.jasperreports.engine.type.WhenNoDataTypeEnum;
 import ues.edu.sv.panaderia.reportes.modelo.Alineacion;
 import ues.edu.sv.panaderia.reportes.modelo.ColumnaReporte;
+import ues.edu.sv.panaderia.reportes.modelo.TipoColumna;
 
 import java.awt.Color;
 import java.util.List;
@@ -53,6 +54,20 @@ final class PlantillaPdfGenerica {
     private static final Color LINEA = new Color(0xCC, 0xC2, 0xB3);
 
     static final String FUENTE = "DejaVu Sans";
+
+    /**
+     * Ancho medio de un caracter de DejaVu Sans a 8 pt (negrita en encabezados, normal en datos), en puntos.
+     * DejaVu es ancha: se estima por exceso para que una palabra o un numero nunca se parta.
+     */
+    static final float ANCHO_CARACTER_NEGRITA = 5.4f;
+    static final float ANCHO_CARACTER = 4.9f;
+    private static final int RELLENO = 8;
+    private static final int ALTO_LINEA_ENCABEZADO = 10;
+    /** Hasta dónde puede ceder espacio una columna de texto ancha para que las numéricas no partan su título. */
+    private static final int TEXTO_ANCHO_CEDE = 140;
+    /** Tamano de letra normal de la tabla y el minimo al que se reduce si las columnas no caben. */
+    static final float TAMANO_TABLA = 8f;
+    static final float TAMANO_TABLA_MINIMO = 6.5f;
 
     private PlantillaPdfGenerica() {
     }
@@ -102,7 +117,9 @@ final class PlantillaPdfGenerica {
         diseno.addParameter(parametro("SIN_FILAS", Boolean.class));
         diseno.addParameter(parametro("TOTALES", Map.class));
 
-        int[] anchos = repartir(columnas, anchoUtil);
+        float tamano = tamanoTabla(columnas, anchoUtil);
+        float escala = tamano / TAMANO_TABLA;
+        int[] anchos = repartir(columnas, anchoUtil, escala);
         for (int i = 0; i < columnas.size(); i++) {
             JRDesignField campo = new JRDesignField();
             campo.setName("c" + i);
@@ -111,10 +128,10 @@ final class PlantillaPdfGenerica {
         }
 
         diseno.setTitle(titulo(anchoUtil));
-        diseno.setColumnHeader(encabezadoColumnas(columnas, anchos));
-        ((JRDesignSection) diseno.getDetailSection()).addBand(detalle(columnas, anchos));
+        diseno.setColumnHeader(encabezadoColumnas(columnas, anchos, lineasEncabezado(columnas, anchos, escala), tamano));
+        ((JRDesignSection) diseno.getDetailSection()).addBand(detalle(columnas, anchos, tamano));
         diseno.setPageFooter(pie(anchoUtil));
-        diseno.setSummary(resumen(columnas, anchos, anchoUtil));
+        diseno.setSummary(resumen(columnas, anchos, anchoUtil, tamano));
         return diseno;
     }
 
@@ -148,10 +165,13 @@ final class PlantillaPdfGenerica {
         return banda;
     }
 
-    private static JRDesignBand encabezadoColumnas(List<ColumnaReporte> columnas, int[] anchos) {
+    private static JRDesignBand encabezadoColumnas(List<ColumnaReporte> columnas, int[] anchos, int lineas,
+                                                   float tamano) {
 
+        // La banda crece con el titulo que mas lineas necesita: un titulo largo nunca se recorta.
+        int alto = Math.max(2, lineas) * Math.round(ALTO_LINEA_ENCABEZADO * tamano / TAMANO_TABLA) + 2;
         JRDesignBand banda = new JRDesignBand();
-        banda.setHeight(26);
+        banda.setHeight(alto + 4);
         int x = 0;
         for (int i = 0; i < columnas.size(); i++) {
             ColumnaReporte columna = columnas.get(i);
@@ -159,13 +179,13 @@ final class PlantillaPdfGenerica {
             celda.setX(x);
             celda.setY(4);
             celda.setWidth(anchos[i]);
-            celda.setHeight(22);
+            celda.setHeight(alto);
             celda.setText(columna.titulo());
             celda.setMode(ModeEnum.OPAQUE);
             celda.setBackcolor(MARRON);
             celda.setForecolor(Color.WHITE);
             celda.setFontName(FUENTE);
-            celda.setFontSize(8f);
+            celda.setFontSize(tamano);
             celda.setBold(true);
             celda.setHorizontalTextAlign(alinear(columna.alineacion()));
             celda.setVerticalTextAlign(VerticalTextAlignEnum.MIDDLE);
@@ -177,13 +197,13 @@ final class PlantillaPdfGenerica {
         return banda;
     }
 
-    private static JRDesignBand detalle(List<ColumnaReporte> columnas, int[] anchos) {
+    private static JRDesignBand detalle(List<ColumnaReporte> columnas, int[] anchos, float tamano) {
 
         JRDesignBand banda = new JRDesignBand();
         banda.setHeight(17);
         int x = 0;
         for (int i = 0; i < columnas.size(); i++) {
-            JRDesignTextField celda = texto("$F{c" + i + "}", x, 0, anchos[i], 17, 8, false, Color.BLACK,
+            JRDesignTextField celda = texto("$F{c" + i + "}", x, 0, anchos[i], 17, tamano, false, Color.BLACK,
                     alinear(columnas.get(i).alineacion()), true);
             celda.setStyleNameReference("Fila");
             celda.setStretchType(StretchTypeEnum.ELEMENT_GROUP_HEIGHT);
@@ -196,7 +216,7 @@ final class PlantillaPdfGenerica {
         return banda;
     }
 
-    private static JRDesignBand resumen(List<ColumnaReporte> columnas, int[] anchos, int ancho) {
+    private static JRDesignBand resumen(List<ColumnaReporte> columnas, int[] anchos, int ancho, float tamano) {
 
         JRDesignBand banda = new JRDesignBand();
         banda.setHeight(46);
@@ -204,7 +224,7 @@ final class PlantillaPdfGenerica {
         int x = 0;
         for (int i = 0; i < columnas.size(); i++) {
             JRDesignTextField celda = texto("((java.util.Map) $P{TOTALES}).get(\"c" + i + "\")", x, 0, anchos[i],
-                    19, 8, true, Color.BLACK, alinear(columnas.get(i).alineacion()), true);
+                    19, tamano, true, Color.BLACK, alinear(columnas.get(i).alineacion()), true);
             celda.setMode(ModeEnum.OPAQUE);
             celda.setBackcolor(TOTALES);
             celda.setVerticalTextAlign(VerticalTextAlignEnum.MIDDLE);
@@ -297,18 +317,144 @@ final class PlantillaPdfGenerica {
         return parametro;
     }
 
-    /** Reparte el ancho util segun el peso de cada columna; la ultima absorbe el resto para cerrar exacto. */
+    /**
+     * Reparte el ancho util segun el peso de cada columna, pero ninguna queda mas angosta que su minimo
+     * (la palabra mas larga de su titulo o un valor tipico de su tipo): el faltante se descuenta de las columnas
+     * que tienen holgura, en proporcion a ella. La ultima absorbe el redondeo para cerrar exacto.
+     */
     static int[] repartir(List<ColumnaReporte> columnas, int anchoUtil) {
+        return repartir(columnas, anchoUtil, 1f);
+    }
+
+    static int[] repartir(List<ColumnaReporte> columnas, int anchoUtil, float escala) {
+        int n = columnas.size();
         int pesoTotal = columnas.stream().mapToInt(ColumnaReporte::peso).sum();
-        int[] anchos = new int[columnas.size()];
-        int usado = 0;
-        for (int i = 0; i < columnas.size(); i++) {
-            anchos[i] = i == columnas.size() - 1
-                    ? anchoUtil - usado
-                    : anchoUtil * columnas.get(i).peso() / pesoTotal;
-            usado += anchos[i];
+        int[] minimos = new int[n];
+        double[] anchos = new double[n];
+        for (int i = 0; i < n; i++) {
+            anchos[i] = (double) anchoUtil * columnas.get(i).peso() / pesoTotal;
+            minimos[i] = anchoMinimo(columnas.get(i), escala);
+            if (columnas.get(i).tipo() == TipoColumna.TEXTO) {
+                // La plantilla no conoce el largo de los textos: una columna de texto angosta ("Tipo",
+                // "Estado") ya viene dimensionada por su peso y no se achica; una ancha ("Nombre",
+                // "Observaciones") cede espacio solo hasta TEXTO_ANCHO_CEDE.
+                minimos[i] = (int) Math.ceil(Math.max(minimos[i], Math.min(anchos[i], TEXTO_ANCHO_CEDE)));
+            }
         }
-        return anchos;
+        // Unas pocas pasadas bastan: cada una sube las columnas cortas y reparte el costo entre las holgadas.
+        for (int pasada = 0; pasada < n; pasada++) {
+            double faltante = 0;
+            double holgura = 0;
+            for (int i = 0; i < n; i++) {
+                if (anchos[i] < minimos[i]) {
+                    faltante += minimos[i] - anchos[i];
+                    anchos[i] = minimos[i];
+                } else {
+                    holgura += anchos[i] - minimos[i];
+                }
+            }
+            if (faltante == 0 || holgura == 0) {
+                break;
+            }
+            double proporcion = Math.min(1, faltante / holgura);
+            for (int i = 0; i < n; i++) {
+                if (anchos[i] > minimos[i]) {
+                    anchos[i] -= (anchos[i] - minimos[i]) * proporcion;
+                }
+            }
+        }
+        double total = 0;
+        for (double ancho : anchos) {
+            total += ancho;
+        }
+        if (total > anchoUtil + 0.5) {
+            // Ni con la letra minima caben los minimos: se vuelve al reparto por pesos antes que dejar una
+            // columna con ancho negativo.
+            for (int i = 0; i < n; i++) {
+                anchos[i] = (double) anchoUtil * columnas.get(i).peso() / pesoTotal;
+            }
+        }
+        int[] enteros = new int[n];
+        int usado = 0;
+        for (int i = 0; i < n; i++) {
+            enteros[i] = i == n - 1 ? anchoUtil - usado : (int) Math.floor(anchos[i]);
+            usado += enteros[i];
+        }
+        return enteros;
+    }
+
+    /**
+     * Tamano de letra de la tabla: 8 pt si los minimos de las columnas caben en la hoja; si no, el que los hace
+     * caber, nunca menos de {@link #TAMANO_TABLA_MINIMO} (en pasos de medio punto).
+     */
+    static float tamanoTabla(List<ColumnaReporte> columnas, int anchoUtil) {
+        double suma = 0;
+        for (ColumnaReporte columna : columnas) {
+            int minimo = anchoMinimo(columna, 1f);
+            if (columna.tipo() == TipoColumna.TEXTO) {
+                int pesoTotal = columnas.stream().mapToInt(ColumnaReporte::peso).sum();
+                double ponderado = (double) anchoUtil * columna.peso() / pesoTotal;
+                minimo = (int) Math.ceil(Math.max(minimo, Math.min(ponderado, TEXTO_ANCHO_CEDE)));
+            }
+            suma += minimo;
+        }
+        if (suma <= anchoUtil) {
+            return TAMANO_TABLA;
+        }
+        float justo = (float) (TAMANO_TABLA * anchoUtil / suma);
+        return Math.max(TAMANO_TABLA_MINIMO, (float) Math.floor(justo * 2) / 2);
+    }
+
+    /** Lo minimo que necesita una columna para no partir la palabra mas larga del titulo ni un valor tipico. */
+    static int anchoMinimo(ColumnaReporte columna) {
+        return anchoMinimo(columna, 1f);
+    }
+
+    static int anchoMinimo(ColumnaReporte columna, float escala) {
+        int palabra = 0;
+        for (String p : columna.titulo().split("\\s+")) {
+            palabra = Math.max(palabra, p.length());
+        }
+        int titulo = (int) Math.ceil(palabra * ANCHO_CARACTER_NEGRITA * escala) + RELLENO;
+        int valor = (int) Math.ceil(caracteresDeValorTipico(columna) * ANCHO_CARACTER * escala) + RELLENO;
+        return Math.max(titulo, valor);
+    }
+
+    private static int caracteresDeValorTipico(ColumnaReporte columna) {
+        return switch (columna.tipo()) {
+            case TEXTO -> 0;
+            case ENTERO -> 6;          // 99,999
+            case DECIMAL -> 9;         // 99,999.99
+            case CANTIDAD -> 10;       // 9,999.999
+            case MONEDA -> 11;         // -$99,999.99
+            case COSTO -> 10;          // -$999.9999
+            case PORCENTAJE -> 9;      // -100.00 %
+            case FECHA -> 10;          // 31/12/2026
+            case FECHA_HORA -> 19;     // 31/12/2026 23:59:59
+        };
+    }
+
+    /** Lineas que necesita el titulo mas largo con los anchos ya repartidos, cortando solo entre palabras. */
+    static int lineasEncabezado(List<ColumnaReporte> columnas, int[] anchos, float escala) {
+        int maximo = 1;
+        for (int i = 0; i < columnas.size(); i++) {
+            int caben = Math.max(1, (int) Math.floor((anchos[i] - RELLENO) / (ANCHO_CARACTER_NEGRITA * escala)));
+            int lineas = 1;
+            int ocupado = 0;
+            for (String palabra : columnas.get(i).titulo().split("\\s+")) {
+                int largo = palabra.length();
+                if (ocupado == 0) {
+                    ocupado = largo;
+                } else if (ocupado + 1 + largo <= caben) {
+                    ocupado += 1 + largo;
+                } else {
+                    lineas++;
+                    ocupado = largo;
+                }
+            }
+            maximo = Math.max(maximo, lineas);
+        }
+        return maximo;
     }
 
     private static HorizontalTextAlignEnum alinear(Alineacion alineacion) {

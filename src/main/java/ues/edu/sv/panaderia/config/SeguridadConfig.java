@@ -80,7 +80,9 @@ public class SeguridadConfig {
      * Roles que pueden generar al menos un reporte. Es la primera barrera; cada reporte declara en su contrato
      * los roles que lo pueden generar y el servidor lo vuelve a verificar (403).
      */
-    private static final String[] ROLES_REPORTES = {Roles.ADMINISTRADOR, Roles.JEFE_PRODUCCION};
+    // Roles que ven al menos un reporte; cada reporte declara los suyos y el motor los verifica (403).
+    private static final String[] ROLES_REPORTES = {Roles.ADMINISTRADOR, Roles.JEFE_PRODUCCION, Roles.BODEGUERO,
+            Roles.DESPACHADOR};
 
     private final SeguridadProperties propiedades;
     private final ObjectMapper objectMapper;

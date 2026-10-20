@@ -96,7 +96,7 @@ public class Rg01VentasGlobales implements Reporte {
                                 new OpcionParametro(AGRUPACION_DIA, "Día"),
                                 new OpcionParametro(AGRUPACION_SEMANA, "Semana"),
                                 new OpcionParametro(AGRUPACION_MES, "Mes"))),
-                        ParametroReporte.lista("sucursalId", "Sucursal", false, null, sucursales),
+                        ParametroReporte.lista("sucursalId", "Sucursal", false, null, sucursales).sinFiltro("Todas"),
                         ParametroReporte.lista("canal", "Canal", false, null, List.of(
                                 new OpcionParametro(ConsultasVentasBase.TIPO_MOSTRADOR, "Mostrador"),
                                 new OpcionParametro(ConsultasVentasBase.TIPO_EN_LINEA, "En línea")))),

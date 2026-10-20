@@ -457,6 +457,10 @@ public class VentaService {
             Producto producto = linea.getKey();
             LineaCotizadaResponse cotizada = cotizadas.get(producto.getId());
 
+            // DD-09: la linea guarda el costo unitario vigente en este momento (el de la salida de inventario).
+            BigDecimal costoVigente = moverInventario(producto, venta.getSucursal(), TipoMoviento.SALIDA,
+                    linea.getValue(), "Venta #" + venta.getId());
+
             detalles.add(VentaDetalle.builder()
                     .venta(venta)
                     .producto(producto)
@@ -464,12 +468,10 @@ public class VentaService {
                     .precio(producto.getPrecio())
                     .descuento(cotizada.getDescuento())
                     .reglaAplicada(cotizada.getRegla())
+                    .costoUnitario(costoVigente)
                     .subtotal(cotizada.getSubtotal())
                     .exento(Boolean.TRUE.equals(cotizada.getExento()))
                     .build());
-
-            moverInventario(producto, venta.getSucursal(), TipoMoviento.SALIDA,
-                    linea.getValue(), "Venta #" + venta.getId());
         }
 
         ventaDetalleRepository.saveAll(detalles);
@@ -504,7 +506,8 @@ public class VentaService {
         }
     }
 
-    private void moverInventario(
+    /** Mueve el inventario de la sucursal y devuelve el costo unitario vigente (promedio) antes del movimiento. */
+    private BigDecimal moverInventario(
             Producto producto,
             Sucursal sucursal,
             TipoMoviento tipo,
@@ -519,10 +522,12 @@ public class VentaService {
         movimiento.setTipo(tipo.name());
         movimiento.setCantidad(BigDecimal.valueOf(cantidad));
         movimiento.setMotivo(motivo);
+        BigDecimal costoVigente = movimientoInventarioService.costoVigenteProducto(inventario.getId());
         if (tipo == TipoMoviento.ENTRADA) {
-            movimiento.setCostoInicial(movimientoInventarioService.costoVigenteProducto(inventario.getId()));
+            movimiento.setCostoInicial(costoVigente);
         }
         movimientoInventarioService.crear(movimiento);
+        return costoVigente;
     }
 
     private void registrarHistorial(Venta venta, String estado) {
