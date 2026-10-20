@@ -418,6 +418,21 @@ class VentaServiceTest {
     }
 
     @Test
+    @DisplayName("cada linea guarda el costo unitario vigente al venderse, copiado como valor (DD-09)")
+    void lineaGuardaElCostoDelMomento() throws Exception {
+        when(productoRepository.findById(1)).thenReturn(Optional.of(producto(1, "1.00", true, "10")));
+        when(movimientoInventarioService.costoVigenteProducto(10)).thenReturn(new BigDecimal("0.4250"));
+
+        service.registrarMostrador(lineas(1, 2), 7);
+
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<List<VentaDetalle>> detalles = ArgumentCaptor.forClass(List.class);
+        verify(ventaDetalleRepository).saveAll(detalles.capture());
+        assertEquals(1, detalles.getValue().size());
+        assertEquals(0, new BigDecimal("0.4250").compareTo(detalles.getValue().get(0).getCostoUnitario()));
+    }
+
+    @Test
     @DisplayName("la disponibilidad del mostrador es la de la sucursal del cajero, no la de otra")
     void mostradorUsaLaExistenciaDeSuSucursal() {
         Usuario cajeroNorte = Usuario.builder().id(30).nombre("Cajero Norte").sucursal(norte).build();

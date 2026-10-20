@@ -44,6 +44,13 @@ public class VentaDetalle {
     @Builder.Default
     private Boolean exento = false;
 
+    /**
+     * Costo unitario vigente del producto al momento de la venta (DD-09), copiado como valor: el costo promedio
+     * de la formula o de la compra segun el producto. Nulo solo en lineas anteriores que no se pudieron rellenar.
+     */
+    @Column(name = "costo_unitario", precision = 12, scale = 4)
+    private BigDecimal costoUnitario;
+
     /** Regla del motor que originó el descuento, formato TIPO:ID (PROMOCION:5, COMBO:2, ESCALA:9). */
     @Column(name = "regla_aplicada", length = 60)
     private String reglaAplicada;
