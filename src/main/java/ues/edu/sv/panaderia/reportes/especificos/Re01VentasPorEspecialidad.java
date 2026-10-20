@@ -51,14 +51,15 @@ public class Re01VentasPorEspecialidad implements Reporte {
     public static final String CODIGO = "RE-01";
 
     private static final List<ColumnaReporte> COLUMNAS = List.of(
-            ColumnaReporte.de("especialidad", "Especialidad", TipoColumna.TEXTO, 4),
-            ColumnaReporte.de("producto", "Producto", TipoColumna.TEXTO, 6),
-            ColumnaReporte.de("unidades", "Unidades vendidas", TipoColumna.ENTERO),
-            ColumnaReporte.de("ventaNeta", "Venta neta", TipoColumna.MONEDA),
-            ColumnaReporte.de("participacion", "Part. del producto", TipoColumna.PORCENTAJE),
-            ColumnaReporte.de("participacionEspecialidad", "Part. de la especialidad", TipoColumna.PORCENTAJE),
-            ColumnaReporte.de("descuentos", "Descuentos", TipoColumna.MONEDA),
-            ColumnaReporte.de("margen", "Margen estimado", TipoColumna.MONEDA));
+            // Pesos en puntos sobre 720 de ancho util (carta horizontal): ninguna palabra ni cifra se parte.
+            ColumnaReporte.de("especialidad", "Especialidad", TipoColumna.TEXTO, 90),
+            ColumnaReporte.de("producto", "Producto", TipoColumna.TEXTO, 150),
+            ColumnaReporte.de("unidades", "Unidades vendidas", TipoColumna.ENTERO, 70),
+            ColumnaReporte.de("ventaNeta", "Venta neta", TipoColumna.MONEDA, 80),
+            ColumnaReporte.de("participacion", "Part. producto", TipoColumna.PORCENTAJE, 80),
+            ColumnaReporte.de("participacionEspecialidad", "Part. especialidad", TipoColumna.PORCENTAJE, 90),
+            ColumnaReporte.de("descuentos", "Descuentos", TipoColumna.MONEDA, 80),
+            ColumnaReporte.de("margen", "Margen estimado", TipoColumna.MONEDA, 80));
 
     private final NamedParameterJdbcTemplate jdbc;
     private final ConsultasVentasBase base;

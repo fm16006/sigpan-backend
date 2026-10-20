@@ -52,14 +52,15 @@ public class Re02ConsumoMateriaPrima implements Reporte {
     public static final String CODIGO = "RE-02";
 
     private static final List<ColumnaReporte> COLUMNAS = List.of(
-            ColumnaReporte.de("producto", "Producto", TipoColumna.TEXTO, 5),
-            ColumnaReporte.de("insumo", "Insumo", TipoColumna.TEXTO, 5),
-            ColumnaReporte.de("unidad", "Unidad", TipoColumna.TEXTO, 2),
-            ColumnaReporte.de("consumoTeorico", "Consumo teórico", TipoColumna.DECIMAL),
-            ColumnaReporte.de("consumoReal", "Consumo real", TipoColumna.DECIMAL),
-            ColumnaReporte.de("desviacion", "Desviación", TipoColumna.DECIMAL),
-            ColumnaReporte.de("desviacionPorcentaje", "Desviación %", TipoColumna.PORCENTAJE),
-            ColumnaReporte.de("costoDesviacion", "Costo de la desviación", TipoColumna.MONEDA));
+            // Pesos en puntos sobre 720 de ancho util (carta horizontal): ninguna palabra ni cifra se parte.
+            ColumnaReporte.de("producto", "Producto", TipoColumna.TEXTO, 120),
+            ColumnaReporte.de("insumo", "Insumo", TipoColumna.TEXTO, 130),
+            ColumnaReporte.de("unidad", "Unidad", TipoColumna.TEXTO, 50),
+            ColumnaReporte.de("consumoTeorico", "Consumo teórico", TipoColumna.DECIMAL, 80),
+            ColumnaReporte.de("consumoReal", "Consumo real", TipoColumna.DECIMAL, 80),
+            ColumnaReporte.de("desviacion", "Desviación", TipoColumna.DECIMAL, 80),
+            ColumnaReporte.de("desviacionPorcentaje", "Desviación %", TipoColumna.PORCENTAJE, 80),
+            ColumnaReporte.de("costoDesviacion", "Costo de la desviación", TipoColumna.MONEDA, 100));
 
     private final NamedParameterJdbcTemplate jdbc;
     private final Clock reloj;
