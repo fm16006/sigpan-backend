@@ -66,13 +66,13 @@ public class Rs02RotacionInventarioMermas implements Reporte {
             ColumnaReporte.de("tipo", "Tipo", TipoColumna.TEXTO, 3),
             ColumnaReporte.de("nombre", "Nombre", TipoColumna.TEXTO, 5),
             ColumnaReporte.de("unidad", "Unidad", TipoColumna.TEXTO, 2),
-            ColumnaReporte.de("existenciaInicial", "Existencia inicial", TipoColumna.DECIMAL),
-            ColumnaReporte.de("existenciaFinal", "Existencia final", TipoColumna.DECIMAL),
-            ColumnaReporte.de("consumo", "Consumo", TipoColumna.DECIMAL),
+            ColumnaReporte.de("existenciaInicial", "Existencia inicial", TipoColumna.CANTIDAD),
+            ColumnaReporte.de("existenciaFinal", "Existencia final", TipoColumna.CANTIDAD),
+            ColumnaReporte.de("consumo", "Consumo", TipoColumna.CANTIDAD),
             ColumnaReporte.de("rotacion", "Rotación", TipoColumna.DECIMAL),
             ColumnaReporte.de("diasInventario", "Días de inventario", TipoColumna.DECIMAL),
-            ColumnaReporte.de("mermaProceso", "Merma de proceso", TipoColumna.DECIMAL),
-            ColumnaReporte.de("mermaBodega", "Merma de bodega", TipoColumna.DECIMAL),
+            ColumnaReporte.de("mermaProceso", "Merma de proceso", TipoColumna.CANTIDAD),
+            ColumnaReporte.de("mermaBodega", "Merma de bodega", TipoColumna.CANTIDAD),
             ColumnaReporte.de("porcentajeMerma", "% de merma", TipoColumna.PORCENTAJE),
             ColumnaReporte.de("bajaRotacion", "Baja rotación", TipoColumna.TEXTO, 2));
 
