@@ -108,6 +108,9 @@ class VentaServiceTest {
     private PromocionProductoRepository promocionProductoRepository;
 
     @Mock
+    private ues.edu.sv.panaderia.repository.PromocionCategoriaRepository promocionCategoriaRepository;
+
+    @Mock
     private ComboRepository comboRepository;
 
     @Mock
@@ -136,7 +139,8 @@ class VentaServiceTest {
     void preparar() {
         Clock reloj = Clock.fixed(Instant.parse("2026-10-10T15:00:00Z"), RelojConfig.ZONA_ESTABLECIMIENTO);
         MotorPromocionesService motor = new MotorPromocionesService(productoRepository, promocionRepository,
-                promocionProductoRepository, comboRepository, comboDetalleRepository, escalaPrecioRepository, reloj);
+                promocionProductoRepository, promocionCategoriaRepository, comboRepository, comboDetalleRepository,
+                escalaPrecioRepository, reloj);
 
         service = new VentaService(ventaRepository, usuarioRepository, new VentaMapper(),
                 ventaDetalleRepository, new VentaDetalleMapper(), productoRepository,

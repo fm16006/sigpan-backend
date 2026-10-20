@@ -3,6 +3,7 @@ package ues.edu.sv.panaderia.service;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import ues.edu.sv.panaderia.config.AlcancePromocion;
 import ues.edu.sv.panaderia.excepcion.RecursoNoEncontradoException;
 import ues.edu.sv.panaderia.excepcion.SolicitudInvalidaException;
 import ues.edu.sv.panaderia.modelo.dto.request.LineaVentaRequest;
@@ -10,7 +11,10 @@ import ues.edu.sv.panaderia.modelo.dto.response.CotizacionResponse;
 import ues.edu.sv.panaderia.modelo.dto.response.LineaCotizadaResponse;
 import ues.edu.sv.panaderia.modelo.dto.response.ReglaDescartadaResponse;
 import ues.edu.sv.panaderia.modelo.entity.Producto;
+import ues.edu.sv.panaderia.modelo.entity.Promocion;
+import ues.edu.sv.panaderia.modelo.entity.PromocionCategoria;
 import ues.edu.sv.panaderia.repository.ComboDetalleRepository;
+import ues.edu.sv.panaderia.repository.PromocionCategoriaRepository;
 import ues.edu.sv.panaderia.repository.ComboRepository;
 import ues.edu.sv.panaderia.repository.EscalaPrecioRepository;
 import ues.edu.sv.panaderia.repository.ProductoRepository;
@@ -27,6 +31,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.HashSet;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -61,6 +66,7 @@ public class MotorPromocionesService {
     private final ProductoRepository productoRepository;
     private final PromocionRepository promocionRepository;
     private final PromocionProductoRepository promocionProductoRepository;
+    private final PromocionCategoriaRepository promocionCategoriaRepository;
     private final ComboRepository comboRepository;
     private final ComboDetalleRepository comboDetalleRepository;
     private final EscalaPrecioRepository escalaPrecioRepository;
@@ -76,7 +82,8 @@ public class MotorPromocionesService {
         }
 
         Map<Integer, BigDecimal> precios = new LinkedHashMap<>();
-        Set<Integer> exentos = new java.util.HashSet<>();
+        Map<Integer, Integer> categorias = new LinkedHashMap<>();
+        Set<Integer> exentos = new HashSet<>();
         for (Integer productoId : cantidades.keySet()) {
             Producto producto = productoRepository.findById(productoId)
                     .orElseThrow(() -> new RecursoNoEncontradoException("El producto " + productoId + " no existe."));
@@ -85,12 +92,15 @@ public class MotorPromocionesService {
                         "El producto '" + producto.getNombre() + "' no esta disponible.");
             }
             precios.put(productoId, producto.getPrecio());
+            if (producto.getCategoria() != null) {
+                categorias.put(productoId, producto.getCategoria().getId());
+            }
             if (Boolean.TRUE.equals(producto.getExentoIva())) {
                 exentos.add(productoId);
             }
         }
 
-        CotizacionResponse cotizacion = calcular(cantidades, precios, cargarReglas(), LocalDate.now(reloj));
+        CotizacionResponse cotizacion = calcular(cantidades, precios, categorias, cargarReglas(), LocalDate.now(reloj));
         // El motor no sabe de impuestos; solo marca las lineas exentas para que el IVA se calcule aparte.
         cotizacion.getLineas().forEach(l -> l.setExento(exentos.contains(l.getProductoId())));
         return cotizacion;
@@ -104,11 +114,32 @@ public class MotorPromocionesService {
                         pp -> pp.getPromocion().getId(),
                         Collectors.mapping(pp -> pp.getProducto().getId(), Collectors.toSet())));
 
-        List<ReglaPromocion> promociones = promocionRepository.findByActivoTrue().stream()
-                .filter(p -> productosPorPromocion.containsKey(p.getId()))
-                .map(p -> new ReglaPromocion(p.getId(), p.getTipo(), p.getValor(), p.getFechaInicio(),
-                        p.getFechaFin(), p.getPrioridad() == null ? 0 : p.getPrioridad(),
-                        productosPorPromocion.get(p.getId())))
+        List<Promocion> activas = promocionRepository.findByActivoTrue();
+        Map<Integer, Set<Integer>> categoriasPorPromocion = activas.isEmpty() ? Map.of()
+                : promocionCategoriaRepository.findByIdPromocionIdIn(activas.stream().map(Promocion::getId).toList())
+                .stream()
+                .collect(Collectors.groupingBy(
+                        PromocionCategoria::promocionId,
+                        Collectors.mapping(PromocionCategoria::categoriaId, Collectors.toSet())));
+
+        // El alcance no se materializa: TODOS y CATEGORIAS se resuelven contra cada producto al cotizar, de modo
+        // que alcanzan tambien a los productos creados despues. Sin elementos, PRODUCTOS y CATEGORIAS no aplican.
+        List<ReglaPromocion> promociones = activas.stream()
+                .map(p -> {
+                    AlcancePromocion alcance = p.getAlcance() == null ? AlcancePromocion.PRODUCTOS : p.getAlcance();
+                    Set<Integer> productos = alcance == AlcancePromocion.PRODUCTOS
+                            ? productosPorPromocion.getOrDefault(p.getId(), Set.of()) : Set.of();
+                    Set<Integer> categorias = alcance == AlcancePromocion.CATEGORIAS
+                            ? categoriasPorPromocion.getOrDefault(p.getId(), Set.of()) : Set.of();
+                    if ((alcance == AlcancePromocion.PRODUCTOS && productos.isEmpty())
+                            || (alcance == AlcancePromocion.CATEGORIAS && categorias.isEmpty())) {
+                        return null;
+                    }
+                    return new ReglaPromocion(p.getId(), p.getTipo(), p.getValor(), p.getFechaInicio(),
+                            p.getFechaFin(), p.getPrioridad() == null ? 0 : p.getPrioridad(),
+                            alcance, categorias, productos);
+                })
+                .filter(java.util.Objects::nonNull)
                 .toList();
 
         Map<Integer, Map<Integer, Integer>> detallesPorCombo = comboDetalleRepository.findByComboActivoTrue()
@@ -149,9 +180,28 @@ public class MotorPromocionesService {
         }
     }
 
-    /** Promocion individual (1 producto) o bloque (varios productos). */
+    /**
+     * Promocion con su alcance (HU-64): todos los productos, las categorias indicadas o los productos indicados.
+     * Individual (1 producto) o bloque (varios) son casos de PRODUCTOS.
+     */
     public record ReglaPromocion(Integer id, String tipo, BigDecimal valor, LocalDate inicio, LocalDate fin,
-                                 int prioridad, Set<Integer> productoIds) {
+                                 int prioridad, AlcancePromocion alcance, Set<Integer> categoriaIds,
+                                 Set<Integer> productoIds) {
+
+        /** Promocion por productos especificos. */
+        public ReglaPromocion(Integer id, String tipo, BigDecimal valor, LocalDate inicio, LocalDate fin,
+                              int prioridad, Set<Integer> productoIds) {
+            this(id, tipo, valor, inicio, fin, prioridad, AlcancePromocion.PRODUCTOS, Set.of(), productoIds);
+        }
+
+        /** Si la promocion alcanza al producto, dada la categoria a la que pertenece hoy. */
+        boolean alcanza(Integer productoId, Integer categoriaId) {
+            return switch (alcance) {
+                case TODOS -> true;
+                case CATEGORIAS -> categoriaId != null && categoriaIds.contains(categoriaId);
+                case PRODUCTOS -> productoIds.contains(productoId);
+            };
+        }
 
         boolean vigente(LocalDate hoy) {
             return !hoy.isBefore(inicio) && !hoy.isAfter(fin);
@@ -187,6 +237,12 @@ public class MotorPromocionesService {
 
     static CotizacionResponse calcular(Map<Integer, Integer> cantidades, Map<Integer, BigDecimal> precios,
                                        Reglas reglas, LocalDate hoy) {
+        return calcular(cantidades, precios, Map.of(), reglas, hoy);
+    }
+
+    /** `categorias`: categoria actual de cada producto de la canasta, para las promociones por categoria. */
+    static CotizacionResponse calcular(Map<Integer, Integer> cantidades, Map<Integer, BigDecimal> precios,
+                                       Map<Integer, Integer> categorias, Reglas reglas, LocalDate hoy) {
 
         Map<Integer, BigDecimal> brutoPorProducto = new LinkedHashMap<>();
         for (Map.Entry<Integer, Integer> linea : cantidades.entrySet()) {
@@ -197,7 +253,7 @@ public class MotorPromocionesService {
         List<Candidata> candidatas = new ArrayList<>();
         for (ReglaPromocion promocion : reglas.promociones()) {
             if (promocion.vigente(hoy)) {
-                candidatas.add(candidataPromocion(promocion, cantidades, brutoPorProducto, subtotal));
+                candidatas.add(candidataPromocion(promocion, cantidades, categorias, brutoPorProducto, subtotal));
             }
         }
         for (ReglaCombo combo : reglas.combos()) {
@@ -257,12 +313,13 @@ public class MotorPromocionesService {
     }
 
     private static Candidata candidataPromocion(ReglaPromocion promocion, Map<Integer, Integer> cantidades,
+                                                Map<Integer, Integer> categorias,
                                                 Map<Integer, BigDecimal> bruto, BigDecimal subtotal) {
 
         Map<Integer, Aporte> aportes = new LinkedHashMap<>();
         for (Map.Entry<Integer, Integer> linea : cantidades.entrySet()) {
             Integer productoId = linea.getKey();
-            if (!promocion.productoIds().contains(productoId)) {
+            if (!promocion.alcanza(productoId, categorias.get(productoId))) {
                 continue;
             }
             BigDecimal lineaBruta = bruto.get(productoId);

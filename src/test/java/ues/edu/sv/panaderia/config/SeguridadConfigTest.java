@@ -1,5 +1,6 @@
 package ues.edu.sv.panaderia.config;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -22,6 +23,7 @@ import ues.edu.sv.panaderia.control.FormulaController;
 import ues.edu.sv.panaderia.control.MateriaPrimaController;
 import ues.edu.sv.panaderia.control.ProductoController;
 import ues.edu.sv.panaderia.control.ProveedorController;
+import ues.edu.sv.panaderia.control.ReporteController;
 import ues.edu.sv.panaderia.control.RolController;
 import ues.edu.sv.panaderia.control.SucursalController;
 import ues.edu.sv.panaderia.control.TrasladoController;
@@ -44,7 +46,11 @@ import ues.edu.sv.panaderia.service.SucursalService;
 import ues.edu.sv.panaderia.service.TrasladoService;
 import ues.edu.sv.panaderia.service.UsuarioService;
 import ues.edu.sv.panaderia.service.VentaService;
+import ues.edu.sv.panaderia.reportes.ReporteService;
+import ues.edu.sv.panaderia.reportes.ReportesProperties;
 
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -54,7 +60,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         FormulaController.class, MateriaPrimaController.class, RolController.class,
         EmpresaController.class, SucursalController.class,
         CompraController.class, ProveedorController.class, TrasladoController.class,
-        CategoriaController.class, ComboController.class
+        CategoriaController.class, ComboController.class, ReporteController.class
 })
 @Import(SeguridadConfig.class)
 @EnableConfigurationProperties(SeguridadProperties.class)
@@ -117,6 +123,19 @@ class SeguridadConfigTest {
 
     @MockitoBean
     private ComboService comboService;
+
+    @MockitoBean
+    private ReporteService reporteService;
+
+    @MockitoBean
+    private ReportesProperties reportesProperties;
+
+    @BeforeEach
+    void reportesSimulados() {
+        ReporteService.Archivo archivo = new ReporteService.Archivo("r.bin", "application/octet-stream", new byte[]{1});
+        when(reporteService.exportarPdf(any(), any(), any())).thenReturn(archivo);
+        when(reporteService.exportarXlsx(any(), any(), any())).thenReturn(archivo);
+    }
 
     private MockHttpServletRequestBuilder como(String rol, String metodo, String ruta) {
         MockHttpServletRequestBuilder solicitud = request(HttpMethod.valueOf(metodo), ruta)
@@ -252,7 +271,27 @@ class SeguridadConfigTest {
             "CAJERO,          PATCH, /categorias/1/activar, 403",
             "DESPACHADOR,     PATCH, /categorias/1/activar, 403",
             "JEFE_PRODUCCION, PATCH, /categorias/1/activar, 200",
-            "ADMINISTRADOR,   PATCH, /categorias/1/activar, 200"
+            "ADMINISTRADOR,   PATCH, /categorias/1/activar, 200",
+            "ANONIMO,         GET,   /reportes,            401",
+            "ANONIMO,         GET,   /reportes/RG-01,      401",
+            "ANONIMO,         GET,   /reportes/RG-01/pdf,  401",
+            "ADMINISTRADOR,   GET,   /reportes,            200",
+            "ADMINISTRADOR,   GET,   /reportes/RG-01,      200",
+            "ADMINISTRADOR,   GET,   /reportes/RG-01/pdf,  200",
+            "ADMINISTRADOR,   GET,   /reportes/RG-01/xlsx, 200",
+            "JEFE_PRODUCCION, GET,   /reportes,            200",
+            "JEFE_PRODUCCION, GET,   /reportes/RG-01/pdf,  200",
+            "JEFE_PRODUCCION, GET,   /reportes/RG-01/xlsx, 200",
+            "CAJERO,          GET,   /reportes,            403",
+            "CAJERO,          GET,   /reportes/RG-01,      403",
+            "CAJERO,          GET,   /reportes/RG-01/pdf,  403",
+            "CAJERO,          GET,   /reportes/RG-01/xlsx, 403",
+            "BODEGUERO,       GET,   /reportes,            403",
+            "BODEGUERO,       GET,   /reportes/RG-01/pdf,  403",
+            "DESPACHADOR,     GET,   /reportes/RG-01,      403",
+            "CLIENTE,         GET,   /reportes,            403",
+            "CLIENTE,         GET,   /reportes/RG-01/xlsx, 403",
+            "ADMINISTRADOR,   POST,  /reportes/RG-01,      405"
     })
     void matrizDePermisos(String rol, String metodo, String ruta, int esperado) throws Exception {
         mvc.perform(como(rol, metodo, ruta)).andExpect(status().is(esperado));

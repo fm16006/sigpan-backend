@@ -36,6 +36,16 @@ public class ManejadorExcepciones {
         return respuesta(HttpStatus.BAD_REQUEST, ex.getMessage(), "BAD_REQUEST");
     }
 
+    @ExceptionHandler(ParametrosInvalidosException.class)
+    public ResponseEntity<ErrorResponse> parametrosInvalidos(ParametrosInvalidosException ex) {
+        return ResponseEntity.badRequest().body(
+                ErrorResponse.builder()
+                        .message(ex.getMessage())
+                        .code("BAD_REQUEST")
+                        .errors(ex.getErrores())
+                        .build());
+    }
+
     @ExceptionHandler(TotalCambioException.class)
     public ResponseEntity<ErrorResponse> totalCambio(TotalCambioException ex) {
         return respuesta(HttpStatus.CONFLICT, ex.getMessage(), "TOTAL_CAMBIO");
@@ -65,6 +75,17 @@ public class ManejadorExcepciones {
     public ResponseEntity<ErrorResponse> noDisponible(ServicioNoDisponibleException ex) {
         log.error("Dependencia externa no disponible: {}", ex.getMessage());
         return respuesta(HttpStatus.SERVICE_UNAVAILABLE, ex.getMessage(), "SERVICE_UNAVAILABLE");
+    }
+
+    @ExceptionHandler(ValidacionCamposException.class)
+    public ResponseEntity<ErrorResponse> validacionCampos(ValidacionCamposException ex) {
+        return ResponseEntity.unprocessableEntity().body(
+                ErrorResponse.builder()
+                        .message(ex.getMessage())
+                        .code("VALIDATION")
+                        .errors(ex.getErrores())
+                        .build()
+        );
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
