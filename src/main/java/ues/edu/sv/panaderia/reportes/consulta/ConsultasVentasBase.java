@@ -1,0 +1,92 @@
+package ues.edu.sv.panaderia.reportes.consulta;
+
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import org.springframework.stereotype.Component;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.List;
+
+/**
+ * Consultas base compartidas de ventas. UNA sola definicion de "venta neta": toda venta o pedido en linea
+ * que no esta anulado/cancelado (DD-01). Las anuladas conservan su fila y siguen visibles en la auditoria
+ * (RD-03), pero no cuentan en ninguna cifra de venta. Todo reporte que hable de ventas debe partir de
+ * {@link #ventasNetas(FiltroVentas)} para que los reportes sean consistentes entre si.
+ */
+@Component
+public class ConsultasVentasBase {
+
+    public static final String TIPO_MOSTRADOR = "MOSTRADOR";
+    public static final String TIPO_EN_LINEA = "EN_LINEA";
+
+    /** Estados que sacan una venta de las cifras: pedido CANCELADO (hoy) y ANULADA (DD-01). */
+    public static final List<String> ESTADOS_ANULADOS = List.of("CANCELADO", "ANULADA");
+
+    private final NamedParameterJdbcTemplate jdbc;
+
+    public ConsultasVentasBase(NamedParameterJdbcTemplate jdbc) {
+        this.jdbc = jdbc;
+    }
+
+    /** Filtro comun de las ventas: periodo (ambos dias incluidos), sucursal y tipo (canal) opcionales. */
+    public record FiltroVentas(LocalDate desde, LocalDate hasta, Integer sucursalId, String tipo) {
+    }
+
+    /** Fragmento {@code FROM ... WHERE ...} con sus parametros; el reporte le antepone su SELECT. */
+    public record ConsultaBase(String desdeDondeSql, MapSqlParameterSource parametros) {
+    }
+
+    /** Totales de las ventas netas de un filtro. */
+    public record ResumenVentas(long ventas, BigDecimal subtotal, BigDecimal descuento, BigDecimal ventasGravadas,
+                                BigDecimal ventasExentas, BigDecimal iva, BigDecimal total) {
+    }
+
+    /** Las ventas netas ({@code ventas v}) del filtro. El alias de la tabla siempre es {@code v}. */
+    public ConsultaBase ventasNetas(FiltroVentas filtro) {
+
+        StringBuilder sql = new StringBuilder("""
+                FROM ventas v
+                WHERE v.estado NOT IN (:estadosAnulados)
+                  AND v.fecha >= :desde
+                  AND v.fecha < :hastaExclusivo
+                """);
+        MapSqlParameterSource parametros = new MapSqlParameterSource()
+                .addValue("estadosAnulados", ESTADOS_ANULADOS)
+                .addValue("desde", filtro.desde().atStartOfDay())
+                .addValue("hastaExclusivo", filtro.hasta().plusDays(1).atStartOfDay());
+
+        if (filtro.sucursalId() != null) {
+            sql.append("  AND v.sucursal_id = :sucursalId\n");
+            parametros.addValue("sucursalId", filtro.sucursalId());
+        }
+        if (filtro.tipo() != null) {
+            sql.append("  AND v.tipo = :tipo\n");
+            parametros.addValue("tipo", filtro.tipo());
+        }
+        return new ConsultaBase(sql.toString(), parametros);
+    }
+
+    /** Cifras globales de las ventas netas: la referencia contra la que se verifica cualquier reporte de ventas. */
+    public ResumenVentas resumen(FiltroVentas filtro) {
+
+        ConsultaBase base = ventasNetas(filtro);
+        return jdbc.queryForObject("""
+                SELECT COUNT(*) AS ventas,
+                       COALESCE(SUM(v.subtotal), 0)        AS subtotal,
+                       COALESCE(SUM(v.descuento), 0)       AS descuento,
+                       COALESCE(SUM(v.ventas_gravadas), 0) AS ventas_gravadas,
+                       COALESCE(SUM(v.ventas_exentas), 0)  AS ventas_exentas,
+                       COALESCE(SUM(v.iva), 0)             AS iva,
+                       COALESCE(SUM(v.total), 0)           AS total
+                """ + base.desdeDondeSql(), base.parametros(),
+                (rs, fila) -> new ResumenVentas(
+                        rs.getLong("ventas"),
+                        rs.getBigDecimal("subtotal"),
+                        rs.getBigDecimal("descuento"),
+                        rs.getBigDecimal("ventas_gravadas"),
+                        rs.getBigDecimal("ventas_exentas"),
+                        rs.getBigDecimal("iva"),
+                        rs.getBigDecimal("total")));
+    }
+}

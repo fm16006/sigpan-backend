@@ -36,6 +36,16 @@ public class ManejadorExcepciones {
         return respuesta(HttpStatus.BAD_REQUEST, ex.getMessage(), "BAD_REQUEST");
     }
 
+    @ExceptionHandler(ParametrosInvalidosException.class)
+    public ResponseEntity<ErrorResponse> parametrosInvalidos(ParametrosInvalidosException ex) {
+        return ResponseEntity.badRequest().body(
+                ErrorResponse.builder()
+                        .message(ex.getMessage())
+                        .code("BAD_REQUEST")
+                        .errors(ex.getErrores())
+                        .build());
+    }
+
     @ExceptionHandler(TotalCambioException.class)
     public ResponseEntity<ErrorResponse> totalCambio(TotalCambioException ex) {
         return respuesta(HttpStatus.CONFLICT, ex.getMessage(), "TOTAL_CAMBIO");

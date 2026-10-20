@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Plantilla propia de prueba (sintaxis JRXML de JasperReports 7). Respeta el contrato de la plantilla
+     generica: parametros CODIGO, TITULO... y campos c0..cN ya formateados como texto. -->
+<jasperReport name="prueba" language="java" pageWidth="612" pageHeight="792" columnWidth="540"
+              leftMargin="36" rightMargin="36" topMargin="36" bottomMargin="36"
+              whenNoDataType="AllSectionsNoDetail">
+    <parameter name="CODIGO" class="java.lang.String"/>
+    <parameter name="TITULO" class="java.lang.String"/>
+    <field name="c0" class="java.lang.String"/>
+    <title height="30">
+        <element kind="textField" x="0" y="0" width="540" height="20" fontName="DejaVu Sans" fontSize="12.0" bold="true">
+            <expression><![CDATA["PLANTILLA PROPIA " + $P{CODIGO} + " " + $P{TITULO}]]></expression>
+        </element>
+    </title>
+    <detail>
+        <band height="16">
+            <element kind="textField" x="0" y="0" width="540" height="16" fontName="DejaVu Sans" fontSize="9.0">
+                <expression><![CDATA[$F{c0}]]></expression>
+            </element>
+        </band>
+    </detail>
+</jasperReport>
