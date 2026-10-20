@@ -17,6 +17,7 @@ import lombok.Setter;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.List;
 
 @Getter
 @Setter
@@ -49,6 +50,19 @@ public class PromocionRequest {
     /** DD-04: desempate entre promociones con el mismo total. Por defecto 0. */
     @Min(value = 0, message = "La prioridad no puede ser negativa")
     private Integer prioridad;
+
+    /**
+     * HU-64: TODOS, CATEGORIAS o PRODUCTOS. Si no viene, la promocion conserva su alcance actual
+     * (PRODUCTOS al crearla) y los productos se siguen administrando por /promociones-productos.
+     */
+    @Pattern(regexp = "TODOS|CATEGORIAS|PRODUCTOS", message = "El alcance debe ser TODOS, CATEGORIAS o PRODUCTOS")
+    private String alcance;
+
+    /** Categorias alcanzadas; solo se usan con alcance CATEGORIAS. */
+    private List<Integer> categoriaIds;
+
+    /** Productos alcanzados; solo se usan con alcance PRODUCTOS. */
+    private List<Integer> productoIds;
 
     @AssertTrue(message = "Indique un mes o un rango de fechas de inicio y fin")
     @JsonIgnore

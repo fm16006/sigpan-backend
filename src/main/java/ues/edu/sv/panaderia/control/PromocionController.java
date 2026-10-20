@@ -30,7 +30,8 @@ public class PromocionController {
 
     @Operation(
             summary = "Crear promoción",
-            description = "Registra una nueva promoción"
+            description = "Registra una nueva promoción. El alcance (TODOS, CATEGORIAS o PRODUCTOS) se indica con alcance, "
+                    + "categoriaIds y productoIds; TODOS y CATEGORIAS alcanzan también a los productos que se agreguen después"
     )
     @ApiResponses({
             @ApiResponse(
@@ -126,7 +127,8 @@ public class PromocionController {
 
     @Operation(
             summary = "Actualizar promoción",
-            description = "Actualiza los datos de una promoción existente"
+            description = "Actualiza los datos y el alcance de una promoción existente. Sin alcance en el cuerpo se "
+                    + "conservan el alcance y los productos actuales"
     )
     @ApiResponses({
             @ApiResponse(
