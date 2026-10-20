@@ -286,9 +286,9 @@ class SeguridadConfigTest {
             "CAJERO,          GET,   /reportes/RG-01,      403",
             "CAJERO,          GET,   /reportes/RG-01/pdf,  403",
             "CAJERO,          GET,   /reportes/RG-01/xlsx, 403",
-            "BODEGUERO,       GET,   /reportes,            403",
-            "BODEGUERO,       GET,   /reportes/RG-01/pdf,  403",
-            "DESPACHADOR,     GET,   /reportes/RG-01,      403",
+            "BODEGUERO,       GET,   /reportes,            200",
+            "BODEGUERO,       GET,   /reportes/RG-01/pdf,  200",
+            "DESPACHADOR,     GET,   /reportes/RG-01,      200",
             "CLIENTE,         GET,   /reportes,            403",
             "CLIENTE,         GET,   /reportes/RG-01/xlsx, 403",
             "ADMINISTRADOR,   POST,  /reportes/RG-01,      405"

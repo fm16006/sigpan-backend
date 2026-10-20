@@ -558,9 +558,21 @@ class ReportesIntegracionTest {
     @Test
     @DisplayName("403 si el rol no puede el reporte: por ruta (cajero, cliente) y por contrato (jefe de producción)")
     void autorizacion() throws Exception {
-        for (String rol : List.of(Roles.CAJERO, Roles.CLIENTE, Roles.BODEGUERO, Roles.DESPACHADOR)) {
+        // El cajero y el cliente no tienen ningún reporte: ni siquiera el catálogo.
+        for (String rol : List.of(Roles.CAJERO, Roles.CLIENTE)) {
             for (String ruta : List.of("/reportes", "/reportes/RG-01", "/reportes/RG-01/pdf", "/reportes/RG-01/xlsx")) {
                 mvc.perform(get(ruta + (ruta.length() > 9 ? "?desde=" + DESDE + "&hasta=" + HASTA : "")).with(como(rol)))
+                        .andExpect(status().isForbidden());
+            }
+        }
+        // El bodeguero y el despachador ven el catálogo (tienen sus propios reportes), pero no RG-01:
+        // el contrato del reporte decide (403) y el catálogo no se lo ofrece.
+        for (String rol : List.of(Roles.BODEGUERO, Roles.DESPACHADOR)) {
+            mvc.perform(get("/reportes").with(como(rol)))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$[?(@.codigo == 'RG-01')]").isEmpty());
+            for (String ruta : List.of("/reportes/RG-01", "/reportes/RG-01/pdf", "/reportes/RG-01/xlsx")) {
+                mvc.perform(get(ruta + "?desde=" + DESDE + "&hasta=" + HASTA).with(como(rol)))
                         .andExpect(status().isForbidden());
             }
         }

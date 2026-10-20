@@ -193,7 +193,7 @@ public class ReporteService {
                         valores.texto(p.clave())
                                 .map(v -> p.opciones().stream().filter(o -> o.valor().equals(v))
                                         .findFirst().map(o -> o.etiqueta()).orElse(v))
-                                .orElse("Todas")));
+                                .orElse(p.textoSinFiltro())));
                 case BOOLEANO -> aplicados.add(new ParametroAplicado(p.clave(), p.etiqueta(),
                         valores.booleano(p.clave()) ? "Sí" : "No"));
             }
