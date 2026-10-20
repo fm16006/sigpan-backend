@@ -33,6 +33,7 @@ import ues.edu.sv.panaderia.repository.UsuarioRepository;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
@@ -45,6 +46,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @SpringBootTest
 @Transactional
 class CompraIntegracionTest {
+
+    /** Reloj del negocio (El Salvador): el mismo con el que el servicio decide si una fecha es futura. */
+    @Autowired
+    private Clock reloj;
 
     @Autowired
     private CompraService compraService;
@@ -104,7 +109,7 @@ class CompraIntegracionTest {
     @Test
     @DisplayName("Las compras suben el stock, promedian el costo de la reventa y se consultan por filtros")
     void flujoCompleto() throws Exception {
-        LocalDate hoy = LocalDate.now();
+        LocalDate hoy = LocalDate.now(reloj);
 
         CompraResponse primera = compraService.registrar(compra("A-1", hoy.minusDays(3),
                 linea(null, gaseosa.getId(), "24", "0.40"), linea(harina.getId(), null, "10", "1.20")));
@@ -138,10 +143,10 @@ class CompraIntegracionTest {
     @Test
     @DisplayName("Un documento repetido del mismo proveedor responde 409 y no deja entradas a medias")
     void documentoRepetido() throws Exception {
-        compraService.registrar(compra("B-1", LocalDate.now(), linea(null, gaseosa.getId(), "5", "0.50")));
+        compraService.registrar(compra("B-1", LocalDate.now(reloj), linea(null, gaseosa.getId(), "5", "0.50")));
 
         assertThrows(ConflictoException.class, () -> compraService.registrar(
-                compra("B-1", LocalDate.now(), linea(null, gaseosa.getId(), "5", "0.50"))));
+                compra("B-1", LocalDate.now(reloj), linea(null, gaseosa.getId(), "5", "0.50"))));
 
         assertEquals(5, productoService.buscarPorId(gaseosa.getId()).getDisponible());
     }
@@ -149,7 +154,7 @@ class CompraIntegracionTest {
     @Test
     @DisplayName("Un proveedor con compras no se borra: se desactiva")
     void proveedorConComprasSeDesactiva() throws Exception {
-        compraService.registrar(compra("C-1", LocalDate.now(), linea(harina.getId(), null, "1", "1")));
+        compraService.registrar(compra("C-1", LocalDate.now(reloj), linea(harina.getId(), null, "1", "1")));
 
         proveedorService.eliminar(proveedor.getId());
 
