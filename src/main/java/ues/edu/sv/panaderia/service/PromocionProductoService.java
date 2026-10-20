@@ -1,6 +1,9 @@
 package ues.edu.sv.panaderia.service;
 
 import ues.edu.sv.panaderia.excepcion.ConflictoException;
+import ues.edu.sv.panaderia.config.AlcancePromocion;
+import ues.edu.sv.panaderia.repository.PromocionCategoriaRepository;
+import ues.edu.sv.panaderia.modelo.entity.PromocionCategoria;
 
 import ues.edu.sv.panaderia.excepcion.RecursoNoEncontradoException;
 
@@ -21,6 +24,8 @@ import ues.edu.sv.panaderia.repository.PromocionRepository;
 import ues.edu.sv.panaderia.repository.ProductoRepository;
 
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -28,6 +33,7 @@ public class PromocionProductoService {
 
     private final PromocionProductoRepository repository;
     private final PromocionRepository promocionRepository;
+    private final PromocionCategoriaRepository promocionCategoriaRepository;
     private final ProductoRepository productoRepository;
     private final PromocionProductoMapper mapper;
     private final LogService logService;
@@ -46,6 +52,11 @@ public class PromocionProductoService {
                 request.getProductoId()
         ).orElseThrow(() -> new RecursoNoEncontradoException("El producto no existe"));
 
+        if (promocion.getAlcance() != null && promocion.getAlcance() != AlcancePromocion.PRODUCTOS) {
+            throw new ConflictoException(promocion.getAlcance() == AlcancePromocion.TODOS
+                    ? "La promoción aplica a todos los productos; cambiá su alcance para elegir productos uno a uno."
+                    : "La promoción aplica por categoría; cambiá su alcance para elegir productos uno a uno.");
+        }
         validarDuplicado(promocion, producto, 0);
 
         PromocionProducto promocionProducto =
@@ -91,10 +102,25 @@ public class PromocionProductoService {
             Integer promocionId
     ) {
 
-        return repository.findByPromocionId(promocionId)
+        List<PromocionProductoResponse> respuesta = repository.findByPromocionId(promocionId)
                 .stream()
                 .map(mapper::toResponse)
-                .toList();
+                .collect(Collectors.toCollection(java.util.ArrayList::new));
+
+        // HU-64: con alcance TODOS o CATEGORIAS no hay vinculos guardados; se muestran los productos activos
+        // alcanzados hoy (sin id de vinculo, porque no se pueden quitar uno a uno).
+        Promocion promocion = promocionRepository.findById(promocionId).orElse(null);
+        if (promocion != null && promocion.getAlcance() == AlcancePromocion.TODOS) {
+            productoRepository.findByActivoTrue().forEach(p -> respuesta.add(alcanzado(promocion, p)));
+        } else if (promocion != null && promocion.getAlcance() == AlcancePromocion.CATEGORIAS) {
+            Set<Integer> categorias = promocionCategoriaRepository.findByIdPromocionId(promocionId).stream()
+                    .map(PromocionCategoria::categoriaId)
+                    .collect(Collectors.toSet());
+            productoRepository.findByActivoTrue().stream()
+                    .filter(p -> categorias.contains(p.getCategoria().getId()))
+                    .forEach(p -> respuesta.add(alcanzado(promocion, p)));
+        }
+        return respuesta;
     }
 
     @Transactional(readOnly = true)
@@ -102,10 +128,24 @@ public class PromocionProductoService {
             Integer productoId
     ) {
 
-        return repository.findByProductoId(productoId)
+        List<PromocionProductoResponse> respuesta = repository.findByProductoId(productoId)
                 .stream()
                 .map(mapper::toResponse)
-                .toList();
+                .collect(Collectors.toCollection(java.util.ArrayList::new));
+
+        // HU-64: tambien las promociones que alcanzan al producto por TODOS o por su categoria.
+        productoRepository.findById(productoId).ifPresent(producto -> {
+            Integer categoriaId = producto.getCategoria().getId();
+            Set<Integer> porCategoria = promocionCategoriaRepository.findAll().stream()
+                    .filter(c -> c.categoriaId().equals(categoriaId))
+                    .map(PromocionCategoria::promocionId)
+                    .collect(Collectors.toSet());
+            promocionRepository.findAll().stream()
+                    .filter(p -> p.getAlcance() == AlcancePromocion.TODOS
+                            || (p.getAlcance() == AlcancePromocion.CATEGORIAS && porCategoria.contains(p.getId())))
+                    .forEach(p -> respuesta.add(alcanzado(p, producto)));
+        });
+        return respuesta;
     }
 
     @Transactional
@@ -155,6 +195,16 @@ public class PromocionProductoService {
                 , "Se ha actualizado la promocion "+promocionProducto.getPromocion().getNombre() +" ha el producto "+promocionProducto.getProducto().getNombre()
                 ,objectMapper.writeValueAsString(mapper.toResponse(promocionProducto)));
         repository.delete(promocionProducto);
+    }
+
+    private PromocionProductoResponse alcanzado(Promocion promocion, Producto producto) {
+
+        return PromocionProductoResponse.builder()
+                .promocionId(promocion.getId())
+                .promocion(promocion.getNombre())
+                .productoId(producto.getId())
+                .producto(producto.getNombre())
+                .build();
     }
 
     private void validarDuplicado(Promocion promocion, Producto producto, Integer id) {

@@ -2,6 +2,7 @@ package ues.edu.sv.panaderia.modelo.entity;
 
 import jakarta.persistence.*;
 import lombok.*;
+import ues.edu.sv.panaderia.config.AlcancePromocion;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -49,4 +50,10 @@ public class Promocion {
     @Column(nullable = false)
     @Builder.Default
     private Integer prioridad = 0;
+
+    /** HU-64: a que productos alcanza. Se resuelve al cotizar, no se materializa la lista de productos. */
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    @Builder.Default
+    private AlcancePromocion alcance = AlcancePromocion.PRODUCTOS;
 }

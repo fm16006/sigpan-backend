@@ -67,6 +67,17 @@ public class ManejadorExcepciones {
         return respuesta(HttpStatus.SERVICE_UNAVAILABLE, ex.getMessage(), "SERVICE_UNAVAILABLE");
     }
 
+    @ExceptionHandler(ValidacionCamposException.class)
+    public ResponseEntity<ErrorResponse> validacionCampos(ValidacionCamposException ex) {
+        return ResponseEntity.unprocessableEntity().body(
+                ErrorResponse.builder()
+                        .message(ex.getMessage())
+                        .code("VALIDATION")
+                        .errors(ex.getErrores())
+                        .build()
+        );
+    }
+
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ErrorResponse> validacion(MethodArgumentNotValidException ex) {
         Map<String, String> errores = new HashMap<>();

@@ -2,6 +2,7 @@ package ues.edu.sv.panaderia.service;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import ues.edu.sv.panaderia.config.AlcancePromocion;
 import ues.edu.sv.panaderia.modelo.dto.response.CotizacionResponse;
 import ues.edu.sv.panaderia.modelo.dto.response.LineaCotizadaResponse;
 import ues.edu.sv.panaderia.service.MotorPromocionesService.Reglas;
@@ -299,5 +300,140 @@ class MotorPromocionesServiceTest {
         assertDinero("1.00", c.getDescuento());
         assertDinero(c.getDescuento().toPlainString(), sumaLineas);
         assertDinero("9.00", c.getTotal());
+    }
+
+    // ---------------- HU-64: alcance de la promocion ----------------
+
+    private static ReglaPromocion promoAlcance(int id, AlcancePromocion alcance, String valor, int prioridad,
+                                               Set<Integer> categorias, Set<Integer> productos) {
+        return new ReglaPromocion(id, "PORCENTAJE", new BigDecimal(valor), INICIO, FIN, prioridad, alcance,
+                categorias, productos);
+    }
+
+    private static Map<Integer, Integer> categoriasDe(int... productoYCategoria) {
+        return canasta(productoYCategoria);
+    }
+
+    @Test
+    @DisplayName("alcance TODOS: descuenta todas las lineas, aunque el producto sea nuevo y no este en ninguna lista")
+    void alcanceTodos() {
+        ReglaPromocion todos = promoAlcance(1, AlcancePromocion.TODOS, "10", 0, Set.of(), Set.of());
+
+        CotizacionResponse c = MotorPromocionesService.calcular(canasta(1, 2, 2, 1), precios("2.00", "5.00"),
+                categoriasDe(1, 10, 2, 20), reglas(List.of(todos), List.of(), List.of()), HOY);
+
+        assertDinero("9.00", c.getSubtotal());
+        assertDinero("0.90", c.getDescuento());
+        assertEquals("PROMOCION:1", linea(c, 1).getRegla());
+        assertEquals("PROMOCION:1", linea(c, 2).getRegla());
+    }
+
+    @Test
+    @DisplayName("alcance CATEGORIAS: solo los productos de las categorias elegidas")
+    void alcanceCategorias() {
+        ReglaPromocion postres = promoAlcance(2, AlcancePromocion.CATEGORIAS, "50", 0, Set.of(10), Set.of());
+
+        CotizacionResponse c = MotorPromocionesService.calcular(canasta(1, 2, 2, 1, 3, 1),
+                precios("2.00", "5.00", "1.00"), categoriasDe(1, 10, 2, 20, 3, 10),
+                reglas(List.of(postres), List.of(), List.of()), HOY);
+
+        assertDinero("2.00", linea(c, 1).getDescuento());
+        assertDinero("0.00", linea(c, 2).getDescuento());
+        assertNull(linea(c, 2).getRegla());
+        assertDinero("0.50", linea(c, 3).getDescuento());
+        assertDinero("2.50", c.getDescuento());
+    }
+
+    @Test
+    @DisplayName("alcance CATEGORIAS: un producto creado despues en la categoria alcanzada tambien recibe el descuento")
+    void categoriaAlcanzaProductosNuevos() {
+        ReglaPromocion postres = promoAlcance(2, AlcancePromocion.CATEGORIAS, "20", 0, Set.of(10), Set.of());
+        Reglas reglas = reglas(List.of(postres), List.of(), List.of());
+
+        // El producto 99 no existia cuando se creo la promocion: no esta en ninguna lista, solo en la categoria 10.
+        CotizacionResponse nuevo = MotorPromocionesService.calcular(canasta(99, 1), Map.of(99, new BigDecimal("4.00")),
+                categoriasDe(99, 10), reglas, HOY);
+        CotizacionResponse otraCategoria = MotorPromocionesService.calcular(canasta(98, 1),
+                Map.of(98, new BigDecimal("4.00")), categoriasDe(98, 30), reglas, HOY);
+
+        assertDinero("0.80", nuevo.getDescuento());
+        assertDinero("0.00", otraCategoria.getDescuento());
+    }
+
+    @Test
+    @DisplayName("alcance PRODUCTOS: solo los productos elegidos, aunque compartan categoria con otros")
+    void alcanceProductos() {
+        ReglaPromocion elegidos = promoAlcance(3, AlcancePromocion.PRODUCTOS, "10", 0, Set.of(), Set.of(1));
+
+        CotizacionResponse c = MotorPromocionesService.calcular(canasta(1, 1, 2, 1), precios("2.00", "5.00"),
+                categoriasDe(1, 10, 2, 10), reglas(List.of(elegidos), List.of(), List.of()), HOY);
+
+        assertDinero("0.20", linea(c, 1).getDescuento());
+        assertDinero("0.00", linea(c, 2).getDescuento());
+    }
+
+    @Test
+    @DisplayName("sin informacion de categoria una promocion por categoria no aplica, y por productos sigue igual")
+    void sinCategoriaConocida() {
+        ReglaPromocion postres = promoAlcance(2, AlcancePromocion.CATEGORIAS, "50", 0, Set.of(10), Set.of());
+
+        CotizacionResponse c = MotorPromocionesService.calcular(canasta(1, 1), precios("2.00"),
+                reglas(List.of(postres), List.of(), List.of()), HOY);
+
+        assertNull(c.getReglaAplicada());
+    }
+
+    @Test
+    @DisplayName("alcances distintos no se acumulan sobre una linea: gana la combinacion mas conveniente")
+    void alcancesNoSeAcumulan() {
+        ReglaPromocion todos = promoAlcance(1, AlcancePromocion.TODOS, "10", 0, Set.of(), Set.of());
+        ReglaPromocion postres = promoAlcance(2, AlcancePromocion.CATEGORIAS, "30", 0, Set.of(10), Set.of());
+        ReglaPromocion elegido = promoAlcance(3, AlcancePromocion.PRODUCTOS, "20", 0, Set.of(), Set.of(1));
+
+        CotizacionResponse c = MotorPromocionesService.calcular(canasta(1, 1, 2, 1), precios("10.00", "10.00"),
+                categoriasDe(1, 10, 2, 20), reglas(List.of(todos, postres, elegido), List.of(), List.of()), HOY);
+
+        // Por separado: TODOS 2.00, CATEGORIAS 3.00 (solo producto 1), PRODUCTOS 2.00 (solo producto 1).
+        assertEquals("PROMOCION:2", c.getReglaAplicada());
+        assertDinero("3.00", c.getDescuento());
+        assertDinero("0.00", linea(c, 2).getDescuento());
+        assertEquals(2, c.getDescartadas().size());
+    }
+
+    @Test
+    @DisplayName("en empate de total entre alcances gana la mayor prioridad")
+    void empateEntreAlcancesUsaPrioridad() {
+        ReglaPromocion todos = promoAlcance(1, AlcancePromocion.TODOS, "10", 5, Set.of(), Set.of());
+        ReglaPromocion elegido = promoAlcance(2, AlcancePromocion.PRODUCTOS, "10", 1, Set.of(), Set.of(1));
+
+        CotizacionResponse c = MotorPromocionesService.calcular(canasta(1, 1), precios("10.00"),
+                categoriasDe(1, 10), reglas(List.of(todos, elegido), List.of(), List.of()), HOY);
+
+        assertEquals("PROMOCION:1", c.getReglaAplicada());
+    }
+
+    @Test
+    @DisplayName("una promocion por categoria convive con un combo y gana la mas barata")
+    void categoriaYCombo() {
+        ReglaPromocion postres = promoAlcance(2, AlcancePromocion.CATEGORIAS, "10", 0, Set.of(10), Set.of());
+        ReglaCombo combo = new ReglaCombo(7, new BigDecimal("8.00"), Map.of(1, 1, 2, 1));
+
+        CotizacionResponse c = MotorPromocionesService.calcular(canasta(1, 1, 2, 1), precios("5.00", "5.00"),
+                categoriasDe(1, 10, 2, 10), reglas(List.of(postres), List.of(combo), List.of()), HOY);
+
+        assertEquals("COMBO:7", c.getReglaAplicada());
+        assertDinero("8.00", c.getTotal());
+    }
+
+    @Test
+    @DisplayName("la vigencia sigue aplicando con cualquier alcance")
+    void vigenciaConAlcance() {
+        ReglaPromocion vencida = new ReglaPromocion(1, "PORCENTAJE", new BigDecimal("10"), INICIO, FIN, 0,
+                AlcancePromocion.TODOS, Set.of(), Set.of());
+
+        CotizacionResponse c = MotorPromocionesService.calcular(canasta(1, 1), precios("10.00"),
+                categoriasDe(1, 10), reglas(List.of(vencida), List.of(), List.of()), LocalDate.of(2026, 11, 2));
+
+        assertNull(c.getReglaAplicada());
     }
 }
