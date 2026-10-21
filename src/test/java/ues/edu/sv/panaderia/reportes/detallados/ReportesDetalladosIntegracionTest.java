@@ -285,16 +285,15 @@ class ReportesDetalladosIntegracionTest {
                 .usuarioId(usuario == null ? null : usuario.getId()).build());
     }
 
-    private String rd01(String desde, String hasta, Integer sucursalId) {
-        return "/reportes/RD-01?materiaPrimaId=" + harina.getId() + "&desde=" + desde + "&hasta=" + hasta
-                + (sucursalId == null ? "" : "&sucursalId=" + sucursalId);
+    private String rd01(String desde, String hasta) {
+        return "/reportes/RD-01?materiaPrimaId=" + harina.getId() + "&desde=" + desde + "&hasta=" + hasta;
     }
 
     @Test
     @DisplayName("RD-01: saldo inicial, cada movimiento con su saldo acumulado, costo, valor y usuario (cifras exactas)")
     void kardexCifrasExactas() throws Exception {
         kardex();
-        JsonNode r = ver(rd01("2032-01-10", "2032-02-28", null));
+        JsonNode r = ver(rd01("2032-01-10", "2032-02-28"));
 
         assertEquals("RD-01", r.get("codigo").asText());
         List<JsonNode> f = filas(r);
@@ -308,7 +307,6 @@ class ReportesDetalladosIntegracionTest {
 
         // m2: salida de producción, con el saldo corrido y el valor en negativo.
         assertEquals("2032-01-10T09:30:00", textoDe(f.get(1), "fecha"));
-        assertEquals("Principal", textoDe(f.get(1), "sucursal"));
         assertEquals("Producción", textoDe(f.get(1), "tipo"));
         assertEquals("Produccion #7 de Pan francés", textoDe(f.get(1), "origen"));
         assertNull(textoDe(f.get(1), "entrada"));
@@ -332,7 +330,6 @@ class ReportesDetalladosIntegracionTest {
         assertEquals("TRA-0001 · Traslado TRA-0001 hacia Norte RD", textoDe(f.get(3), "origen"));
         assertDinero("102.500", f.get(3).get("saldo"));
         assertDinero("-12.14", f.get(3).get("valor"));
-        assertEquals("Norte RD", textoDe(f.get(4), "sucursal"));
         assertDinero("10.000", f.get(4).get("entrada"));
         assertDinero("112.500", f.get(4).get("saldo"));
         assertDinero("12.14", f.get(4).get("valor"));
@@ -361,15 +358,15 @@ class ReportesDetalladosIntegracionTest {
     void kardexCuadraConLaPantalla() throws Exception {
         kardex();
 
-        // Lo que consume la ficha del insumo: el kárdex de todas las sucursales y la existencia total.
-        JsonNode pantalla = ver("/movimientos-inventario/materia-prima/" + harina.getId() + "?todas=true");
+        // Lo que consume la ficha del insumo: su kárdex y su existencia.
+        JsonNode pantalla = ver("/movimientos-inventario/materia-prima/" + harina.getId());
         BigDecimal existencia = jdbc.queryForObject(
                 "SELECT SUM(cantidad) FROM inventario_materia_prima WHERE materia_prima_id = ?", BigDecimal.class,
                 harina.getId());
         List<Saldo> esperados = saldosDeLaPantalla(pantalla, existencia);
         assertEquals(7, esperados.size());
 
-        List<JsonNode> f = filas(ver(rd01("2032-01-01", "2032-12-31", null)));
+        List<JsonNode> f = filas(ver(rd01("2032-01-01", "2032-12-31")));
         assertEquals(8, f.size()); // saldo inicial + 7 movimientos
         assertDinero("77.500", f.get(0).get("saldo"));
         for (int i = 0; i < esperados.size(); i++) {
@@ -377,20 +374,6 @@ class ReportesDetalladosIntegracionTest {
             assertEquals(esperados.get(i).fecha(), textoDe(f.get(i + 1), "fecha").substring(0, 19));
         }
 
-        // Por sucursal igual: Principal (existencia 100) y Norte (existencia 6).
-        JsonNode pantallaNorte = ver("/movimientos-inventario/materia-prima/" + harina.getId() + "?sucursalId=" + norte.getId());
-        List<Saldo> esperadosNorte = saldosDeLaPantalla(pantallaNorte, new BigDecimal("6.000"));
-        List<JsonNode> fn = filas(ver(rd01("2032-01-01", "2032-12-31", norte.getId())));
-        assertEquals(3, fn.size());
-        assertDinero("0.000", fn.get(0).get("saldo"));
-        assertDinero("10.000", fn.get(1).get("saldo"));
-        assertDinero("6.000", fn.get(2).get("saldo"));
-        assertEquals(esperadosNorte.get(1).saldo().compareTo(fn.get(2).get("saldo").decimalValue()), 0);
-
-        List<JsonNode> fp = filas(ver(rd01("2032-01-01", "2032-12-31", principal.getId())));
-        assertEquals(6, fp.size());
-        assertDinero("77.500", fp.get(0).get("saldo"));
-        assertDinero("100.000", fp.get(5).get("saldo"));
     }
 
     private record Saldo(String fecha, BigDecimal saldo) {
@@ -418,30 +401,22 @@ class ReportesDetalladosIntegracionTest {
     }
 
     @Test
-    @DisplayName("RD-01: rango de fechas, sucursal y rango sin movimientos")
+    @DisplayName("RD-01: rango de fechas y rango sin movimientos")
     void kardexFiltros() throws Exception {
         kardex();
 
         // Un solo día: el 10/01 trae m2 y m3 (a las 09:30); el saldo inicial es el de antes de ese día.
-        List<JsonNode> dia = filas(ver(rd01("2032-01-10", "2032-01-10", null)));
+        List<JsonNode> dia = filas(ver(rd01("2032-01-10", "2032-01-10")));
         assertEquals(3, dia.size());
         assertDinero("127.500", dia.get(0).get("saldo"));
         assertDinero("112.500", dia.get(2).get("saldo"));
 
         // La medianoche del día siguiente ya no entra; la del mismo día sí.
-        assertEquals(1, filas(ver(rd01("2032-02-01", "2032-02-01", principal.getId()))).size() - 1);
+        assertEquals(2, filas(ver(rd01("2032-02-01", "2032-02-01"))).size() - 1);
 
-        // Solo Principal: sin los movimientos de Norte.
-        List<JsonNode> pri = filas(ver(rd01("2032-01-10", "2032-02-28", principal.getId())));
-        assertEquals(5, pri.size());
-        for (JsonNode fila : pri.subList(1, pri.size())) {
-            assertEquals("Principal", textoDe(fila, "sucursal"));
-        }
-        assertDinero("127.500", pri.get(0).get("saldo"));
-        assertDinero("100.000", pri.get(4).get("saldo"));
 
         // Antes del primer movimiento solo hay saldo inicial (los 77.5 kg antiguos) y totales en cero.
-        JsonNode antes = ver(rd01("2031-12-01", "2031-12-31", null));
+        JsonNode antes = ver(rd01("2031-12-01", "2031-12-31"));
         assertEquals(1, antes.get("filas").size());
         assertDinero("77.500", antes.get("filas").get(0).get("saldo"));
         assertDinero("0", antes.get("totales").get("entrada"));
@@ -449,7 +424,7 @@ class ReportesDetalladosIntegracionTest {
         assertDinero("77.500", antes.get("totales").get("saldo"));
 
         // Después del último movimiento: saldo inicial = existencia actual.
-        JsonNode despues = ver(rd01("2033-01-01", "2033-01-31", null));
+        JsonNode despues = ver(rd01("2033-01-01", "2033-01-31"));
         assertEquals(1, despues.get("filas").size());
         assertDinero("106.000", despues.get("filas").get(0).get("saldo"));
 
@@ -462,7 +437,7 @@ class ReportesDetalladosIntegracionTest {
     }
 
     @Test
-    @DisplayName("RD-01: el parámetro de sucursal es opcional (\"Todas\"), el insumo obligatorio y las listas salen de la base")
+    @DisplayName("RD-01: el insumo es obligatorio, las listas salen de la base y no hay parámetro de sucursal")
     void kardexContrato() throws Exception {
         kardex();
         JsonNode catalogo = ver("/reportes");
@@ -484,9 +459,7 @@ class ReportesDetalladosIntegracionTest {
         }
         assertTrue(estaLaHarina);
         assertEquals("RANGO_FECHAS", rd01.get("parametros").get(1).get("tipo").asText());
-        assertEquals("sucursalId", rd01.get("parametros").get(2).get("clave").asText());
-        assertFalse(rd01.get("parametros").get(2).get("obligatorio").asBoolean());
-        assertEquals("Todas", rd01.get("parametros").get(2).get("textoSinFiltro").asText());
+        assertEquals(2, rd01.get("parametros").size());
         assertEquals("CANTIDAD", rd01.get("columnas").get(4).get("tipo").asText());
         assertEquals("FECHA_HORA", rd01.get("columnas").get(0).get("tipo").asText());
 
@@ -497,19 +470,19 @@ class ReportesDetalladosIntegracionTest {
                         .with(como(Roles.ADMINISTRADOR)))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errors.materiaPrimaId").value(org.hamcrest.Matchers.containsString("no es válida")));
-        mvc.perform(get(rd01("2032-02-01", "2032-01-01", null)).with(como(Roles.ADMINISTRADOR)))
+        mvc.perform(get(rd01("2032-02-01", "2032-01-01")).with(como(Roles.ADMINISTRADOR)))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errors.hasta").value("La fecha final no puede ser anterior a la inicial."));
-        mvc.perform(get(rd01("2032-01-01", "2032-01-31", 999999)).with(como(Roles.ADMINISTRADOR)))
+        mvc.perform(get(rd01("2032-01-01", "2032-01-31") + "&sucursalId=1").with(como(Roles.ADMINISTRADOR)))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.errors.sucursalId").value(org.hamcrest.Matchers.containsString("no es válida")));
+                .andExpect(jsonPath("$.errors.sucursalId").value("Parámetro no reconocido."));
     }
 
     @Test
     @DisplayName("RD-01: JSON, PDF y XLSX traen las mismas cifras (con tildes, 3 decimales y fecha con hora)")
     void kardexSalidasConsistentes() throws Exception {
         kardex();
-        consistencia("RD-01", rd01("2032-01-10", "2032-02-28", null).substring("/reportes/RD-01".length()),
+        consistencia("RD-01", rd01("2032-01-10", "2032-02-28").substring("/reportes/RD-01".length()),
                 "RD-01_kardex-detallado");
     }
 
@@ -594,10 +567,10 @@ class ReportesDetalladosIntegracionTest {
         autenticar(admin);
 
         terminada = produccionService.crear(ProduccionRequest.builder().productoId(pan.getId()).formulaId(formula2.getId())
-                .cantidad(3).fechaPlanificada(LocalDate.of(2032, 5, 2)).comentario("Pedido de la fiesta").build(), admin.getId());
+                .cantidad(3).fechaPlanificada(LocalDate.of(2032, 5, 2)).comentario("Pedido de la fiesta").build());
         produccionService.cambiarEstado(terminada.getId(), "TERMINADO");
         pendiente = produccionService.crear(ProduccionRequest.builder().productoId(pan.getId()).formulaId(formula2.getId())
-                .cantidad(2).fechaPlanificada(LocalDate.of(2032, 5, 3)).build(), admin.getId());
+                .cantidad(2).fechaPlanificada(LocalDate.of(2032, 5, 3)).build());
     }
 
     private static JsonNode fila(List<JsonNode> filas, String concepto) {
@@ -616,16 +589,15 @@ class ReportesDetalladosIntegracionTest {
         assertEquals("Producto: Pan RD02", textoDe(f.get(1), "concepto"));
         assertEquals("Fórmula: Pan base RD02 (#" + formula2.getId() + ") · rinde 20 pieza por lote · merma esperada de proceso 10.00 %",
                 textoDe(f.get(2), "concepto"));
-        assertEquals("Sucursal: " + principal.getNombre(), textoDe(f.get(3), "concepto"));
-        assertEquals("Cantidad planificada: 60 pieza (3 lotes × 20)", textoDe(f.get(4), "concepto"));
-        assertEquals("Cantidad producida: 60 pieza", textoDe(f.get(5), "concepto"));
-        assertEquals("Rendimiento: 100.00 % (producida frente a planificada)", textoDe(f.get(6), "concepto"));
-        assertTrue(textoDe(f.get(7), "concepto").startsWith("Fechas: registrada "), textoDe(f.get(7), "concepto"));
-        assertTrue(textoDe(f.get(7), "concepto").contains(" · planificada 02/05/2032 · terminada "), textoDe(f.get(7), "concepto"));
+        assertEquals("Cantidad planificada: 60 pieza (3 lotes × 20)", textoDe(f.get(3), "concepto"));
+        assertEquals("Cantidad producida: 60 pieza", textoDe(f.get(4), "concepto"));
+        assertEquals("Rendimiento: 100.00 % (producida frente a planificada)", textoDe(f.get(5), "concepto"));
+        assertTrue(textoDe(f.get(6), "concepto").startsWith("Fechas: registrada "), textoDe(f.get(6), "concepto"));
+        assertTrue(textoDe(f.get(6), "concepto").contains(" · planificada 02/05/2032 · terminada "), textoDe(f.get(6), "concepto"));
         // 6.600 kg de harina a $1.000 + 1.650 kg de azúcar a $2.000 = $9.90; entre 60 piezas = $0.165 -> $0.17
         assertEquals("Costo total de los insumos consumidos: $9.90 · Costo por unidad producida: $0.17",
-                textoDe(f.get(8), "concepto"));
-        assertEquals("Comentario: Pedido de la fiesta", textoDe(f.get(9), "concepto"));
+                textoDe(f.get(7), "concepto"));
+        assertEquals("Comentario: Pedido de la fiesta", textoDe(f.get(8), "concepto"));
 
         JsonNode harinaFila = fila(f, "Harina RD02");
         assertEquals("kg", textoDe(harinaFila, "unidad"));
@@ -660,10 +632,10 @@ class ReportesDetalladosIntegracionTest {
         List<JsonNode> f = filas(r);
 
         assertEquals("Orden de producción #" + pendiente.getId() + " · Estado: PENDIENTE", textoDe(f.get(0), "concepto"));
-        assertEquals("Cantidad planificada: 40 pieza (2 lotes × 20)", textoDe(f.get(4), "concepto"));
+        assertEquals("Cantidad planificada: 40 pieza (2 lotes × 20)", textoDe(f.get(3), "concepto"));
         assertEquals("Cantidad producida: 0 pieza (la orden no está terminada: no ha producido ni consumido)",
-                textoDe(f.get(5), "concepto"));
-        assertEquals("Rendimiento: 0.00 % (producida frente a planificada)", textoDe(f.get(6), "concepto"));
+                textoDe(f.get(4), "concepto"));
+        assertEquals("Rendimiento: 0.00 % (producida frente a planificada)", textoDe(f.get(5), "concepto"));
 
         JsonNode harinaFila = fila(f, "Harina RD02");
         assertDinero("4.000", harinaFila.get("receta"));
@@ -815,7 +787,7 @@ class ReportesDetalladosIntegracionTest {
         assertTrue(textoDe(f.get(2), "concepto").matches("Fecha: \\d{2}/\\d{2}/\\d{4} \\d{2}:\\d{2}:\\d{2}"), textoDe(f.get(2), "concepto"));
         assertEquals("Cajero: Carla Cajera", textoDe(f.get(3), "concepto"));
         Caja caja = cajaRepository.findFirstBySucursalIdAndActivoTrueOrderByIdAsc(principal.getId()).orElseThrow();
-        assertEquals("Sucursal: Principal · Caja: " + caja.getNombre() + " (" + caja.getCodigo() + ")", textoDe(f.get(4), "concepto"));
+        assertEquals("Caja: " + caja.getNombre() + " (" + caja.getCodigo() + ")", textoDe(f.get(4), "concepto"));
         assertEquals("IVA guardado en la venta: tasa 13.00 %, incluido en el precio", textoDe(f.get(5), "concepto"));
         // 2 panes ($2.00) + 1 café ($2.50) = $4.50; el combo cuesta $2.40 (ahorro $2.10): total $2.40 con IVA incluido.
         assertEquals("Ventas gravadas: $2.12 · Ventas exentas: $0.00 · IVA: $0.28", textoDe(f.get(6), "concepto"));
@@ -889,7 +861,8 @@ class ReportesDetalladosIntegracionTest {
         assertEquals("Estado: PENDIENTE (pedido sin entregar: es una reserva y todavía no cuenta como venta, DD-07)",
                 textoDe(f.get(1), "concepto"));
         assertEquals("Cliente: Cris Cliente", textoDe(f.get(3), "concepto"));
-        assertEquals("Sucursal: Principal", textoDe(f.get(4), "concepto"));
+        // un pedido en línea no usa caja: no hay línea de caja ni de sucursal
+        assertTrue(textoDe(f.get(4), "concepto").startsWith("IVA guardado en la venta"), textoDe(f.get(4), "concepto"));
     }
 
     /** Ventas armadas a mano para los casos borde: IVA sumado al precio, total alterado, anulada con regla borrada y sin IVA. */

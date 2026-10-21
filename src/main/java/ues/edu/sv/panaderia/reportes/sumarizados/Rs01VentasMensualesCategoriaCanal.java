@@ -103,7 +103,7 @@ public class Rs01VentasMensualesCategoriaCanal implements Reporte {
 
         // Un mes antes del primero, solo para la variacion del primer mes.
         ConsultaBase consulta = base.ventasNetas(new FiltroVentas(
-                primero.minusMonths(1).atDay(1), ultimo.atEndOfMonth(), null, null));
+                primero.minusMonths(1).atDay(1), ultimo.atEndOfMonth(), null));
         consulta.parametros().addValue("sinCategoria", SumarizadosComunes.SIN_CATEGORIA);
 
         Map<YearMonth, Map<String, Celda>> porMes = new TreeMap<>();

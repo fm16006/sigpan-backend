@@ -24,7 +24,6 @@ import ues.edu.sv.panaderia.repository.ProductoRepository;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.Map;
 
 @Service
 @RequiredArgsConstructor
@@ -37,19 +36,10 @@ public class InventarioProductoService {
     private final ObjectMapper objectMapper;
     private final InventarioSucursalService inventarioSucursalService;
 
+    /** Abre el inventario del articulo (en la sucursal principal, la unica en operacion). */
     @Transactional
     public InventarioProductoResponse crear(
             InventarioProductoRequest request
-    ) throws JsonProcessingException {
-
-        return crear(request, null);
-    }
-
-    /** Abre el inventario de un producto en una sucursal (la pedida, o la del usuario, o la principal). */
-    @Transactional
-    public InventarioProductoResponse crear(
-            InventarioProductoRequest request,
-            Integer usuarioId
     ) throws JsonProcessingException {
 
         if (request.getProductoId() == null) {
@@ -63,14 +53,13 @@ public class InventarioProductoService {
             throw new SolicitudInvalidaException("La cantidad mínima no puede ser negativa");
         }
 
-        Sucursal sucursal = inventarioSucursalService.sucursalDe(request.getSucursalId(), usuarioId);
+        Sucursal sucursal = inventarioSucursalService.principal();
 
         if (inventarioRepository
                 .findByProductoIdAndSucursalId(request.getProductoId(), sucursal.getId())
                 .isPresent()) {
 
-            throw new ConflictoException("El producto ya tiene un inventario en la sucursal "
-                    + sucursal.getNombre());
+            throw new ConflictoException("El producto ya tiene un inventario.");
         }
 
         Producto producto =
@@ -100,32 +89,11 @@ public class InventarioProductoService {
         return mapper.toResponse(inventario);
     }
 
-    /** Inventarios de todas las sucursales, una fila por producto y sucursal. */
-    @Transactional(readOnly = true)
+    /** Existencias de todos los articulos (se abren en cero las que falten). */
+    @Transactional
     public List<InventarioProductoResponse> listar() {
 
-        return inventarioRepository.findAll()
-                .stream()
-                .map(mapper::toResponse)
-                .toList();
-    }
-
-    /**
-     * Existencias de una sucursal (se abren en cero las que falten) o, con {@code sucursalId} null,
-     * una fila por producto con la suma de todas las sucursales.
-     */
-    @Transactional
-    public List<InventarioProductoResponse> listar(Integer sucursalId) {
-
-        if (sucursalId == null) {
-            Map<Integer, BigDecimal> totales = inventarioSucursalService.existenciasProductos(null);
-            return productoRepository.findAll().stream()
-                    .map(p -> mapper.toResponseTotal(p, totales.getOrDefault(p.getId(), BigDecimal.ZERO)))
-                    .toList();
-        }
-
-        inventarioSucursalService.completar(inventarioSucursalService.validarSucursal(sucursalId));
-        return inventarioRepository.findBySucursalId(sucursalId)
+        return inventarioRepository.findBySucursalId(inventarioSucursalService.completar())
                 .stream()
                 .map(mapper::toResponse)
                 .toList();
@@ -144,25 +112,16 @@ public class InventarioProductoService {
         return mapper.toResponse(inventario);
     }
 
-    /** Inventario del producto en la sucursal (se abre en cero si falta), o la suma si es null. */
+    /** Inventario del articulo (se abre en cero si falta). */
     @Transactional
     public InventarioProductoResponse buscarPorProducto(
-            Integer productoId,
-            Integer sucursalId
+            Integer productoId
     ) {
 
         Producto producto = productoRepository.findById(productoId)
                 .orElseThrow(() -> new RecursoNoEncontradoException("Producto no existe"));
 
-        if (sucursalId == null) {
-            return mapper.toResponseTotal(producto, inventarioRepository
-                    .findByProductoIdOrderBySucursalIdAsc(productoId).stream()
-                    .map(InventarioProducto::getCantidad)
-                    .reduce(BigDecimal.ZERO, BigDecimal::add));
-        }
-
-        return mapper.toResponse(inventarioSucursalService.productoEn(
-                producto, inventarioSucursalService.sucursal(sucursalId)));
+        return mapper.toResponse(inventarioSucursalService.productoEn(producto));
     }
 
     @Transactional

@@ -32,6 +32,6 @@ public class SucursalResponse {
     /** Usuarios activos asignados a la sucursal. */
     private Long cantidadUsuarios;
 
-    /** Todas las cajas (en /sucursales/mi-sucursal, solo las activas). */
+    /** Cajas activas. */
     private List<CajaResponse> cajas;
 }

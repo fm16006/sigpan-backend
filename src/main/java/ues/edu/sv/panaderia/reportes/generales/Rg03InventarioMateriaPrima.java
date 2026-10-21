@@ -5,14 +5,11 @@ import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Component;
 import ues.edu.sv.panaderia.config.Roles;
-import ues.edu.sv.panaderia.modelo.entity.Sucursal;
-import ues.edu.sv.panaderia.repository.SucursalRepository;
 import ues.edu.sv.panaderia.reportes.Reporte;
 import ues.edu.sv.panaderia.reportes.modelo.CategoriaReporte;
 import ues.edu.sv.panaderia.reportes.modelo.ColumnaReporte;
 import ues.edu.sv.panaderia.reportes.modelo.DatosReporte;
 import ues.edu.sv.panaderia.reportes.modelo.DefinicionReporte;
-import ues.edu.sv.panaderia.reportes.modelo.OpcionParametro;
 import ues.edu.sv.panaderia.reportes.modelo.ParametroReporte;
 import ues.edu.sv.panaderia.reportes.modelo.ParametrosReporte;
 import ues.edu.sv.panaderia.reportes.modelo.TipoColumna;
@@ -34,7 +31,7 @@ import java.util.Map;
  *
  * <p>La existencia a la fecha de corte se reconstruye con el kardex: la existencia actual menos lo que entro y
  * salio despues del corte (con corte igual a hoy coincide con la existencia actual). El costo unitario es el
- * costo promedio ponderado que dejo el ultimo movimiento hasta el corte en cada sucursal; el valor es existencia
+ * costo promedio ponderado que dejo el ultimo movimiento hasta el corte; el valor es existencia
  * por costo, sumado por insumo y redondeado a centavos. Un insumo esta "sin movimiento" cuando tiene existencia y
  * su ultimo movimiento hasta el corte es de hace mas de N dias (o nunca tuvo uno).</p>
  */
@@ -62,7 +59,6 @@ public class Rg03InventarioMateriaPrima implements Reporte {
             ColumnaReporte.de("estado", "Estado", TipoColumna.TEXTO, 4));
 
     private final NamedParameterJdbcTemplate jdbc;
-    private final SucursalRepository sucursalRepository;
     private final Clock reloj;
 
     @Override
@@ -73,11 +69,6 @@ public class Rg03InventarioMateriaPrima implements Reporte {
     @Override
     public DefinicionReporte definicion() {
 
-        List<OpcionParametro> sucursales = sucursalRepository.findAll().stream()
-                .sorted(Comparator.comparing(Sucursal::getNombre, String.CASE_INSENSITIVE_ORDER))
-                .map(s -> new OpcionParametro(String.valueOf(s.getId()), s.getNombre()))
-                .toList();
-
         return new DefinicionReporte(
                 CODIGO,
                 "Inventario general de materia prima valorizado",
@@ -87,7 +78,6 @@ public class Rg03InventarioMateriaPrima implements Reporte {
                 List.of(
                         ParametroReporte.fecha("corte", "Fecha de corte", true, LocalDate.now(reloj).toString())
                                 .conAyuda("La existencia y el costo se reconstruyen desde el kardex hasta el final de ese día."),
-                        ParametroReporte.lista("sucursalId", "Sucursal", false, null, sucursales).sinFiltro("Todas"),
                         ParametroReporte.entero("diasSinMovimiento", "Días para considerar sin movimiento", false,
                                 String.valueOf(DIAS_SIN_MOVIMIENTO_POR_DEFECTO), 1, 3650)),
                 COLUMNAS,
@@ -101,17 +91,11 @@ public class Rg03InventarioMateriaPrima implements Reporte {
 
         LocalDate corte = parametros.fechaObligatoria("corte");
         int dias = parametros.entero("diasSinMovimiento").orElse(DIAS_SIN_MOVIMIENTO_POR_DEFECTO);
-        Integer sucursalId = parametros.texto("sucursalId").map(Integer::valueOf).orElse(null);
 
         MapSqlParameterSource valores = new MapSqlParameterSource()
                 .addValue("corteExclusivo", corte.plusDays(1).atStartOfDay());
-        String filtroSucursal = "";
-        if (sucursalId != null) {
-            filtroSucursal = " AND i.sucursal_id = :sucursalId\n";
-            valores.addValue("sucursalId", sucursalId);
-        }
 
-        // Una fila por inventario (insumo en una sucursal) con su existencia, costo y ultimo movimiento al corte;
+        // Una fila por inventario con su existencia, costo y ultimo movimiento al corte;
         // despues se suma por insumo.
         List<Map<String, Object>> filas = jdbc.query("""
                 WITH por_inventario AS (
@@ -124,8 +108,6 @@ public class Rg03InventarioMateriaPrima implements Reporte {
                             ORDER BY u.fecha DESC, u.id DESC LIMIT 1)                           AS costo
                     FROM inventario_materia_prima i
                     LEFT JOIN movimientos_inventario m ON m.inventario_id = i.id
-                    WHERE TRUE
-                """ + filtroSucursal + """
                     GROUP BY i.id
                 )
                 SELECT mp.nombre, mp.unidad_medida, mp.stock_minimo, mp.activo,

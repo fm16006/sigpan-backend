@@ -68,8 +68,6 @@ public class UsuarioMapper {
                 .rolId(usuario.getRol().getId())
                 .rol(usuario.getRol().getNombre())
                 .activo(usuario.getActivo())
-                .sucursalId(usuario.getSucursal() != null ? usuario.getSucursal().getId() : null)
-                .sucursal(usuario.getSucursal() != null ? usuario.getSucursal().getNombre() : null)
                 .build();
     }
 }

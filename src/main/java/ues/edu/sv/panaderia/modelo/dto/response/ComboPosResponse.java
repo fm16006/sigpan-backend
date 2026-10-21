@@ -9,7 +9,7 @@ import lombok.Setter;
 import java.math.BigDecimal;
 import java.util.List;
 
-/** Combo activo que se puede vender en el punto de venta, con cuantos alcanzan en la sucursal. */
+/** Combo activo que se puede vender en el punto de venta, con cuantos alcanzan. */
 @Getter
 @Setter
 @NoArgsConstructor
@@ -30,9 +30,7 @@ public class ComboPosResponse {
 
     private String categoria;
 
-    private Integer sucursalId;
-
-    /** Cuantos combos completos alcanzan con la existencia de la sucursal. */
+    /** Cuantos combos completos alcanzan con la existencia. */
     private Integer disponible;
 
     private List<ComboPosLineaResponse> lineas;

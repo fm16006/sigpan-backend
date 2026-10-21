@@ -170,7 +170,6 @@ public class Rd02OrdenProduccionDetalle implements Reporte {
         filas.add(texto("Fórmula: " + o.get("formula") + " (#" + o.get("formula_id") + ") · rinde " + cantidad(porLote)
                 + " " + unidad + " por lote · merma esperada de proceso "
                 + FormateadorValores.formatear(TipoColumna.PORCENTAJE, merma)));
-        filas.add(texto("Sucursal: " + o.get("sucursal")));
         filas.add(texto("Cantidad planificada: " + cantidad(planificada) + " " + unidad
                 + " (" + lotes.toPlainString() + (lotes.compareTo(BigDecimal.ONE) == 0 ? " lote" : " lotes") + " × "
                 + cantidad(porLote) + ")"));
@@ -213,7 +212,6 @@ public class Rd02OrdenProduccionDetalle implements Reporte {
                 SELECT pr.id, pr.cantidad AS lotes, pr.estado, pr.fecha, pr.fecha_planificada, pr.comentario,
                        p.nombre AS producto, p.unidad_venta,
                        f.id AS formula_id, f.nombre AS formula, f.cantidad_producida, f.porcentaje_merma,
-                       s.nombre AS sucursal,
                        COALESCE((SELECT SUM(mp.cantidad) FROM movimientos_producto mp
                                  WHERE mp.tipo = 'ENTRADA' AND mp.motivo = 'Produccion #' || pr.id), 0) AS producida,
                        (SELECT MAX(mp.fecha) FROM movimientos_producto mp
@@ -221,12 +219,11 @@ public class Rd02OrdenProduccionDetalle implements Reporte {
                 FROM producciones pr
                 JOIN productos p ON p.id = pr.producto_id
                 JOIN formulas f ON f.id = pr.formula_id
-                JOIN sucursales s ON s.id = pr.sucursal_id
                 WHERE pr.id = :id
                 """, new MapSqlParameterSource("id", numero), (rs, n) -> {
             Map<String, Object> m = new LinkedHashMap<>();
             for (String columna : List.of("id", "lotes", "estado", "fecha", "fecha_planificada", "comentario", "producto",
-                    "unidad_venta", "formula_id", "formula", "cantidad_producida", "porcentaje_merma", "sucursal",
+                    "unidad_venta", "formula_id", "formula", "cantidad_producida", "porcentaje_merma",
                     "producida")) {
                 m.put(columna, rs.getObject(columna));
             }

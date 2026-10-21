@@ -141,7 +141,7 @@ public class Re04EfectividadPromocion implements Reporte {
         long dias = ChronoUnit.DAYS.between(desde, hasta) + 1;
         LocalDate desdeAnterior = desde.minusDays(dias);
 
-        ConsultaBase consulta = base.ventasNetas(new FiltroVentas(desdeAnterior, hasta, null, null));
+        ConsultaBase consulta = base.ventasNetas(new FiltroVentas(desdeAnterior, hasta, null));
         MapSqlParameterSource sql = consulta.parametros()
                 .addValue("promocionId", promocionId)
                 .addValue("regla", "PROMOCION:" + promocionId);

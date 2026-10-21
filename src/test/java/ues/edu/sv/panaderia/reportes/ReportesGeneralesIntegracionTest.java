@@ -510,22 +510,8 @@ class ReportesGeneralesIntegracionTest {
     }
 
     @Test
-    @DisplayName("RG-03: filtro por sucursal, fecha anterior a todo movimiento y validación del entero")
-    void rg03SucursalYBordes() throws Exception {
-        JsonNode soloNorte = verJson("/reportes/RG-03?corte=2031-04-15&sucursalId=" + norte.getId());
-        JsonNode harina = fila(soloNorte, "insumo", "Harina RG");
-        assertDinero("10", harina.get("existencia"));
-        assertDinero("8.00", harina.get("valor"));
-        assertDinero("0.80", harina.get("costoUnitario"));
-        assertEquals(41, harina.get("diasSinMovimiento").asInt());
-        assertEquals("Bajo el mínimo y sin movimiento", harina.get("estado").asText());
-        assertDinero("0", fila(soloNorte, "insumo", "Azúcar RG").get("existencia"));
-        assertDinero("8.00", soloNorte.get("totales").get("valor"));
-
-        JsonNode principalSolo = verJson("/reportes/RG-03?corte=2031-04-15&sucursalId=" + principal.getId());
-        assertDinero("120", fila(principalSolo, "insumo", "Harina RG").get("existencia"));
-        assertDinero("118.00", principalSolo.get("totales").get("valor"));   // 87.996 -> 88.00 + 30.00
-
+    @DisplayName("RG-03: fecha anterior a todo movimiento, validación del entero y sin parámetro de sucursal")
+    void rg03Bordes() throws Exception {
         // Antes de cualquier movimiento no había nada en bodega.
         JsonNode antes = verJson("/reportes/RG-03?corte=2030-12-31");
         assertDinero("0", fila(antes, "insumo", "Harina RG").get("existencia"));
@@ -647,7 +633,7 @@ class ReportesGeneralesIntegracionTest {
     @DisplayName("RG-03: el JSON, el PDF y el XLSX con los mismos parámetros traen las mismas cifras")
     void rg03Consistencia() throws Exception {
         verificarSalidas("RG-03", "?corte=2031-04-15", "RG-03_inventario-materia-prima_2031-04-15");
-        verificarSalidas("RG-03", "?corte=2031-03-01&sucursalId=" + principal.getId() + "&diasSinMovimiento=10", null);
+        verificarSalidas("RG-03", "?corte=2031-03-01&diasSinMovimiento=10", null);
     }
 
     @Test
@@ -805,16 +791,15 @@ class ReportesGeneralesIntegracionTest {
                 .andExpect(jsonPath("$[?(@.codigo=='RG-02')].parametros[1].opciones[?(@.etiqueta=='Panes RG')].valor")
                         .value(String.valueOf(catPanes)))
                 .andExpect(jsonPath("$[?(@.codigo=='RG-02')].parametros[2].tipo").value("BOOLEANO"))
-                .andExpect(jsonPath("$[?(@.codigo=='RG-03')].parametros[1].opciones[?(@.etiqueta=='Norte')].valor")
-                        .value(String.valueOf(norte.getId())))
-                .andExpect(jsonPath("$[?(@.codigo=='RG-03')].parametros[2].tipo").value("ENTERO"))
+                .andExpect(jsonPath("$[?(@.codigo=='RG-03')].parametros[1].clave").value("diasSinMovimiento"))
+                .andExpect(jsonPath("$[?(@.codigo=='RG-03')].parametros[1].tipo").value("ENTERO"))
                 .andExpect(jsonPath("$[?(@.codigo=='RG-04')].parametros[0].opciones[0].valor").value("ACTIVA"));
 
         JsonNode metadatos = verJson("/reportes/RG-03").get("metadatos").get("parametros");
         assertEquals(LocalDate.now(java.time.ZoneId.of("America/El_Salvador"))
                 .format(FormateadorValores.FECHA), metadatos.get(0).get("valor").asText());
-        assertEquals("Todas", metadatos.get(1).get("valor").asText());
-        assertEquals("30", metadatos.get(2).get("valor").asText());
+        assertEquals(2, metadatos.size());
+        assertEquals("30", metadatos.get(1).get("valor").asText());
         assertEquals("Todas", verJson("/reportes/RG-04").get("metadatos").get("parametros").get(0).get("valor").asText());
         assertNull(verJson("/reportes/RG-04").get("filas").get(0).get("password"));
     }

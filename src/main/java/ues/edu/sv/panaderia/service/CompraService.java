@@ -67,23 +67,11 @@ public class CompraService {
     private final ObjectMapper objectMapper;
     private final Clock reloj;
 
+    /** Registra la compra y entra la mercaderia al inventario. */
     @Transactional
     public CompraResponse registrar(CompraRequest request) throws JsonProcessingException {
 
-        return registrar(request, null);
-    }
-
-    /**
-     * Registra la compra y entra la mercaderia a una sucursal (HU-61): la indicada en la solicitud;
-     * si no, la del usuario que registra; si tampoco, la principal.
-     */
-    @Transactional
-    public CompraResponse registrar(CompraRequest request, Integer usuarioId) throws JsonProcessingException {
-
-        Sucursal sucursal = inventarioSucursalService.sucursalDe(request.getSucursalId(), usuarioId);
-        if (!Boolean.TRUE.equals(sucursal.getActivo())) {
-            throw new SolicitudInvalidaException("La sucursal " + sucursal.getNombre() + " está desactivada");
-        }
+        Sucursal sucursal = inventarioSucursalService.principal();
 
         Proveedor proveedor = proveedorRepository.findById(request.getProveedorId())
                 .orElseThrow(() -> new RecursoNoEncontradoException("El proveedor no existe"));
@@ -126,10 +114,9 @@ public class CompraService {
         compra = compraRepository.saveAndFlush(compra);
 
         String documento = request.getTipoDocumento().name() + " " + numero;
-        String motivo = "Compra #" + compra.getId() + " a " + proveedor.getNombre()
-                + " (" + sucursal.getNombre() + ")";
+        String motivo = "Compra #" + compra.getId() + " a " + proveedor.getNombre();
         for (CompraDetalle detalle : compra.getLineas()) {
-            registrarEntrada(detalle, sucursal, documento, motivo);
+            registrarEntrada(detalle, documento, motivo);
         }
 
         CompraResponse respuesta = mapper.toResponse(compra, true);
@@ -244,12 +231,12 @@ public class CompraService {
         return detalle.build();
     }
 
-    private void registrarEntrada(CompraDetalle detalle, Sucursal sucursal, String documento, String motivo)
+    private void registrarEntrada(CompraDetalle detalle, String documento, String motivo)
             throws JsonProcessingException {
 
         if (detalle.getMateriaPrima() != null) {
             InventarioMateriaPrima inventario =
-                    inventarioSucursalService.materiaEn(detalle.getMateriaPrima(), sucursal);
+                    inventarioSucursalService.materiaEn(detalle.getMateriaPrima());
 
             MovimientoInventarioRequest entrada = new MovimientoInventarioRequest();
             entrada.setInventarioId(inventario.getId());
@@ -262,7 +249,7 @@ public class CompraService {
             return;
         }
 
-        InventarioProducto inventario = inventarioSucursalService.productoEn(detalle.getProducto(), sucursal);
+        InventarioProducto inventario = inventarioSucursalService.productoEn(detalle.getProducto());
 
         MovimientoProductoRequest entrada = new MovimientoProductoRequest();
         entrada.setInventarioId(inventario.getId());

@@ -103,7 +103,7 @@ public class Rs03RentabilidadProducto implements Reporte {
     public DatosReporte consultar(ParametrosReporte parametros) {
 
         ConsultaBase consulta = base.ventasNetas(new FiltroVentas(
-                parametros.fechaObligatoria("desde"), parametros.fechaObligatoria("hasta"), null, null));
+                parametros.fechaObligatoria("desde"), parametros.fechaObligatoria("hasta"), null));
         consulta.parametros().addValue("sinCategoria", SumarizadosComunes.SIN_CATEGORIA);
 
         StringBuilder filtro = new StringBuilder();

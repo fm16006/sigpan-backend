@@ -512,7 +512,7 @@ class ReportesEspecificosIntegracionTest {
         LocalDate desde = LocalDate.parse("2032-03-01");
         LocalDate hasta = LocalDate.parse("2032-03-14");
         for (String canal : new String[]{null, "MOSTRADOR", "EN_LINEA"}) {
-            ResumenVentas base = consultasBase.resumen(new FiltroVentas(desde, hasta, null, canal));
+            ResumenVentas base = consultasBase.resumen(new FiltroVentas(desde, hasta, canal));
             JsonNode t = verJson(RE01 + (canal == null ? "" : "&canal=" + canal)).get("totales");
             assertEquals(0, base.subtotal().subtract(base.descuento()).compareTo(t.get("ventaNeta").decimalValue()),
                     "canal " + canal);
@@ -879,7 +879,7 @@ class ReportesEspecificosIntegracionTest {
         // TODOS: toda la venta neta del periodo, que debe coincidir con la capa base (subtotal - descuento).
         JsonNode todos = verJson(re04(promocionTodos, "SEMANA")).get("totales");
         ResumenVentas base = consultasBase.resumen(new FiltroVentas(
-                LocalDate.parse("2032-06-07"), LocalDate.parse("2032-06-20"), null, null));
+                LocalDate.parse("2032-06-07"), LocalDate.parse("2032-06-20"), null));
         assertEquals(0, base.subtotal().subtract(base.descuento()).compareTo(todos.get("ventaAlcanzados").decimalValue()));
         assertNumero("38.75", todos.get("ventaAlcanzados"));
         assertEquals(24, todos.get("unidadesSinPromo").asInt());

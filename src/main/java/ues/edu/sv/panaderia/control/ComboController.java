@@ -10,11 +10,8 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
 import ues.edu.sv.panaderia.modelo.dto.response.ComboPosResponse;
-import ues.edu.sv.panaderia.service.InventarioSucursalService;
 import ues.edu.sv.panaderia.modelo.dto.request.ComboRequest;
 import ues.edu.sv.panaderia.modelo.dto.response.ComboResponse;
 import ues.edu.sv.panaderia.service.ComboService;
@@ -92,26 +89,17 @@ public class ComboController {
             summary = "Combos vendibles en el punto de venta",
             description = "Solo personal del punto de venta (administrador, cajero). Devuelve los combos activos cuyos "
                     + "productos están activos y habilitados en el POS, con sus líneas, su categoría y cuántos combos "
-                    + "alcanzan con la existencia de la sucursal (?sucursalId=N; por defecto la del usuario)."
+                    + "alcanzan con la existencia."
     )
-    @ApiResponses({
-            @ApiResponse(
-                    responseCode = "200",
-                    description = "Combos del punto de venta obtenidos correctamente"
-            ),
-            @ApiResponse(
-                    responseCode = "404",
-                    description = "Sucursal no encontrada"
-            )
-    })
+    @ApiResponse(
+            responseCode = "200",
+            description = "Combos del punto de venta obtenidos correctamente"
+    )
     @GetMapping("/pos")
-    public ResponseEntity<List<ComboPosResponse>> listarParaPos(
-            @RequestParam(required = false) Integer sucursalId,
-            @AuthenticationPrincipal Jwt jwt
-    ) {
+    public ResponseEntity<List<ComboPosResponse>> listarParaPos() {
 
         return ResponseEntity.ok(
-                comboService.listarParaPos(sucursalId, InventarioSucursalService.usuarioDe(jwt))
+                comboService.listarParaPos()
         );
     }
 

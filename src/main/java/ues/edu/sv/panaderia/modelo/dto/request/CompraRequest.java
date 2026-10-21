@@ -25,8 +25,6 @@ public class CompraRequest {
     @NotNull(message = "El proveedor es obligatorio")
     private Integer proveedorId;
 
-    /** Sucursal que recibe la compra; si se omite, la del usuario que la registra (o la principal). */
-    private Integer sucursalId;
 
     @NotNull(message = "El tipo de documento es obligatorio (FACTURA o CCF)")
     private TipoDocumentoCompra tipoDocumento;

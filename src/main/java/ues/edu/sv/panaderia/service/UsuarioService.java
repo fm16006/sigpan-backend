@@ -23,7 +23,6 @@ import ues.edu.sv.panaderia.modelo.entity.Sucursal;
 import ues.edu.sv.panaderia.modelo.entity.TokenVerificacion;
 import ues.edu.sv.panaderia.modelo.entity.Usuario;
 import ues.edu.sv.panaderia.repository.RolRepository;
-import ues.edu.sv.panaderia.repository.SucursalRepository;
 import ues.edu.sv.panaderia.repository.TokenRefrescoRepository;
 import ues.edu.sv.panaderia.repository.TokenVerificacionRepository;
 import ues.edu.sv.panaderia.repository.UsuarioRepository;
@@ -50,7 +49,7 @@ public class UsuarioService {
     private final RegistroProperties registroProperties;
     private  final LogService logService;
     private final ObjectMapper objectMapper;
-    private final SucursalRepository sucursalRepository;
+    private final InventarioSucursalService inventarioSucursalService;
 
     @Value("${app.url-publica}")
     private String urlPublica;
@@ -76,7 +75,7 @@ public class UsuarioService {
                         .orElseThrow(() -> new RecursoNoEncontradoException("El rol no existe."))
                 : rolPorDefecto();
 
-        Sucursal sucursal = creadoPorAdmin ? sucursalDelPersonal(rol, request.getSucursalId(), null) : null;
+        Sucursal sucursal = creadoPorAdmin ? sucursalDelPersonal(rol, null) : null;
 
         Usuario usuario = usuarioMapper.toEntity(request, rol, sucursal);
         usuario.setActivo(creadoPorAdmin);
@@ -192,8 +191,7 @@ public class UsuarioService {
         request.setEmail(email);
 
         Rol rolAnterior = usuario.getRol();
-        Sucursal sucursalAnterior = usuario.getSucursal();
-        Sucursal sucursal = sucursalDelPersonal(rol, request.getSucursalId(), sucursalAnterior);
+        Sucursal sucursal = sucursalDelPersonal(rol, usuario.getSucursal());
 
         usuarioMapper.updateEntity(usuario, request, rol, sucursal);
         if (!usuario.getActivo()) {
@@ -206,11 +204,6 @@ public class UsuarioService {
         if (!Objects.equals(rolAnterior.getId(), rol.getId())) {
             logService.registrarCambio(TipoEvento.CAMBIO_ROL.name(), "Se cambio el rol del usuario " + usuario.getEmail(),
                     rolAnterior.getNombre(), rol.getNombre());
-        }
-        if (!Objects.equals(idDe(sucursalAnterior), idDe(sucursal))) {
-            logService.registrarCambio(TipoEvento.ACTUALIZACION_INFORMACION.name(),
-                    "Se cambio la sucursal del usuario " + usuario.getEmail(),
-                    nombreDe(sucursalAnterior), nombreDe(sucursal));
         }
         return usuarioMapper.toResponse(usuario);
     }
@@ -235,36 +228,15 @@ public class UsuarioService {
     }
 
     /**
-     * El personal (todo rol distinto de CLIENTE) debe tener una sucursal activa; los clientes no tienen.
-     * Conservar la sucursal actual (aunque ya este inactiva) no se rechaza.
+     * El personal (todo rol distinto de CLIENTE) trabaja en la sucursal de la panaderia: conserva la que ya
+     * tiene o, si no tiene, queda en la principal. Los clientes no tienen sucursal.
      */
-    private Sucursal sucursalDelPersonal(Rol rol, Integer sucursalId, Sucursal actual) {
+    private Sucursal sucursalDelPersonal(Rol rol, Sucursal actual) {
 
         if (Roles.CLIENTE.equals(rol.getNombre())) {
             return null;
         }
-        if (sucursalId == null) {
-            throw new SolicitudInvalidaException("Elige la sucursal del usuario.");
-        }
-
-        Sucursal sucursal = sucursalRepository.findById(sucursalId)
-                .orElseThrow(() -> new RecursoNoEncontradoException("La sucursal no existe."));
-
-        boolean esLaActual = actual != null && Objects.equals(actual.getId(), sucursal.getId());
-        if (!Boolean.TRUE.equals(sucursal.getActivo()) && !esLaActual) {
-            throw new SolicitudInvalidaException("La sucursal " + sucursal.getNombre() + " esta desactivada.");
-        }
-        return sucursal;
-    }
-
-    private Integer idDe(Sucursal sucursal) {
-
-        return sucursal == null ? null : sucursal.getId();
-    }
-
-    private String nombreDe(Sucursal sucursal) {
-
-        return sucursal == null ? null : sucursal.getNombre();
+        return actual != null ? actual : inventarioSucursalService.principal();
     }
 
     private Rol rolPorDefecto() {

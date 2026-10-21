@@ -74,7 +74,6 @@ class MovimientoInventarioServiceTest {
     private MovimientoInventarioService service;
 
     private final Sucursal principal = Sucursal.builder().id(1).nombre("Principal").codigo("PRI").build();
-    private final Sucursal norte = Sucursal.builder().id(2).nombre("Norte").codigo("NOR").build();
 
     @BeforeEach
     void preparar() {
@@ -230,24 +229,23 @@ class MovimientoInventarioServiceTest {
     }
 
     @Test
-    @DisplayName("Un movimiento por materia prima y sucursal abre el inventario de esa sucursal y lo mueve")
-    void movimientoPorMateriaYSucursal() throws Exception {
+    @DisplayName("Un movimiento por materia prima abre su inventario (en la principal) y lo mueve")
+    void movimientoPorMateria() throws Exception {
         MateriaPrima harina = MateriaPrima.builder().id(5).nombre("Harina").unidadMedida("kg").build();
-        InventarioMateriaPrima enNorte = InventarioMateriaPrima.builder().id(77).materiaPrima(harina)
-                .sucursal(norte).cantidad(BigDecimal.ZERO).build();
+        InventarioMateriaPrima abierto = InventarioMateriaPrima.builder().id(77).materiaPrima(harina)
+                .sucursal(principal).cantidad(BigDecimal.ZERO).build();
         when(materiaPrimaRepository.findById(5)).thenReturn(Optional.of(harina));
-        when(inventarioSucursalService.sucursalDe(2, null)).thenReturn(norte);
-        when(inventarioSucursalService.materiaEn(harina, norte)).thenReturn(enNorte);
+        when(inventarioSucursalService.materiaEn(harina)).thenReturn(abierto);
         when(movimientoRepository.findLastMovimientoByInventarioId(eq(77), any())).thenReturn(List.of());
 
         service.crear(MovimientoInventarioRequest.builder()
-                .materiaPrimaId(5).sucursalId(2).tipo("ENTRADA").documento("FAC-9")
+                .materiaPrimaId(5).tipo("ENTRADA").documento("FAC-9")
                 .cantidad(new BigDecimal("8")).costoInicial(new BigDecimal("1.25")).build());
 
         ArgumentCaptor<MovimientoInventario> guardado = ArgumentCaptor.forClass(MovimientoInventario.class);
         verify(movimientoRepository).save(guardado.capture());
-        assertEquals(norte, guardado.getValue().getSucursal());
-        assertEquals(0, new BigDecimal("8").compareTo(enNorte.getCantidad()));
+        assertEquals(principal, guardado.getValue().getSucursal());
+        assertEquals(0, new BigDecimal("8").compareTo(abierto.getCantidad()));
         verify(inventarioRepository, never()).findById(any());
     }
 
@@ -264,7 +262,7 @@ class MovimientoInventarioServiceTest {
     @DisplayName("El movimiento hereda la sucursal de su inventario")
     void movimientoHeredaSucursal() throws Exception {
         InventarioMateriaPrima inventario = inventario("10");
-        inventario.setSucursal(norte);
+        inventario.setSucursal(principal);
         when(inventarioRepository.findById(1)).thenReturn(Optional.of(inventario));
         when(movimientoRepository.findLastMovimientoByInventarioId(eq(1), any())).thenReturn(List.of());
 
@@ -273,20 +271,16 @@ class MovimientoInventarioServiceTest {
 
         ArgumentCaptor<MovimientoInventario> guardado = ArgumentCaptor.forClass(MovimientoInventario.class);
         verify(movimientoRepository).save(guardado.capture());
-        assertEquals(norte, guardado.getValue().getSucursal());
+        assertEquals(principal, guardado.getValue().getSucursal());
     }
 
     @Test
-    @DisplayName("El kardex se filtra por sucursal y sin sucursal trae el de todas")
-    void kardexPorSucursal() {
-        when(inventarioSucursalService.validarSucursal(2)).thenReturn(2);
-        when(movimientoRepository.findByMateriaPrimaAndSucursal(5, 2)).thenReturn(List.of());
+    @DisplayName("El kardex de una materia prima trae todos sus movimientos")
+    void kardexDeMateria() {
         when(movimientoRepository.findByMateriaPrima(5)).thenReturn(List.of());
 
-        service.listarPorMateriaPrima(5, 2);
-        service.listarPorMateriaPrima(5, null);
+        service.listarPorMateriaPrima(5);
 
-        verify(movimientoRepository).findByMateriaPrimaAndSucursal(5, 2);
         verify(movimientoRepository).findByMateriaPrima(5);
     }
 

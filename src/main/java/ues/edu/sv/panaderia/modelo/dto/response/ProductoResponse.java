@@ -41,11 +41,8 @@ public class ProductoResponse {
     /** Interruptor manual de la tienda en linea. */
     private Boolean disponibleTienda;
 
-    /** Existencia en la sucursal consultada (la tienda en linea por defecto) o la suma de todas. */
+    /** Existencia del producto. */
     private Integer disponible;
-
-    /** Sucursal a la que corresponde `disponible`; null cuando es la suma de todas. */
-    private Integer sucursalId;
 
     private Integer stockMinimo;
 

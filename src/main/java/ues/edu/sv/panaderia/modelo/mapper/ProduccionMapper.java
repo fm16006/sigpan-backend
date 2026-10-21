@@ -42,8 +42,6 @@ public class ProduccionMapper {
                 )
                 .formulaId(produccion.getFormula().getId())
                 .formula(produccion.getFormula().getNombre())
-                .sucursalId(produccion.getSucursal() == null ? null : produccion.getSucursal().getId())
-                .sucursal(produccion.getSucursal() == null ? null : produccion.getSucursal().getNombre())
                 .cantidad(produccion.getCantidad())
                 .estado(produccion.getEstado())
                 .fecha(produccion.getFecha())

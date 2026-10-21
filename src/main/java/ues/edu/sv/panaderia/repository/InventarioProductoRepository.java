@@ -1,8 +1,6 @@
 package ues.edu.sv.panaderia.repository;
 
-import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
-import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -15,14 +13,6 @@ public interface InventarioProductoRepository
         extends JpaRepository<InventarioProducto, Integer> {
 
     Optional<InventarioProducto> findByProductoIdAndSucursalId(Integer productoId, Integer sucursalId);
-
-    /** Con bloqueo pesimista de escritura: lo usan los traslados para validar y mover sin carreras. */
-    @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("SELECT i FROM InventarioProducto i WHERE i.producto.id = :productoId AND i.sucursal.id = :sucursalId")
-    Optional<InventarioProducto> bloquearPorProductoYSucursal(
-            @Param("productoId") Integer productoId, @Param("sucursalId") Integer sucursalId);
-
-    List<InventarioProducto> findByProductoIdOrderBySucursalIdAsc(Integer productoId);
 
     List<InventarioProducto> findBySucursalId(Integer sucursalId);
 

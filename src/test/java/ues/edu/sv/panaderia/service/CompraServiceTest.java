@@ -79,7 +79,6 @@ class CompraServiceTest {
     private LogService logService;
 
     private static final Sucursal PRINCIPAL = Sucursal.builder().id(1).nombre("Principal").codigo("PRI").build();
-    private static final Sucursal NORTE = Sucursal.builder().id(2).nombre("Norte").codigo("NOR").build();
 
     private CompraService service;
     private Proveedor molinos;
@@ -100,9 +99,7 @@ class CompraServiceTest {
         gaseosa = Producto.builder().id(8).nombre("Gaseosa").unidadVenta("botella")
                 .tipo(TipoProducto.REVENTA).build();
 
-        lenient().when(inventarioSucursalService.sucursalDe(null, null)).thenReturn(PRINCIPAL);
-        lenient().when(inventarioSucursalService.sucursalDe(null, 12)).thenReturn(NORTE);
-        lenient().when(inventarioSucursalService.sucursalDe(1, 12)).thenReturn(PRINCIPAL);
+        lenient().when(inventarioSucursalService.principal()).thenReturn(PRINCIPAL);
         lenient().when(proveedorRepository.findById(4)).thenReturn(Optional.of(molinos));
         lenient().when(compraRepository.saveAndFlush(any())).thenAnswer(i -> {
             Compra c = i.getArgument(0);
@@ -128,11 +125,11 @@ class CompraServiceTest {
 
     private void inventarios() {
         when(materiaPrimaRepository.findById(5)).thenReturn(Optional.of(harina));
-        when(inventarioSucursalService.materiaEn(harina, NORTE))
-                .thenReturn(InventarioMateriaPrima.builder().id(50).materiaPrima(harina).sucursal(NORTE).build());
+        when(inventarioSucursalService.materiaEn(harina))
+                .thenReturn(InventarioMateriaPrima.builder().id(50).materiaPrima(harina).sucursal(PRINCIPAL).build());
         when(productoRepository.findById(8)).thenReturn(Optional.of(gaseosa));
-        when(inventarioSucursalService.productoEn(gaseosa, NORTE))
-                .thenReturn(InventarioProducto.builder().id(80).producto(gaseosa).sucursal(NORTE).build());
+        when(inventarioSucursalService.productoEn(gaseosa))
+                .thenReturn(InventarioProducto.builder().id(80).producto(gaseosa).sucursal(PRINCIPAL).build());
     }
 
     @Test
@@ -141,7 +138,7 @@ class CompraServiceTest {
         inventarios();
 
         CompraResponse respuesta = service.registrar(solicitud(
-                lineaInsumo("10", "1.2500"), lineaProducto("24", "0.4000")), 12);
+                lineaInsumo("10", "1.2500"), lineaProducto("24", "0.4000")));
 
         ArgumentCaptor<MovimientoInventarioRequest> insumo = ArgumentCaptor.forClass(MovimientoInventarioRequest.class);
         verify(movimientoInventarioService).crear(insumo.capture());
@@ -159,26 +156,7 @@ class CompraServiceTest {
         assertEquals(0, new BigDecimal("22.10").compareTo(respuesta.getTotal()));
         assertEquals(2, respuesta.getLineas().size());
         assertEquals("F-0001", respuesta.getNumeroDocumento());
-        // sin sucursalId en la solicitud, la compra entra a la sucursal del usuario que la registra
-        assertEquals(2, respuesta.getSucursalId());
         verify(logService).guardar(any(String.class), any(String.class), any(String.class));
-    }
-
-    @Test
-    @DisplayName("La sucursal indicada en la solicitud manda sobre la del usuario y recibe la mercaderia")
-    void sucursalDeLaSolicitud() throws Exception {
-        when(materiaPrimaRepository.findById(5)).thenReturn(Optional.of(harina));
-        when(inventarioSucursalService.materiaEn(harina, PRINCIPAL))
-                .thenReturn(InventarioMateriaPrima.builder().id(51).materiaPrima(harina).sucursal(PRINCIPAL).build());
-        CompraRequest request = solicitud(lineaInsumo("10", "1.2500"));
-        request.setSucursalId(1);
-
-        CompraResponse respuesta = service.registrar(request, 12);
-
-        ArgumentCaptor<MovimientoInventarioRequest> insumo = ArgumentCaptor.forClass(MovimientoInventarioRequest.class);
-        verify(movimientoInventarioService).crear(insumo.capture());
-        assertEquals(51, insumo.getValue().getInventarioId());
-        assertEquals(1, respuesta.getSucursalId());
     }
 
     @Test
