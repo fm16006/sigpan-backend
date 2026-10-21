@@ -24,7 +24,6 @@ public interface MovimientoProductoRepository
             Integer inventarioId
     );
 
-
     @Query("""
     SELECT m
     FROM MovimientoProducto m
@@ -36,17 +35,7 @@ public interface MovimientoProductoRepository
             Pageable pageable
     );
 
-    List<MovimientoProducto> findBySucursalId(Integer sucursalId);
-
-    List<MovimientoProducto> findByTipoAndSucursalId(String tipo, Integer sucursalId);
-
-    @Query("SELECT m FROM MovimientoProducto m WHERE m.inventario.producto.id = :productoId AND m.sucursal.id = :sucursalId")
-    List<MovimientoProducto> findByProductoAndSucursal(
-            @Param("productoId") Integer productoId,
-            @Param("sucursalId") Integer sucursalId
-    );
-
-    /** Ultimo movimiento del producto en cualquier sucursal: da el costo vigente del negocio. */
+    /** Ultimo movimiento del producto da el costo vigente. */
     @Query("""
     SELECT m
     FROM MovimientoProducto m

@@ -36,7 +36,6 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.Optional;
 
 @Service
 @RequiredArgsConstructor
@@ -143,16 +142,7 @@ public class MovimientoInventarioService {
     @Transactional(readOnly = true)
     public List<MovimientoInventarioResponse> listar() {
 
-        return listar(null);
-    }
-
-    /** Movimientos de materia prima de una sucursal; con {@code sucursalId} null, los de todas. */
-    @Transactional(readOnly = true)
-    public List<MovimientoInventarioResponse> listar(Integer sucursalId) {
-
-        return (sucursalId == null
-                ? movimientoRepository.findAll()
-                : movimientoRepository.findBySucursalId(inventarioSucursalService.validarSucursal(sucursalId)))
+        return movimientoRepository.findAll()
                 .stream()
                 .map(mapper::toResponse)
                 .toList();
@@ -176,20 +166,7 @@ public class MovimientoInventarioService {
             Integer materiaPrimaId
     ) {
 
-        return listarPorMateriaPrima(materiaPrimaId, null);
-    }
-
-    /** Kardex de una materia prima en una sucursal; con {@code sucursalId} null, el de todas. */
-    @Transactional(readOnly = true)
-    public List<MovimientoInventarioResponse> listarPorMateriaPrima(
-            Integer materiaPrimaId,
-            Integer sucursalId
-    ) {
-
-        return (sucursalId == null
-                ? movimientoRepository.findByMateriaPrima(materiaPrimaId)
-                : movimientoRepository.findByMateriaPrimaAndSucursal(
-                        materiaPrimaId, inventarioSucursalService.validarSucursal(sucursalId)))
+        return movimientoRepository.findByMateriaPrima(materiaPrimaId)
                 .stream()
                 .map(mapper::toResponse)
                 .toList();
@@ -200,19 +177,7 @@ public class MovimientoInventarioService {
             String tipo
     ) {
 
-        return listarPorTipo(tipo, null);
-    }
-
-    @Transactional(readOnly = true)
-    public List<MovimientoInventarioResponse> listarPorTipo(
-            String tipo,
-            Integer sucursalId
-    ) {
-
-        return (sucursalId == null
-                ? movimientoRepository.findByTipo(tipo)
-                : movimientoRepository.findByTipoAndSucursalId(
-                        tipo, inventarioSucursalService.validarSucursal(sucursalId)))
+        return movimientoRepository.findByTipo(tipo)
                 .stream()
                 .map(mapper::toResponse)
                 .toList();
@@ -295,16 +260,7 @@ public class MovimientoInventarioService {
     @Transactional(readOnly = true)
     public List<MovimientoProductoResponse> listarProductos() {
 
-        return listarProductos(null);
-    }
-
-    /** Movimientos de producto de una sucursal; con {@code sucursalId} null, los de todas. */
-    @Transactional(readOnly = true)
-    public List<MovimientoProductoResponse> listarProductos(Integer sucursalId) {
-
-        return (sucursalId == null
-                ? movimientoProductoRepository.findAll()
-                : movimientoProductoRepository.findBySucursalId(inventarioSucursalService.validarSucursal(sucursalId)))
+        return movimientoProductoRepository.findAll()
                 .stream()
                 .map(mapper::toResponse)
                 .toList();
@@ -316,20 +272,7 @@ public class MovimientoInventarioService {
             Integer productoId
     ) {
 
-        return buscarPorIdProducto(productoId, null);
-    }
-
-    /** Kardex de un producto en una sucursal; con {@code sucursalId} null, el de todas. */
-    @Transactional(readOnly = true)
-    public List<MovimientoProductoResponse> buscarPorIdProducto(
-            Integer productoId,
-            Integer sucursalId
-    ) {
-
-        return (sucursalId == null
-                ? movimientoProductoRepository.findByIdProducto(productoId)
-                : movimientoProductoRepository.findByProductoAndSucursal(
-                        productoId, inventarioSucursalService.validarSucursal(sucursalId)))
+        return movimientoProductoRepository.findByIdProducto(productoId)
                 .stream()
                 .map(mapper::toResponse)
                 .toList();
@@ -340,19 +283,7 @@ public class MovimientoInventarioService {
             String tipo
     ) {
 
-        return listarPorTipoProducto(tipo, null);
-    }
-
-    @Transactional(readOnly = true)
-    public List<MovimientoProductoResponse> listarPorTipoProducto(
-            String tipo,
-            Integer sucursalId
-    ) {
-
-        return (sucursalId == null
-                ? movimientoProductoRepository.findByTipo(tipo)
-                : movimientoProductoRepository.findByTipoAndSucursalId(
-                        tipo, inventarioSucursalService.validarSucursal(sucursalId)))
+        return movimientoProductoRepository.findByTipo(tipo)
                 .stream()
                 .map(mapper::toResponse)
                 .toList();
@@ -381,25 +312,10 @@ public class MovimientoInventarioService {
                 .orElse(BigDecimal.ZERO);
     }
 
-    /**
-     * Costo promedio vigente de un producto en una sucursal; si esa sucursal aun no tiene movimientos
-     * (o {@code sucursalId} es null) se usa el ultimo costo registrado en cualquier sucursal.
-     */
+    /** Costo promedio vigente de un producto: el del ultimo movimiento (cero si aun no tiene). */
     @Transactional(readOnly = true)
-    public BigDecimal costoVigenteProductoEn(Integer productoId, Integer sucursalId) {
+    public BigDecimal costoVigenteDelProducto(Integer productoId) {
 
-        if (sucursalId != null) {
-            Optional<InventarioProducto> inventario =
-                    inventarioProductoRepository.findByProductoIdAndSucursalId(productoId, sucursalId);
-            if (inventario.isPresent() && inventario.get().getId() != null) {
-                Optional<MovimientoProducto> ultimo = movimientoProductoRepository
-                        .findLastMovimientoByInventarioId(inventario.get().getId(), PageRequest.of(0, 1))
-                        .stream().findFirst();
-                if (ultimo.isPresent()) {
-                    return ultimo.get().getCostoFinal();
-                }
-            }
-        }
         return movimientoProductoRepository
                 .findLastMovimientoByProductoId(productoId, PageRequest.of(0, 1))
                 .stream()
@@ -420,8 +336,8 @@ public class MovimientoInventarioService {
     }
 
     /**
-     * El inventario del movimiento: el indicado por id o, si se indica la materia prima, el de la sucursal
-     * pedida (por defecto la principal), que se abre en cero si todavia no existe.
+     * El inventario del movimiento: el indicado por id o, si se indica el articulo, su inventario
+     * (se abre en cero si todavia no existe).
      */
     private InventarioMateriaPrima inventarioDeMateria(MovimientoInventarioRequest request) {
 
@@ -431,8 +347,7 @@ public class MovimientoInventarioService {
         }
         MateriaPrima materia = materiaPrimaRepository.findById(request.getMateriaPrimaId())
                 .orElseThrow(() -> new RecursoNoEncontradoException("La materia prima no existe"));
-        return inventarioSucursalService.materiaEn(materia,
-                inventarioSucursalService.sucursalDe(request.getSucursalId(), null));
+        return inventarioSucursalService.materiaEn(materia);
     }
 
     private InventarioProducto inventarioDeProducto(MovimientoProductoRequest request) {
@@ -443,8 +358,7 @@ public class MovimientoInventarioService {
         }
         Producto producto = productoRepository.findById(request.getProductoId())
                 .orElseThrow(() -> new RecursoNoEncontradoException("El producto no existe"));
-        return inventarioSucursalService.productoEn(producto,
-                inventarioSucursalService.sucursalDe(request.getSucursalId(), null));
+        return inventarioSucursalService.productoEn(producto);
     }
 
     private void validar(boolean hayInventario, String tipo, BigDecimal cantidad, BigDecimal costo) {

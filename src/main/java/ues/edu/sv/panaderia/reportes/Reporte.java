@@ -13,7 +13,7 @@ public interface Reporte {
     /** Codigo del reporte (RG-01...). Es fijo: no consulta la base. */
     String codigo();
 
-    /** Contrato vigente. Puede consultar la base (p. ej. las sucursales como opciones de un parametro). */
+    /** Contrato vigente. Puede consultar la base (p. ej. los insumos como opciones de un parametro). */
     DefinicionReporte definicion();
 
     /** La unica consulta del reporte. Recibe los parametros ya validados. */

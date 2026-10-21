@@ -8,7 +8,6 @@ import ues.edu.sv.panaderia.excepcion.SolicitudInvalidaException;
 import ues.edu.sv.panaderia.modelo.dto.response.ExplosionMaterialesResponse;
 import ues.edu.sv.panaderia.modelo.dto.response.ExplosionMaterialesResponse.InsumoExplosion;
 import ues.edu.sv.panaderia.modelo.entity.Formula;
-import ues.edu.sv.panaderia.modelo.entity.FormulaDetalle;
 import ues.edu.sv.panaderia.modelo.entity.MateriaPrima;
 import ues.edu.sv.panaderia.repository.FormulaRepository;
 
@@ -36,23 +35,12 @@ public class ExplosionMaterialesService {
     private final FormulaRepository formulaRepository;
     private final InventarioSucursalService inventarioSucursalService;
 
-    /** Explosion con la existencia de la sucursal que atiende la tienda en linea (la principal). */
-    @Transactional(readOnly = true)
-    public ExplosionMaterialesResponse explosionar(Integer productoId, BigDecimal cantidadAProducir) {
-
-        return explosionar(productoId, cantidadAProducir, inventarioSucursalService.sucursalEnLinea().getId());
-    }
-
     /**
-     * Explosion para la consulta: la cantidad a producir se convierte en factor sobre la formula y la
-     * "existencia" de cada insumo es la de la sucursal donde se va a producir.
+     * Explosion para la consulta: la cantidad a producir se convierte en factor sobre la formula y se
+     * compara cada insumo contra su existencia.
      */
     @Transactional(readOnly = true)
-    public ExplosionMaterialesResponse explosionar(
-            Integer productoId,
-            BigDecimal cantidadAProducir,
-            Integer sucursalId
-    ) {
+    public ExplosionMaterialesResponse explosionar(Integer productoId, BigDecimal cantidadAProducir) {
 
         if (cantidadAProducir == null || cantidadAProducir.signum() <= 0) {
             throw new SolicitudInvalidaException("La cantidad a producir debe ser mayor que cero");
@@ -73,7 +61,7 @@ public class ExplosionMaterialesService {
 
         // factor = cantidadAProducir / rendimiento del lote
         List<InsumoExplosion> insumos = calcular(formula, cantidadAProducir, formula.getCantidadProduccion()).stream()
-                .map(insumo -> insumoConExistencia(insumo, sucursalId))
+                .map(this::insumoConExistencia)
                 .toList();
 
         return ExplosionMaterialesResponse.builder()
@@ -83,7 +71,6 @@ public class ExplosionMaterialesService {
                 .cantidadAProducir(cantidadAProducir)
                 .cantidadProduccion(formula.getCantidadProduccion())
                 .porcentajeMerma(porcentajeMermaDe(formula))
-                .sucursalId(sucursalId)
                 .insumos(insumos)
                 .alcanza(insumos.stream().allMatch(InsumoExplosion::isSuficiente))
                 .build();
@@ -115,10 +102,10 @@ public class ExplosionMaterialesService {
                 .toList();
     }
 
-    private InsumoExplosion insumoConExistencia(InsumoRequerido requerido, Integer sucursalId) {
+    private InsumoExplosion insumoConExistencia(InsumoRequerido requerido) {
 
         MateriaPrima materia = requerido.materiaPrima();
-        BigDecimal existencia = inventarioSucursalService.existenciaMateria(materia.getId(), sucursalId);
+        BigDecimal existencia = inventarioSucursalService.existenciaMateria(materia.getId());
 
         return InsumoExplosion.builder()
                 .materiaPrimaId(materia.getId())

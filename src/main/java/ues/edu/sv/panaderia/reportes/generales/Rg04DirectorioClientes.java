@@ -101,7 +101,7 @@ public class Rg04DirectorioClientes implements Reporte {
     public DatosReporte consultar(ParametrosReporte parametros) {
 
         // Mismo "venta neta en linea" que el resto de los reportes: pedidos ENTREGADO (DD-07).
-        ConsultaBase pedidos = base.ventasNetas(new FiltroVentas(DESDE_SIEMPRE, HASTA_SIEMPRE, null,
+        ConsultaBase pedidos = base.ventasNetas(new FiltroVentas(DESDE_SIEMPRE, HASTA_SIEMPRE,
                 ConsultasVentasBase.TIPO_EN_LINEA));
         pedidos.parametros().addValue("ahora", OffsetDateTime.now(reloj));
 

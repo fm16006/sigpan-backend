@@ -5,14 +5,11 @@ import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Component;
 import ues.edu.sv.panaderia.config.Roles;
-import ues.edu.sv.panaderia.modelo.entity.Sucursal;
-import ues.edu.sv.panaderia.repository.SucursalRepository;
 import ues.edu.sv.panaderia.reportes.Reporte;
 import ues.edu.sv.panaderia.reportes.modelo.CategoriaReporte;
 import ues.edu.sv.panaderia.reportes.modelo.ColumnaReporte;
 import ues.edu.sv.panaderia.reportes.modelo.DatosReporte;
 import ues.edu.sv.panaderia.reportes.modelo.DefinicionReporte;
-import ues.edu.sv.panaderia.reportes.modelo.OpcionParametro;
 import ues.edu.sv.panaderia.reportes.modelo.ParametroReporte;
 import ues.edu.sv.panaderia.reportes.modelo.ParametrosReporte;
 import ues.edu.sv.panaderia.reportes.modelo.TipoColumna;
@@ -83,7 +80,6 @@ public class Rs02RotacionInventarioMermas implements Reporte {
     private static final String EN_EL_PERIODO = "m.fecha >= :desde AND m.fecha < :hastaExclusivo";
 
     private final NamedParameterJdbcTemplate jdbc;
-    private final SucursalRepository sucursalRepository;
     private final Clock reloj;
 
     private record Item(String clase, String nombre, String unidad, BigDecimal inicial, BigDecimal fin,
@@ -107,11 +103,6 @@ public class Rs02RotacionInventarioMermas implements Reporte {
     public DefinicionReporte definicion() {
 
         LocalDate hoy = LocalDate.now(reloj);
-        List<OpcionParametro> sucursales = sucursalRepository.findAll().stream()
-                .sorted(Comparator.comparing(Sucursal::getNombre, String.CASE_INSENSITIVE_ORDER))
-                .map(s -> new OpcionParametro(String.valueOf(s.getId()), s.getNombre()))
-                .toList();
-
         return new DefinicionReporte(
                 CODIGO,
                 "Resumen de rotación de inventario y mermas",
@@ -121,7 +112,6 @@ public class Rs02RotacionInventarioMermas implements Reporte {
                 List.of(
                         ParametroReporte.rangoFechas("desde", "hasta", "Período",
                                 hoy.minusDays(29).toString(), hoy.toString()),
-                        ParametroReporte.lista("sucursalId", "Sucursal", false, null, sucursales).sinFiltro("Todas"),
                         ParametroReporte.entero("diasBajaRotacion", "Baja rotación desde (días de inventario)", true,
                                 String.valueOf(DIAS_BAJA_ROTACION_POR_DEFECTO), 1, 3650)
                                 .conAyuda("Se marca como baja rotación lo que no se consumió o tiene más días de "
@@ -143,21 +133,14 @@ public class Rs02RotacionInventarioMermas implements Reporte {
         MapSqlParameterSource sql = new MapSqlParameterSource()
                 .addValue("desde", desde.atStartOfDay())
                 .addValue("hastaExclusivo", hasta.plusDays(1).atStartOfDay());
-        String filtroSucursal = "";
-        if (parametros.texto("sucursalId").isPresent()) {
-            filtroSucursal = " WHERE i.sucursal_id = :sucursalId";
-            sql.addValue("sucursalId", Integer.valueOf(parametros.texto("sucursalId").get()));
-        }
 
         List<Item> items = jdbc.query("""
                 WITH inv AS (
                     SELECT 'INSUMO' AS clase, i.id AS inventario_id, i.materia_prima_id AS item_id, i.cantidad
                     FROM inventario_materia_prima i
-                    {{FILTRO}}
                     UNION ALL
                     SELECT 'PRODUCTO', i.id, i.producto_id, i.cantidad
                     FROM inventario_producto i
-                    {{FILTRO}}
                 ),
                 mov AS (
                     SELECT 'INSUMO' AS clase, m.inventario_id, m.tipo, m.cantidad, m.fecha,
@@ -213,7 +196,6 @@ public class Rs02RotacionInventarioMermas implements Reporte {
                 LEFT JOIN productos pr ON a.clase = 'PRODUCTO' AND pr.id = a.item_id
                 GROUP BY a.clase, a.item_id, mp.nombre, mp.unidad_medida, pr.nombre, pr.unidad_venta
                 """
-                .replace("{{FILTRO}}", filtroSucursal)
                 .replace("{{PERIODO}}", EN_EL_PERIODO)
                 .replace("{{PRODUCCION}}", SALIDAS_DE_PRODUCCION)
                 .replace("{{VENTA}}", SALIDAS_DE_VENTA), sql,

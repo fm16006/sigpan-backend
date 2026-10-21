@@ -40,16 +40,8 @@ public class CostoFormulaService {
         return calcular(formula);
     }
 
+    /** Costo de la formula con el costo vigente (ultimo costo promedio) de cada insumo. */
     public CostoUnitarioResponse calcular(Formula formula) {
-
-        return calcular(formula, null);
-    }
-
-    /**
-     * Costo de la formula con el costo vigente de cada insumo en la sucursal indicada; si el insumo
-     * aun no tiene movimientos ahi (o {@code sucursalId} es null) se usa su ultimo costo en cualquier sucursal.
-     */
-    public CostoUnitarioResponse calcular(Formula formula, Integer sucursalId) {
 
         if (formula.getCantidadProduccion() == null || formula.getCantidadProduccion().signum() <= 0) {
             throw new SolicitudInvalidaException(
@@ -62,7 +54,7 @@ public class CostoFormulaService {
         for (FormulaDetalle detalle : formula.getDetalles()) {
 
             MateriaPrima materia = detalle.getMateriaPrima();
-            BigDecimal costoVigente = costoVigente(materia, sucursalId);
+            BigDecimal costoVigente = costoVigente(materia);
             BigDecimal subtotal = detalle.getCantidad().multiply(costoVigente);
             costoTotal = costoTotal.add(subtotal);
 
@@ -87,17 +79,7 @@ public class CostoFormulaService {
                 .build();
     }
 
-    private BigDecimal costoVigente(MateriaPrima materia, Integer sucursalId) {
-
-        if (sucursalId != null) {
-            var enSucursal = movimientoInventarioRepository
-                    .findLastMovimientoByMateriaPrimaIdAndSucursalId(materia.getId(), sucursalId, PageRequest.of(0, 1))
-                    .stream()
-                    .findFirst();
-            if (enSucursal.isPresent()) {
-                return enSucursal.get().getCostoFinal();
-            }
-        }
+    private BigDecimal costoVigente(MateriaPrima materia) {
 
         return movimientoInventarioRepository
                 .findLastMovimientoByMateriaPrimaId(materia.getId(), PageRequest.of(0, 1))

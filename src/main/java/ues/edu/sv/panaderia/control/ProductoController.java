@@ -19,7 +19,6 @@ import ues.edu.sv.panaderia.excepcion.AccesoDenegadoException;
 import ues.edu.sv.panaderia.modelo.dto.request.CanalesProductoRequest;
 import ues.edu.sv.panaderia.modelo.dto.request.ProductoRequest;
 import ues.edu.sv.panaderia.modelo.dto.response.ProductoResponse;
-import ues.edu.sv.panaderia.service.InventarioSucursalService;
 import ues.edu.sv.panaderia.service.ProductoService;
 
 import java.util.List;
@@ -39,7 +38,6 @@ public class ProductoController {
             "ROLE_" + Roles.CAJERO, "ROLE_" + Roles.DESPACHADOR);
 
     private final ProductoService productoService;
-    private final InventarioSucursalService inventarioSucursalService;
 
     @Operation(
             summary = "Crear producto",
@@ -71,7 +69,7 @@ public class ProductoController {
 
     @Operation(
             summary = "Listar productos",
-            description = "Obtiene todos los productos registrados; con ?tipo=ELABORADO o REVENTA filtra por tipo. La existencia (disponible/agotado) es la de la tienda en línea; ?sucursalId=N usa otra sucursal y ?todas=true la suma de todas."
+            description = "Obtiene todos los productos registrados; con ?tipo=ELABORADO o REVENTA filtra por tipo."
     )
     @ApiResponse(
             responseCode = "200",
@@ -79,19 +77,17 @@ public class ProductoController {
     )
     @GetMapping
     public ResponseEntity<List<ProductoResponse>> listar(
-            @RequestParam(required = false) TipoProducto tipo,
-            @RequestParam(required = false) Integer sucursalId,
-            @RequestParam(defaultValue = "false") boolean todas
+            @RequestParam(required = false) TipoProducto tipo
     ) {
 
         return ResponseEntity.ok(
-                productoService.listar(tipo, inventarioSucursalService.alcanceCatalogo(sucursalId, todas))
+                productoService.listar(tipo)
         );
     }
 
     @Operation(
             summary = "Buscar producto por ID",
-            description = "Obtiene un producto utilizando su identificador. La existencia (disponible/agotado) es la de la tienda en línea; ?sucursalId=N usa otra sucursal y ?todas=true la suma de todas."
+            description = "Obtiene un producto utilizando su identificador."
     )
     @ApiResponses({
             @ApiResponse(
@@ -105,19 +101,17 @@ public class ProductoController {
     })
     @GetMapping("/{id}")
     public ResponseEntity<ProductoResponse> buscarPorId(
-            @PathVariable Integer id,
-            @RequestParam(required = false) Integer sucursalId,
-            @RequestParam(defaultValue = "false") boolean todas
+            @PathVariable Integer id
     ) {
 
         return ResponseEntity.ok(
-                productoService.buscarPorId(id, inventarioSucursalService.alcanceCatalogo(sucursalId, todas))
+                productoService.buscarPorId(id)
         );
     }
 
     @Operation(
             summary = "Listar productos por categoría",
-            description = "Obtiene todos los productos pertenecientes a una categoría. La existencia (disponible/agotado) es la de la tienda en línea; ?sucursalId=N usa otra sucursal y ?todas=true la suma de todas."
+            description = "Obtiene todos los productos pertenecientes a una categoría."
     )
     @ApiResponses({
             @ApiResponse(
@@ -131,13 +125,11 @@ public class ProductoController {
     })
     @GetMapping("/categoria/{categoriaId}")
     public ResponseEntity<List<ProductoResponse>> listarPorCategoria(
-            @PathVariable Integer categoriaId,
-            @RequestParam(required = false) Integer sucursalId,
-            @RequestParam(defaultValue = "false") boolean todas
+            @PathVariable Integer categoriaId
     ) {
 
         return ResponseEntity.ok(
-                productoService.listarPorCategoria(categoriaId, inventarioSucursalService.alcanceCatalogo(sucursalId, todas))
+                productoService.listarPorCategoria(categoriaId)
         );
     }
 
@@ -145,8 +137,7 @@ public class ProductoController {
             summary = "Listar productos activos",
             description = "Obtiene únicamente los productos activos. Por defecto es el catálogo público de la tienda en línea: "
                     + "no incluye los productos con la tienda deshabilitada. Con ?canal=POS devuelve los habilitados en el "
-                    + "punto de venta y exige sesión de personal. La existencia (disponible/agotado) es la de la tienda en línea; "
-                    + "?sucursalId=N usa otra sucursal y ?todas=true la suma de todas."
+                    + "punto de venta y exige sesión de personal."
     )
     @ApiResponses({
             @ApiResponse(
@@ -161,8 +152,6 @@ public class ProductoController {
     @GetMapping("/activos")
     public ResponseEntity<List<ProductoResponse>> listarActivos(
             @RequestParam(required = false) TipoProducto tipo,
-            @RequestParam(required = false) Integer sucursalId,
-            @RequestParam(defaultValue = "false") boolean todas,
             @RequestParam(defaultValue = "TIENDA") CanalVenta canal,
             Authentication autenticacion
     ) {
@@ -172,7 +161,7 @@ public class ProductoController {
         }
 
         return ResponseEntity.ok(
-                productoService.listarActivos(tipo, inventarioSucursalService.alcanceCatalogo(sucursalId, todas), canal)
+                productoService.listarActivos(tipo, canal)
         );
     }
 

@@ -37,8 +37,6 @@ class ExplosionMaterialesServiceTest {
     @Mock
     private InventarioSucursalService inventarioSucursalService;
 
-    private static final int SUCURSAL = 1;
-
     private ExplosionMaterialesService service;
 
     private Producto producto;
@@ -46,7 +44,7 @@ class ExplosionMaterialesServiceTest {
     @BeforeEach
     void preparar() {
         service = new ExplosionMaterialesService(formulaRepository, inventarioSucursalService);
-        lenient().when(inventarioSucursalService.existenciaMateria(anyInt(), eq(SUCURSAL)))
+        lenient().when(inventarioSucursalService.existenciaMateria(anyInt()))
                 .thenReturn(BigDecimal.ZERO);
         producto = Producto.builder().id(1).nombre("Pan frances").build();
     }
@@ -196,9 +194,8 @@ class ExplosionMaterialesServiceTest {
                 () -> explosionar(1, BigDecimal.ZERO));
     }
 
-    /** La existencia que se compara es la de la sucursal donde se produce. */
     private ExplosionMaterialesResponse explosionar(Integer productoId, BigDecimal cantidad) {
-        return service.explosionar(productoId, cantidad, SUCURSAL);
+        return service.explosionar(productoId, cantidad);
     }
 
     private Formula formula(int rendimiento, String merma, FormulaDetalle... detalles) {
@@ -214,7 +211,7 @@ class ExplosionMaterialesServiceTest {
 
     private FormulaDetalle insumo(Integer id, String nombre, String unidad, String cantidad, String existencia) {
         MateriaPrima materia = MateriaPrima.builder().id(id).nombre(nombre).unidadMedida(unidad).build();
-        lenient().when(inventarioSucursalService.existenciaMateria(id, SUCURSAL))
+        lenient().when(inventarioSucursalService.existenciaMateria(id))
                 .thenReturn(new BigDecimal(existencia));
         return FormulaDetalle.builder().materiaPrima(materia)
                 .cantidad(new BigDecimal(cantidad)).unidadMedida(unidad).build();

@@ -891,28 +891,13 @@ class ReportesSumarizadosIntegracionTest {
     }
 
     @Test
-    @DisplayName("RS-02: filtra por sucursal y el umbral de baja rotación se puede cambiar")
-    void rs02SucursalYUmbral() throws Exception {
+    @DisplayName("RS-02: el umbral de baja rotación se puede cambiar y no hay parámetro de sucursal")
+    void rs02Umbral() throws Exception {
         inventarioDeMarzo();
 
-        // Principal sola: la harina empieza en 100 y termina en 90 (sale el traslado).
-        JsonNode soloPrincipal = verJson(RS02 + "&sucursalId=" + principal.getId());
-        JsonNode harina = fila(soloPrincipal, "nombre", "Harina IT", "tipo", "Insumo");
-        assertDinero("100.00", harina.get("existenciaInicial"));
-        assertDinero("90.00", harina.get("existenciaFinal"));
-        assertDinero("0.46", harina.get("rotacion"));
-        assertDinero("66.93", harina.get("diasInventario"));        // 95 * 31 / 44
-        assertEquals(5, soloPrincipal.get("filas").size());
-
-        // Norte sola: solo recibió el traslado y no consumió nada.
-        JsonNode soloNorte = verJson(RS02 + "&sucursalId=" + norte.getId());
-        assertEquals(1, soloNorte.get("filas").size());
-        JsonNode harinaNorte = soloNorte.get("filas").get(0);
-        assertDinero("0.00", harinaNorte.get("existenciaInicial"));
-        assertDinero("10.00", harinaNorte.get("existenciaFinal"));
-        assertDinero("0.00", harinaNorte.get("consumo"));
-        assertDinero("0.00", harinaNorte.get("mermaBodega"));
-        assertEquals("Sí", harinaNorte.get("bajaRotacion").asText());
+        mvc.perform(get(RS02 + "&sucursalId=1").with(como(Roles.ADMINISTRADOR)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.sucursalId").value("Parámetro no reconocido."));
 
         // Con 100 días de umbral, la harina (70.45) y el pan (31.21) ya no son de baja rotación;
         // lo que no se consumió sigue marcado.
@@ -1098,11 +1083,8 @@ class ReportesSumarizadosIntegracionTest {
                 .andExpect(jsonPath("$[?(@.codigo=='RS-01')].categoria").value("SUMARIZADO"))
                 .andExpect(jsonPath("$[?(@.codigo=='RS-01')].parametros[0].tipo").value("RANGO_FECHAS"))
                 .andExpect(jsonPath("$[?(@.codigo=='RS-01')].columnas[6].clave").value("variacion"))
-                .andExpect(jsonPath("$[?(@.codigo=='RS-02')].parametros[1].clave").value("sucursalId"))
-                .andExpect(jsonPath("$[?(@.codigo=='RS-02')].parametros[1].textoSinFiltro").value("Todas"))
-                .andExpect(jsonPath("$[?(@.codigo=='RS-02')].parametros[1].opciones[?(@.etiqueta=='Norte')].valor")
-                        .value(String.valueOf(norte.getId())))
-                .andExpect(jsonPath("$[?(@.codigo=='RS-02')].parametros[2].tipo").value("ENTERO"))
+                .andExpect(jsonPath("$[?(@.codigo=='RS-02')].parametros[1].clave").value("diasBajaRotacion"))
+                .andExpect(jsonPath("$[?(@.codigo=='RS-02')].parametros[1].tipo").value("ENTERO"))
                 .andExpect(jsonPath("$[?(@.codigo=='RS-03')].parametros[1].clave").value("categoriaId"))
                 .andExpect(jsonPath("$[?(@.codigo=='RS-03')].parametros[1].opciones[?(@.etiqueta=='Dulces IT')]")
                         .isNotEmpty())

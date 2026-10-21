@@ -20,13 +20,13 @@ import ues.edu.sv.panaderia.control.ComboController;
 import ues.edu.sv.panaderia.control.CompraController;
 import ues.edu.sv.panaderia.control.EmpresaController;
 import ues.edu.sv.panaderia.control.FormulaController;
+import ues.edu.sv.panaderia.control.InventarioController;
 import ues.edu.sv.panaderia.control.MateriaPrimaController;
 import ues.edu.sv.panaderia.control.ProductoController;
 import ues.edu.sv.panaderia.control.ProveedorController;
 import ues.edu.sv.panaderia.control.ReporteController;
 import ues.edu.sv.panaderia.control.RolController;
 import ues.edu.sv.panaderia.control.SucursalController;
-import ues.edu.sv.panaderia.control.TrasladoController;
 import ues.edu.sv.panaderia.control.UsuarioController;
 import ues.edu.sv.panaderia.control.VentaController;
 import ues.edu.sv.panaderia.service.CategoriaService;
@@ -36,14 +36,14 @@ import ues.edu.sv.panaderia.service.CostoFormulaService;
 import ues.edu.sv.panaderia.service.EmpresaService;
 import ues.edu.sv.panaderia.service.ExplosionMaterialesService;
 import ues.edu.sv.panaderia.service.FormulaService;
-import ues.edu.sv.panaderia.service.InventarioSucursalService;
+import ues.edu.sv.panaderia.service.InventarioMateriaPrimaService;
+import ues.edu.sv.panaderia.service.InventarioProductoService;
 import ues.edu.sv.panaderia.service.MateriaPrimaService;
 import ues.edu.sv.panaderia.service.ProductoService;
 import ues.edu.sv.panaderia.service.ProveedorService;
 import ues.edu.sv.panaderia.service.RolService;
 import ues.edu.sv.panaderia.service.SesionService;
 import ues.edu.sv.panaderia.service.SucursalService;
-import ues.edu.sv.panaderia.service.TrasladoService;
 import ues.edu.sv.panaderia.service.UsuarioService;
 import ues.edu.sv.panaderia.service.VentaService;
 import ues.edu.sv.panaderia.reportes.ReporteService;
@@ -59,7 +59,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         ProductoController.class, UsuarioController.class, VentaController.class,
         FormulaController.class, MateriaPrimaController.class, RolController.class,
         EmpresaController.class, SucursalController.class,
-        CompraController.class, ProveedorController.class, TrasladoController.class,
+        CompraController.class, ProveedorController.class, InventarioController.class,
         CategoriaController.class, ComboController.class, ReporteController.class
 })
 @Import(SeguridadConfig.class)
@@ -113,10 +113,10 @@ class SeguridadConfigTest {
     private ProveedorService proveedorService;
 
     @MockitoBean
-    private TrasladoService trasladoService;
+    private InventarioMateriaPrimaService inventarioMateriaPrimaService;
 
     @MockitoBean
-    private InventarioSucursalService inventarioSucursalService;
+    private InventarioProductoService inventarioProductoService;
 
     @MockitoBean
     private CategoriaService categoriaService;
@@ -210,27 +210,25 @@ class SeguridadConfigTest {
             "ADMINISTRADOR,   GET,   /sucursales/mi-sucursal, 200",
             "CAJERO,          GET,   /sucursales,          403",
             "CAJERO,          GET,   /sucursales/1,        403",
-            "CAJERO,          GET,   /sucursales/1/cajas,  403",
-            "ADMINISTRADOR,   GET,   /sucursales,          200",
-            "ADMINISTRADOR,   GET,   /sucursales/1/cajas,  200",
-            "ADMINISTRADOR,   GET,   /sucursales/1/usuarios, 200",
-            "ADMINISTRADOR,   DELETE, /sucursales/1,       204",
             "CAJERO,          DELETE, /sucursales/1/cajas/1, 403",
-            "ADMINISTRADOR,   GET,   /traslados,           200",
-            "BODEGUERO,       GET,   /traslados,           200",
-            "BODEGUERO,       GET,   /traslados/1,         200",
-            "JEFE_PRODUCCION, GET,   /traslados,           200",
-            "JEFE_PRODUCCION, GET,   /traslados/1,         200",
-            "BODEGUERO,       POST,  /traslados,           422",
-            "ADMINISTRADOR,   POST,  /traslados,           422",
-            "JEFE_PRODUCCION, POST,  /traslados,           403",
-            "CAJERO,          GET,   /traslados,           403",
-            "CAJERO,          POST,  /traslados,           403",
-            "DESPACHADOR,     GET,   /traslados/1,         403",
-            "CLIENTE,         GET,   /traslados,           403",
+            "ADMINISTRADOR,   GET,   /sucursales,          404",
+            "ADMINISTRADOR,   POST,  /sucursales,          404",
+            "ADMINISTRADOR,   GET,   /sucursales/1,        404",
+            "ADMINISTRADOR,   PUT,   /sucursales/1,        404",
+            "ADMINISTRADOR,   DELETE, /sucursales/1,       404",
+            "ADMINISTRADOR,   GET,   /sucursales/1/cajas,  404",
+            "ADMINISTRADOR,   POST,  /sucursales/1/cajas,  404",
+            "ADMINISTRADOR,   GET,   /sucursales/1/usuarios, 404",
+            "ADMINISTRADOR,   GET,   /traslados,           404",
+            "ADMINISTRADOR,   POST,  /traslados,           404",
+            "ADMINISTRADOR,   GET,   /traslados/1,         404",
+            "BODEGUERO,       GET,   /traslados,           403",
+            "BODEGUERO,       POST,  /traslados,           403",
+            "JEFE_PRODUCCION, GET,   /traslados/1,         403",
             "ANONIMO,         GET,   /traslados,           401",
-            "ANONIMO,         POST,  /traslados,           401",
-            "ANONIMO,         GET,   /productos?sucursalId=2, 200",
+            "ADMINISTRADOR,   GET,   /inventarios/sucursales, 404",
+            "BODEGUERO,       GET,   /inventarios/sucursales, 404",
+            "BODEGUERO,       GET,   /inventarios/materia-prima, 200",
             "ANONIMO,         PATCH, /productos/1/canales, 401",
             "CLIENTE,         PATCH, /productos/1/canales, 403",
             "CAJERO,          PATCH, /productos/1/canales, 403",
@@ -251,7 +249,6 @@ class SeguridadConfigTest {
             "BODEGUERO,       GET,   /combos/pos,          403",
             "DESPACHADOR,     GET,   /combos/pos,          403",
             "CAJERO,          GET,   /combos/pos,          200",
-            "CAJERO,          GET,   /combos/pos?sucursalId=2, 200",
             "ADMINISTRADOR,   GET,   /combos/pos,          200",
             "ANONIMO,         GET,   /combos/activos,      200",
             "CAJERO,          POST,  /combos,              403",

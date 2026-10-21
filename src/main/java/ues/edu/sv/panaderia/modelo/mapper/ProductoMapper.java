@@ -70,20 +70,16 @@ public class ProductoMapper {
     /** Sin datos de existencia (alta de un producto, bitacora): disponible en cero. */
     public ProductoResponse toResponse(Producto producto) {
 
-        return toResponse(producto, BigDecimal.ZERO, null);
+        return toResponse(producto, BigDecimal.ZERO);
     }
 
     public ProductoResponse toResponse(Producto producto, InventarioProducto inventarioProducto) {
 
-        return toResponse(producto, inventarioProducto.getCantidad(),
-                inventarioProducto.getSucursal() == null ? null : inventarioProducto.getSucursal().getId());
+        return toResponse(producto, inventarioProducto.getCantidad());
     }
 
-    /**
-     * Respuesta con la existencia de una sucursal ({@code sucursalId}) o la suma de todas
-     * ({@code sucursalId} null); `disponible` y `agotado` salen de esa existencia.
-     */
-    public ProductoResponse toResponse(Producto producto, BigDecimal existencia, Integer sucursalId) {
+    /** Respuesta con la existencia del producto; `disponible` y `agotado` salen de ella. */
+    public ProductoResponse toResponse(Producto producto, BigDecimal existencia) {
 
         int disponible = existencia == null ? 0 : existencia.intValue();
 
@@ -99,7 +95,6 @@ public class ProductoMapper {
                 .disponiblePos(producto.getDisponiblePos())
                 .disponibleTienda(producto.getDisponibleTienda())
                 .disponible(disponible)
-                .sucursalId(sucursalId)
                 .agotado(disponible <= 0)
                 .stockMinimo(producto.getStockMinimo())
                 .codigo(producto.getCodigo())

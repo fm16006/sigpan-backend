@@ -28,10 +28,5 @@ public class UsuarioResponse {
     private String rol;
 
     private Boolean activo;
-
-    /** Nulo para los clientes. */
-    private Integer sucursalId;
-
-    private String sucursal;
 }
 

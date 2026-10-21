@@ -23,7 +23,7 @@ class ProductoMapperTest {
     void agotadoCuandoDisponibleEsCero() {
         Producto producto = producto();
 
-        ProductoResponse respuesta = mapper.toResponse(producto, BigDecimal.ZERO, 1);
+        ProductoResponse respuesta = mapper.toResponse(producto, BigDecimal.ZERO);
 
         assertEquals(0, respuesta.getDisponible());
         assertTrue(respuesta.getAgotado());
@@ -34,10 +34,9 @@ class ProductoMapperTest {
     void noAgotadoConExistencias() {
         Producto producto = producto();
 
-        ProductoResponse respuesta = mapper.toResponse(producto, new BigDecimal("5"), 1);
+        ProductoResponse respuesta = mapper.toResponse(producto, new BigDecimal("5"));
 
         assertEquals(5, respuesta.getDisponible());
-        assertEquals(1, respuesta.getSucursalId());
         assertFalse(respuesta.getAgotado());
     }
 
@@ -48,8 +47,7 @@ class ProductoMapperTest {
 
         ProductoResponse respuesta = mapper.toResponse(producto,
                 InventarioProducto.builder().cantidad(BigDecimal.ZERO)
-                        .sucursal(Sucursal.builder().id(2).nombre("Norte").build()).build());
-        assertEquals(2, respuesta.getSucursalId());
+                        .sucursal(Sucursal.builder().id(1).nombre("Principal").build()).build());
 
         assertTrue(respuesta.getAgotado());
     }
@@ -86,12 +84,12 @@ class ProductoMapperTest {
 
         Producto creado = mapper.toEntity(request, categoria);
         assertFalse(creado.getExentoIva());
-        assertFalse(mapper.toResponse(creado, BigDecimal.ONE, 1).getExentoIva());
+        assertFalse(mapper.toResponse(creado, BigDecimal.ONE).getExentoIva());
 
         request.setExentoIva(true);
         mapper.updateEntity(creado, request, categoria);
         assertTrue(creado.getExentoIva());
-        assertTrue(mapper.toResponse(creado, BigDecimal.ONE, 1).getExentoIva());
+        assertTrue(mapper.toResponse(creado, BigDecimal.ONE).getExentoIva());
 
         request.setExentoIva(null);
         mapper.updateEntity(creado, request, categoria);

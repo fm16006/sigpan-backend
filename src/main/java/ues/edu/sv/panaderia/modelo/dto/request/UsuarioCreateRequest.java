@@ -33,7 +33,4 @@ public class UsuarioCreateRequest {
     private String telefono;
 
     private Integer rolId;
-
-    /** Obligatoria para el personal (cualquier rol distinto de CLIENTE). */
-    private Integer sucursalId;
 }

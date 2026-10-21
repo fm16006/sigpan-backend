@@ -20,7 +20,6 @@ import ues.edu.sv.panaderia.modelo.dto.request.CanalesProductoRequest;
 import ues.edu.sv.panaderia.modelo.dto.request.ProductoRequest;
 import ues.edu.sv.panaderia.modelo.entity.Categoria;
 import ues.edu.sv.panaderia.modelo.entity.Producto;
-import ues.edu.sv.panaderia.modelo.entity.Sucursal;
 import ues.edu.sv.panaderia.modelo.mapper.ProductoMapper;
 import ues.edu.sv.panaderia.repository.CategoriaRepository;
 import ues.edu.sv.panaderia.repository.FormulaRepository;
@@ -69,7 +68,6 @@ class ProductoServiceTest {
     @Mock
     private MovimientoInventarioService movimientoInventarioService;
 
-    private static final Sucursal PRINCIPAL = Sucursal.builder().id(1).nombre("Principal").codigo("PRI").build();
 
     private ProductoService service;
     private Categoria categoria;
@@ -89,8 +87,7 @@ class ProductoServiceTest {
         );
         categoria = Categoria.builder().id(1).nombre("Pan").build();
         lenient().when(productoRepository.save(any())).thenAnswer(i -> i.getArgument(0));
-        lenient().when(inventarioSucursalService.sucursalEnLinea()).thenReturn(PRINCIPAL);
-        lenient().when(movimientoInventarioService.costoVigenteProductoEn(any(), any()))
+        lenient().when(movimientoInventarioService.costoVigenteDelProducto(any()))
                 .thenReturn(BigDecimal.ZERO);
     }
 
@@ -258,7 +255,7 @@ class ProductoServiceTest {
         Producto reventa = Producto.builder().id(8).nombre("Gaseosa").tipo(TipoProducto.REVENTA)
                 .categoria(categoria).precio(BigDecimal.ONE).build();
         when(productoRepository.findById(8)).thenReturn(Optional.of(reventa));
-        when(movimientoInventarioService.costoVigenteProductoEn(8, 1)).thenReturn(new BigDecimal("0.6250"));
+        when(movimientoInventarioService.costoVigenteDelProducto(8)).thenReturn(new BigDecimal("0.6250"));
 
         ProductoResponse respuesta = service.buscarPorId(8);
 
@@ -281,40 +278,20 @@ class ProductoServiceTest {
     }
 
     @Test
-    @DisplayName("El catalogo muestra por defecto la existencia de la sucursal de la tienda en linea")
-    void catalogoUsaLaSucursalEnLinea() {
+    @DisplayName("El catalogo muestra la existencia de cada producto")
+    void catalogoMuestraLaExistencia() {
         Producto pan = Producto.builder().id(1).nombre("Pan").categoria(categoria).precio(BigDecimal.ONE).build();
         Producto concha = Producto.builder().id(2).nombre("Concha").categoria(categoria).precio(BigDecimal.ONE).build();
         when(productoRepository.findAll()).thenReturn(java.util.List.of(pan, concha));
-        when(inventarioSucursalService.existenciasProductos(1))
+        when(inventarioSucursalService.existenciasProductos())
                 .thenReturn(java.util.Map.of(1, new BigDecimal("12")));
 
         var respuestas = service.listar();
 
         assertEquals(12, respuestas.get(0).getDisponible());
         assertEquals(false, respuestas.get(0).getAgotado());
-        assertEquals(1, respuestas.get(0).getSucursalId());
         assertEquals(0, respuestas.get(1).getDisponible());
         assertEquals(true, respuestas.get(1).getAgotado());
-    }
-
-    @Test
-    @DisplayName("Con sucursalId la disponibilidad es la de esa sucursal y con null la suma de todas")
-    void disponibilidadPorSucursalOTotal() {
-        Producto pan = Producto.builder().id(1).nombre("Pan").categoria(categoria).precio(BigDecimal.ONE).build();
-        when(productoRepository.findById(1)).thenReturn(Optional.of(pan));
-        when(inventarioSucursalService.existenciasProductos(2))
-                .thenReturn(java.util.Map.of(1, BigDecimal.ZERO));
-        when(inventarioSucursalService.existenciasProductos(null))
-                .thenReturn(java.util.Map.of(1, new BigDecimal("30")));
-
-        ProductoResponse enNorte = service.buscarPorId(1, 2);
-        ProductoResponse total = service.buscarPorId(1, null);
-
-        assertEquals(true, enNorte.getAgotado());
-        assertEquals(2, enNorte.getSucursalId());
-        assertEquals(30, total.getDisponible());
-        assertNull(total.getSucursalId());
     }
 
     @Test
@@ -493,11 +470,11 @@ class ProductoServiceTest {
         when(productoRepository.findByActivoTrue()).thenReturn(List.of(visible, soloPos));
 
         assertEquals(List.of("Pan"), service.listarActivos().stream().map(ProductoResponse::getNombre).toList());
-        assertEquals(List.of("Pan"), service.listarActivos(null, 1).stream().map(ProductoResponse::getNombre).toList());
+        assertEquals(List.of("Pan"), service.listarActivos(null).stream().map(ProductoResponse::getNombre).toList());
         assertEquals(List.of("Pan"),
-                service.listarActivos(null, 1, CanalVenta.TIENDA).stream().map(ProductoResponse::getNombre).toList());
+                service.listarActivos(null, CanalVenta.TIENDA).stream().map(ProductoResponse::getNombre).toList());
         assertEquals(List.of("Pan"),
-                service.listarActivos(null, 1, null).stream().map(ProductoResponse::getNombre).toList());
+                service.listarActivos(null, null).stream().map(ProductoResponse::getNombre).toList());
     }
 
     @Test
@@ -511,7 +488,7 @@ class ProductoServiceTest {
         when(productoRepository.findByActivoTrue()).thenReturn(List.of(ambos, soloTienda, soloPos));
 
         assertEquals(List.of("Pan", "Cuernito"),
-                service.listarActivos(null, 1, CanalVenta.POS).stream().map(ProductoResponse::getNombre).toList());
+                service.listarActivos(null, CanalVenta.POS).stream().map(ProductoResponse::getNombre).toList());
     }
 
     @Test
@@ -519,8 +496,8 @@ class ProductoServiceTest {
     void inactivoNoApareceEnNingunCanal() {
         when(productoRepository.findByActivoTrue()).thenReturn(List.of());
 
-        assertTrue(service.listarActivos(null, 1, CanalVenta.POS).isEmpty());
-        assertTrue(service.listarActivos(null, 1, CanalVenta.TIENDA).isEmpty());
+        assertTrue(service.listarActivos(null, CanalVenta.POS).isEmpty());
+        assertTrue(service.listarActivos(null, CanalVenta.TIENDA).isEmpty());
     }
 
     private ProductoRequest solicitud(String codigo) {

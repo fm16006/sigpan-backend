@@ -6,9 +6,7 @@ import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Component;
 import ues.edu.sv.panaderia.config.Roles;
 import ues.edu.sv.panaderia.modelo.entity.MateriaPrima;
-import ues.edu.sv.panaderia.modelo.entity.Sucursal;
 import ues.edu.sv.panaderia.repository.MateriaPrimaRepository;
-import ues.edu.sv.panaderia.repository.SucursalRepository;
 import ues.edu.sv.panaderia.reportes.Reporte;
 import ues.edu.sv.panaderia.reportes.modelo.CategoriaReporte;
 import ues.edu.sv.panaderia.reportes.modelo.ColumnaReporte;
@@ -38,7 +36,7 @@ import java.util.stream.Stream;
  * <p>El saldo sigue EXACTAMENTE la regla de la pantalla de kárdex del insumo (ficha del insumo, pestaña
  * Movimientos): orden por fecha e id, entrada suma y salida resta, y el saldo se ancla a la existencia actual
  * ({@code existencia - suma de todos los movimientos} es el punto de partida), de modo que cuadra aunque falten
- * movimientos antiguos. Con una sucursal elegida todo se limita a ella; sin sucursal es el total del negocio.
+ * movimientos antiguos.
  * La primera fila es el saldo inicial: la existencia justo antes del comienzo del rango.</p>
  *
  * <p>Costo unitario: el de la entrada, o el costo promedio vigente en una salida (lo que guarda el movimiento,
@@ -54,7 +52,6 @@ public class Rd01KardexDetallado implements Reporte {
 
     private static final List<ColumnaReporte> COLUMNAS = List.of(
             ColumnaReporte.de("fecha", "Fecha y hora", TipoColumna.FECHA_HORA, 7),
-            ColumnaReporte.de("sucursal", "Sucursal", TipoColumna.TEXTO, 4),
             ColumnaReporte.de("tipo", "Tipo", TipoColumna.TEXTO, 4),
             ColumnaReporte.de("origen", "Documento / origen", TipoColumna.TEXTO, 7),
             ColumnaReporte.de("entrada", "Entrada", TipoColumna.CANTIDAD, 4),
@@ -65,28 +62,25 @@ public class Rd01KardexDetallado implements Reporte {
             ColumnaReporte.de("valor", "Valor del movimiento", TipoColumna.MONEDA, 5),
             ColumnaReporte.de("usuario", "Usuario", TipoColumna.TEXTO, 4));
 
-    /** Movimientos del insumo (y de la sucursal, si se pidió) con su delta; la existencia actual ancla el saldo. */
+    /** Movimientos del insumo con su delta; la existencia actual ancla el saldo. */
     private static final String BASE = """
             WITH mov AS (
                 SELECT m.id, m.fecha, m.tipo, m.cantidad, m.motivo, m.documento, m.costo_inicial, m.costo_final,
-                       m.sucursal_id, m.usuario_id,
+                       m.usuario_id,
                        CASE WHEN m.tipo = 'ENTRADA' THEN m.cantidad ELSE -m.cantidad END AS delta
                 FROM movimientos_inventario m
                 JOIN inventario_materia_prima i ON i.id = m.inventario_id
                 WHERE i.materia_prima_id = :materiaPrimaId
-                  AND (CAST(:sucursalId AS INTEGER) IS NULL OR m.sucursal_id = :sucursalId)
             ),
             existencia AS (
                 SELECT COALESCE(SUM(i.cantidad), 0) AS cantidad
                 FROM inventario_materia_prima i
                 WHERE i.materia_prima_id = :materiaPrimaId
-                  AND (CAST(:sucursalId AS INTEGER) IS NULL OR i.sucursal_id = :sucursalId)
             )
             """;
 
     private final NamedParameterJdbcTemplate jdbc;
     private final MateriaPrimaRepository materiaPrimaRepository;
-    private final SucursalRepository sucursalRepository;
     private final Clock reloj;
 
     @Override
@@ -104,11 +98,6 @@ public class Rd01KardexDetallado implements Reporte {
                 .map(m -> new OpcionParametro(String.valueOf(m.getId()), m.getNombre()
                         + " (" + m.getUnidadMedida() + ")" + (Boolean.FALSE.equals(m.getActivo()) ? " — inactivo" : "")))
                 .toList();
-        List<OpcionParametro> sucursales = sucursalRepository.findAll().stream()
-                .sorted(Comparator.comparing(Sucursal::getNombre, String.CASE_INSENSITIVE_ORDER))
-                .map(s -> new OpcionParametro(String.valueOf(s.getId()), s.getNombre()))
-                .toList();
-
         return new DefinicionReporte(
                 CODIGO,
                 "Kárdex detallado de un insumo",
@@ -118,9 +107,7 @@ public class Rd01KardexDetallado implements Reporte {
                 List.of(
                         ParametroReporte.lista("materiaPrimaId", "Insumo", true, null, insumos),
                         ParametroReporte.rangoFechas("desde", "hasta", "Período",
-                                hoy.withDayOfMonth(1).toString(), hoy.toString()),
-                        ParametroReporte.lista("sucursalId", "Sucursal", false, null, sucursales).sinFiltro("Todas")
-                                .conAyuda("Sin elegir, el saldo es el total del negocio, igual que en la ficha del insumo.")),
+                                hoy.withDayOfMonth(1).toString(), hoy.toString())),
                 COLUMNAS,
                 List.of(Roles.ADMINISTRADOR, Roles.JEFE_PRODUCCION, Roles.BODEGUERO),
                 true,
@@ -134,7 +121,6 @@ public class Rd01KardexDetallado implements Reporte {
         LocalDate hasta = parametros.fechaObligatoria("hasta");
         MapSqlParameterSource sql = new MapSqlParameterSource()
                 .addValue("materiaPrimaId", Integer.valueOf(parametros.texto("materiaPrimaId").orElseThrow()))
-                .addValue("sucursalId", parametros.texto("sucursalId").map(Integer::valueOf).orElse(null))
                 .addValue("desde", desde.atStartOfDay())
                 .addValue("hastaExclusivo", hasta.plusDays(1).atStartOfDay());
 
@@ -155,9 +141,8 @@ public class Rd01KardexDetallado implements Reporte {
                     FROM mov
                 )
                 SELECT a.id, a.fecha, a.tipo, a.cantidad, a.motivo, a.documento, a.costo_inicial, a.costo_final,
-                       a.saldo, s.nombre AS sucursal, u.nombre AS usuario
+                       a.saldo, u.nombre AS usuario
                 FROM acumulado a
-                JOIN sucursales s ON s.id = a.sucursal_id
                 LEFT JOIN usuarios u ON u.id = a.usuario_id
                 WHERE a.fecha >= :desde AND a.fecha < :hastaExclusivo
                 ORDER BY a.fecha, a.id
@@ -169,7 +154,6 @@ public class Rd01KardexDetallado implements Reporte {
 
             Map<String, Object> fila = new LinkedHashMap<>();
             fila.put("fecha", rs.getTimestamp("fecha").toLocalDateTime());
-            fila.put("sucursal", rs.getString("sucursal"));
             fila.put("tipo", tipoDe(rs.getString("motivo")));
             fila.put("origen", origenDe(rs.getString("documento"), rs.getString("motivo")));
             fila.put("entrada", entrada ? cantidad : null);
@@ -188,7 +172,6 @@ public class Rd01KardexDetallado implements Reporte {
     private static Map<String, Object> filaSaldoInicial(LocalDateTime inicio, BigDecimal saldo) {
         Map<String, Object> fila = new LinkedHashMap<>();
         fila.put("fecha", inicio);
-        fila.put("sucursal", null);
         fila.put("tipo", "Saldo inicial");
         fila.put("origen", "Existencia al comienzo del rango");
         fila.put("entrada", null);

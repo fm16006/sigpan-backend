@@ -4,8 +4,6 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Component;
 import ues.edu.sv.panaderia.config.Roles;
-import ues.edu.sv.panaderia.modelo.entity.Sucursal;
-import ues.edu.sv.panaderia.repository.SucursalRepository;
 import ues.edu.sv.panaderia.reportes.FormateadorValores;
 import ues.edu.sv.panaderia.reportes.Reporte;
 import ues.edu.sv.panaderia.reportes.consulta.ConsultasVentasBase;
@@ -27,7 +25,6 @@ import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.temporal.IsoFields;
 import java.time.temporal.TemporalAdjusters;
-import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -66,7 +63,6 @@ public class Rg01VentasGlobales implements Reporte {
 
     private final ConsultasVentasBase base;
     private final NamedParameterJdbcTemplate jdbc;
-    private final SucursalRepository sucursalRepository;
     private final Clock reloj;
 
     @Override
@@ -78,11 +74,6 @@ public class Rg01VentasGlobales implements Reporte {
     public DefinicionReporte definicion() {
 
         LocalDate hoy = LocalDate.now(reloj);
-        List<OpcionParametro> sucursales = sucursalRepository.findAll().stream()
-                .sorted(Comparator.comparing(Sucursal::getNombre, String.CASE_INSENSITIVE_ORDER))
-                .map(s -> new OpcionParametro(String.valueOf(s.getId()), s.getNombre()))
-                .toList();
-
         return new DefinicionReporte(
                 CODIGO,
                 "Ventas globales por período",
@@ -96,7 +87,6 @@ public class Rg01VentasGlobales implements Reporte {
                                 new OpcionParametro(AGRUPACION_DIA, "Día"),
                                 new OpcionParametro(AGRUPACION_SEMANA, "Semana"),
                                 new OpcionParametro(AGRUPACION_MES, "Mes"))),
-                        ParametroReporte.lista("sucursalId", "Sucursal", false, null, sucursales).sinFiltro("Todas"),
                         ParametroReporte.lista("canal", "Canal", false, null, List.of(
                                 new OpcionParametro(ConsultasVentasBase.TIPO_MOSTRADOR, "Mostrador"),
                                 new OpcionParametro(ConsultasVentasBase.TIPO_EN_LINEA, "En línea")))),
@@ -115,7 +105,6 @@ public class Rg01VentasGlobales implements Reporte {
 
         ConsultaBase consulta = base.ventasNetas(new FiltroVentas(
                 desde, hasta,
-                parametros.texto("sucursalId").map(Integer::valueOf).orElse(null),
                 parametros.texto("canal").orElse(null)));
 
         // El grano sale de una lista cerrada (no del usuario), por eso se puede escribir en el SQL.

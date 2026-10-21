@@ -74,22 +74,12 @@ public class MateriaPrimaService {
         return materiaPrimaMapper.toResponse(materiaPrima);
     }
 
-    /** Materias primas activas en o bajo su minimo, segun la existencia de la sucursal de la tienda en linea. */
+    /** Materias primas activas en o bajo su minimo. Solo cuenta las que tienen inventario abierto. */
     @Transactional
     public List<MateriaPrimaResponse> listarStockBajo() {
 
-        return listarStockBajo(inventarioSucursalService.sucursalEnLinea().getId());
-    }
-
-    /**
-     * Materias primas activas en o bajo su minimo en una sucursal; con {@code sucursalId} null, segun la suma
-     * de todas. Solo cuenta las que tienen inventario abierto ahi.
-     */
-    @Transactional
-    public List<MateriaPrimaResponse> listarStockBajo(Integer sucursalId) {
-
-        inventarioSucursalService.completar(sucursalId);
-        Map<Integer, BigDecimal> existencias = inventarioSucursalService.existenciasMaterias(sucursalId);
+        inventarioSucursalService.completar();
+        Map<Integer, BigDecimal> existencias = inventarioSucursalService.existenciasMaterias();
 
         return materiaPrimaRepository
                 .findAll()

@@ -70,50 +70,28 @@ public class ProductoService {
         return listar(null);
     }
 
-    /** Lista los productos con la existencia de la tienda en linea; si se indica el tipo, solo los de ese tipo. */
+    /** Lista los productos con su existencia; si se indica el tipo, solo los de ese tipo. */
     @Transactional(readOnly = true)
     public List<ProductoResponse> listar(TipoProducto tipo) {
 
-        return listar(tipo, sucursalEnLinea());
-    }
-
-    /**
-     * Lista los productos con la existencia de una sucursal (HU-61); con {@code sucursalId} null,
-     * la suma de todas las sucursales.
-     */
-    @Transactional(readOnly = true)
-    public List<ProductoResponse> listar(TipoProducto tipo, Integer sucursalId) {
-
         return respuestas(productoRepository.findAll().stream()
                 .filter(p -> tipo == null || p.getTipo() == tipo)
-                .toList(), sucursalId);
+                .toList());
     }
 
     @Transactional(readOnly = true)
     public ProductoResponse buscarPorId(Integer id) {
 
-        return buscarPorId(id, sucursalEnLinea());
-    }
-
-    @Transactional(readOnly = true)
-    public ProductoResponse buscarPorId(Integer id, Integer sucursalId) {
-
         Producto producto = productoRepository.findById(id)
                 .orElseThrow(() -> new RecursoNoEncontradoException("El producto no existe"));
 
-        return respuestas(List.of(producto), sucursalId).get(0);
+        return respuestas(List.of(producto)).get(0);
     }
 
     @Transactional(readOnly = true)
     public List<ProductoResponse> listarPorCategoria(Integer categoriaId) {
 
-        return listarPorCategoria(categoriaId, sucursalEnLinea());
-    }
-
-    @Transactional(readOnly = true)
-    public List<ProductoResponse> listarPorCategoria(Integer categoriaId, Integer sucursalId) {
-
-        return respuestas(productoRepository.findByCategoriaId(categoriaId), sucursalId);
+        return respuestas(productoRepository.findByCategoriaId(categoriaId));
     }
 
     @Transactional(readOnly = true)
@@ -122,29 +100,23 @@ public class ProductoService {
         return listarActivos(null);
     }
 
+    /** Catalogo activo de la tienda en linea: no incluye los productos con el canal deshabilitado. */
     @Transactional(readOnly = true)
     public List<ProductoResponse> listarActivos(TipoProducto tipo) {
 
-        return listarActivos(tipo, sucursalEnLinea());
-    }
-
-    /** Catalogo activo de la tienda en linea: no incluye los productos con el canal deshabilitado. */
-    @Transactional(readOnly = true)
-    public List<ProductoResponse> listarActivos(TipoProducto tipo, Integer sucursalId) {
-
-        return listarActivos(tipo, sucursalId, CanalVenta.TIENDA);
+        return listarActivos(tipo, CanalVenta.TIENDA);
     }
 
     /** Productos activos y habilitados en el canal indicado (null = TIENDA, el comportamiento publico). */
     @Transactional(readOnly = true)
-    public List<ProductoResponse> listarActivos(TipoProducto tipo, Integer sucursalId, CanalVenta canal) {
+    public List<ProductoResponse> listarActivos(TipoProducto tipo, CanalVenta canal) {
 
         CanalVenta canalEfectivo = canal == null ? CanalVenta.TIENDA : canal;
 
         return respuestas(productoRepository.findByActivoTrue().stream()
                 .filter(p -> tipo == null || p.getTipo() == tipo)
                 .filter(p -> habilitadoEn(p, canalEfectivo))
-                .toList(), sucursalId);
+                .toList());
     }
 
     /**
@@ -264,31 +236,25 @@ public class ProductoService {
         }
     }
 
-    /** Sucursal que atiende la tienda en linea: la del catalogo publico cuando no se pide otra. */
-    private Integer sucursalEnLinea() {
-
-        return inventarioSucursalService.sucursalEnLinea().getId();
-    }
-
     private ProductoResponse conCosto(Producto producto) {
 
-        return respuestas(List.of(producto), sucursalEnLinea()).get(0);
+        return respuestas(List.of(producto)).get(0);
     }
 
     /**
-     * Arma las respuestas con la existencia de la sucursal (o la suma de todas si es null) en una sola
-     * consulta de existencias, y el costo promedio de los productos de reventa (HU-58).
+     * Arma las respuestas con la existencia de cada producto en una sola consulta de existencias,
+     * y el costo promedio de los productos de reventa (HU-58).
      */
-    private List<ProductoResponse> respuestas(List<Producto> productos, Integer sucursalId) {
+    private List<ProductoResponse> respuestas(List<Producto> productos) {
 
-        Map<Integer, BigDecimal> existencias = inventarioSucursalService.existenciasProductos(sucursalId);
+        Map<Integer, BigDecimal> existencias = inventarioSucursalService.existenciasProductos();
 
         return productos.stream()
                 .map(producto -> {
                     ProductoResponse respuesta = productoMapper.toResponse(
-                            producto, existencias.getOrDefault(producto.getId(), BigDecimal.ZERO), sucursalId);
+                            producto, existencias.getOrDefault(producto.getId(), BigDecimal.ZERO));
                     respuesta.setCostoPromedio(producto.esReventa()
-                            ? movimientoInventarioService.costoVigenteProductoEn(producto.getId(), sucursalId)
+                            ? movimientoInventarioService.costoVigenteDelProducto(producto.getId())
                             : null);
                     return respuesta;
                 })

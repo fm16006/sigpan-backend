@@ -117,16 +117,14 @@ public class ComboService {
     }
 
     /**
-     * Combos activos que se pueden vender en el punto de venta de una sucursal: todos sus productos
-     * estan activos y habilitados en el POS, y se indica cuantos combos completos alcanzan con la
-     * existencia de la sucursal (el minimo, entre sus lineas, de existencia / cantidad).
-     * Sin {@code sucursalId} se usa la del usuario y, si no tiene, la principal.
+     * Combos activos que se pueden vender en el punto de venta: todos sus productos estan activos y
+     * habilitados en el POS, y se indica cuantos combos completos alcanzan con la existencia
+     * (el minimo, entre sus lineas, de existencia / cantidad).
      */
     @Transactional(readOnly = true)
-    public List<ComboPosResponse> listarParaPos(Integer sucursalId, Integer usuarioId) {
+    public List<ComboPosResponse> listarParaPos() {
 
-        Integer sucursal = inventarioSucursalService.sucursalDe(sucursalId, usuarioId).getId();
-        Map<Integer, BigDecimal> existencias = inventarioSucursalService.existenciasProductos(sucursal);
+        Map<Integer, BigDecimal> existencias = inventarioSucursalService.existenciasProductos();
 
         Map<Integer, List<ComboDetalle>> lineasPorCombo = new LinkedHashMap<>();
         for (ComboDetalle detalle : comboDetalleRepository.findByComboActivoTrue()) {
@@ -152,7 +150,6 @@ public class ComboService {
                     .precio(combo.getPrecio())
                     .categoriaId(combo.getCategoria() == null ? null : combo.getCategoria().getId())
                     .categoria(combo.getCategoria() == null ? null : combo.getCategoria().getNombre())
-                    .sucursalId(sucursal)
                     .disponible(alcanza)
                     .lineas(lineas.stream()
                             .map(l -> ComboPosLineaResponse.builder()

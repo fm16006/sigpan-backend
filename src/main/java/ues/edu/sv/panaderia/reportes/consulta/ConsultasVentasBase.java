@@ -38,8 +38,8 @@ public class ConsultasVentasBase {
         this.jdbc = jdbc;
     }
 
-    /** Filtro comun de las ventas: periodo (ambos dias incluidos), sucursal y tipo (canal) opcionales. */
-    public record FiltroVentas(LocalDate desde, LocalDate hasta, Integer sucursalId, String tipo) {
+    /** Filtro comun de las ventas: periodo (ambos dias incluidos) y tipo (canal) opcional. */
+    public record FiltroVentas(LocalDate desde, LocalDate hasta, String tipo) {
     }
 
     /** Fragmento {@code FROM ... WHERE ...} con sus parametros; el reporte le antepone su SELECT. */
@@ -67,10 +67,6 @@ public class ConsultasVentasBase {
                 .addValue("desde", filtro.desde().atStartOfDay())
                 .addValue("hastaExclusivo", filtro.hasta().plusDays(1).atStartOfDay());
 
-        if (filtro.sucursalId() != null) {
-            sql.append("  AND v.sucursal_id = :sucursalId\n");
-            parametros.addValue("sucursalId", filtro.sucursalId());
-        }
         if (filtro.tipo() != null) {
             sql.append("  AND v.tipo = :tipo\n");
             parametros.addValue("tipo", filtro.tipo());

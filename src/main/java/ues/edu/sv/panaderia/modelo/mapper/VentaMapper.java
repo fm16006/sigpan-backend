@@ -24,8 +24,6 @@ public class VentaMapper {
                                 ? venta.getUsuario().getNombre()
                                 : null
                 )
-                .sucursalId(venta.getSucursal() != null ? venta.getSucursal().getId() : null)
-                .sucursal(venta.getSucursal() != null ? venta.getSucursal().getNombre() : null)
                 .cajaId(venta.getCaja() != null ? venta.getCaja().getId() : null)
                 .caja(venta.getCaja() != null ? venta.getCaja().getNombre() : null)
                 .tipo(venta.getTipo())

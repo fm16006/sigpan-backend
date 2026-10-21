@@ -163,7 +163,7 @@ class CategoriaComboIntegracionTest {
         comboDetalleRepository.save(ComboDetalle.builder().combo(comboEntidad).producto(cafe).cantidad(1).build());
         comboDetalleRepository.save(ComboDetalle.builder().combo(excluidoEntidad).producto(soloTienda).cantidad(1).build());
 
-        List<ComboPosResponse> combos = comboService.listarParaPos(principal.getId(), null);
+        List<ComboPosResponse> combos = comboService.listarParaPos();
 
         ComboPosResponse desayuno = combos.stream().filter(c -> c.getId().equals(combo.getId())).findFirst().orElseThrow();
         assertEquals("Promociones POS IT", desayuno.getCategoria());

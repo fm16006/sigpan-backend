@@ -111,7 +111,7 @@ public class Re01VentasPorEspecialidad implements Reporte {
         String especialidad = parametros.texto("especialidad").orElse(null);
 
         ConsultaBase consulta = base.ventasNetas(new FiltroVentas(
-                desde, hasta, null, parametros.texto("canal").orElse(null)));
+                desde, hasta, parametros.texto("canal").orElse(null)));
 
         List<Linea> lineas = jdbc.query("""
                 WITH lineas AS (

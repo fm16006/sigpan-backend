@@ -34,8 +34,6 @@ public class InventarioMateriaPrimaMapper {
                 .materiaPrima(
                         inventario.getMateriaPrima().getNombre()
                 )
-                .sucursalId(inventario.getSucursal() == null ? null : inventario.getSucursal().getId())
-                .sucursal(inventario.getSucursal() == null ? null : inventario.getSucursal().getNombre())
                 .cantidad(
                         inventario.getCantidad()
                 )
@@ -45,13 +43,4 @@ public class InventarioMateriaPrimaMapper {
                 .build();
     }
 
-    /** Existencia del negocio: la suma de todas las sucursales (sin id de inventario ni sucursal). */
-    public InventarioMateriaPrimaResponse toResponseTotal(MateriaPrima materiaPrima, java.math.BigDecimal cantidad) {
-
-        return InventarioMateriaPrimaResponse.builder()
-                .materiaPrimaId(materiaPrima.getId())
-                .materiaPrima(materiaPrima.getNombre())
-                .cantidad(cantidad)
-                .build();
-    }
 }

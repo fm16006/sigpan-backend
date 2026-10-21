@@ -18,8 +18,7 @@ public class RegistroVentaRequest {
     private List<LineaVentaRequest> lineas;
 
     /**
-     * Solo para /ventas/mostrador: caja donde se cobra. Debe pertenecer a la sucursal del cajero;
-     * si no viene se usa la primera caja activa de su sucursal.
+     * Solo para /ventas/mostrador: caja donde se cobra; si no viene se usa la primera caja activa.
      */
     private Integer cajaId;
 

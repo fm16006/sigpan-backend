@@ -16,7 +16,6 @@ import ues.edu.sv.panaderia.modelo.entity.Categoria;
 import ues.edu.sv.panaderia.modelo.entity.Combo;
 import ues.edu.sv.panaderia.modelo.entity.ComboDetalle;
 import ues.edu.sv.panaderia.modelo.entity.Producto;
-import ues.edu.sv.panaderia.modelo.entity.Sucursal;
 import ues.edu.sv.panaderia.modelo.mapper.ComboMapper;
 import ues.edu.sv.panaderia.repository.CategoriaRepository;
 import ues.edu.sv.panaderia.repository.ComboDetalleRepository;
@@ -39,7 +38,6 @@ import static org.mockito.Mockito.when;
 @ExtendWith(MockitoExtension.class)
 class ComboServiceTest {
 
-    private static final Sucursal NORTE = Sucursal.builder().id(2).nombre("Norte").codigo("NOR").build();
 
     @Mock
     private ComboRepository comboRepository;
@@ -65,7 +63,6 @@ class ComboServiceTest {
         service = new ComboService(comboRepository, new ComboMapper(), logService, new ObjectMapper(),
                 comboDetalleRepository, categoriaRepository, inventarioSucursalService);
         lenient().when(comboRepository.save(any())).thenAnswer(i -> i.getArgument(0));
-        lenient().when(inventarioSucursalService.sucursalDe(2, 7)).thenReturn(NORTE);
         pan = Producto.builder().id(10).nombre("Pan frances").precio(new BigDecimal("0.50")).build();
         cafe = Producto.builder().id(11).nombre("Cafe").precio(new BigDecimal("1.50")).build();
     }
@@ -154,22 +151,21 @@ class ComboServiceTest {
     // ---- combos del punto de venta
 
     @Test
-    @DisplayName("el POS calcula cuantos combos alcanzan con la existencia de la sucursal (minimo entre lineas)")
-    void disponibilidadPorSucursal() {
+    @DisplayName("el POS calcula cuantos combos alcanzan con la existencia (minimo entre lineas)")
+    void disponibilidadPorExistencia() {
         Combo desayuno = combo(1, "Desayuno", Categoria.builder().id(5).nombre("Promociones").build());
         when(comboRepository.findByActivoTrue()).thenReturn(List.of(desayuno));
         when(comboDetalleRepository.findByComboActivoTrue())
                 .thenReturn(List.of(linea(desayuno, pan, 2), linea(desayuno, cafe, 1)));
         // 7 panes / 2 = 3; 5 cafes / 1 = 5 -> alcanzan 3
-        when(inventarioSucursalService.existenciasProductos(2))
+        when(inventarioSucursalService.existenciasProductos())
                 .thenReturn(Map.of(10, new BigDecimal("7"), 11, new BigDecimal("5")));
 
-        List<ComboPosResponse> combos = service.listarParaPos(2, 7);
+        List<ComboPosResponse> combos = service.listarParaPos();
 
         assertEquals(1, combos.size());
         ComboPosResponse respuesta = combos.get(0);
         assertEquals(3, respuesta.getDisponible());
-        assertEquals(2, respuesta.getSucursalId());
         assertEquals("Promociones", respuesta.getCategoria());
         assertEquals(2, respuesta.getLineas().size());
         assertEquals(10, respuesta.getLineas().get(0).getProductoId());
@@ -177,15 +173,15 @@ class ComboServiceTest {
     }
 
     @Test
-    @DisplayName("un producto sin existencia en la sucursal deja el combo en cero")
+    @DisplayName("un producto sin existencia deja el combo en cero")
     void sinExistenciaEsCero() {
         Combo desayuno = combo(1, "Desayuno", null);
         when(comboRepository.findByActivoTrue()).thenReturn(List.of(desayuno));
         when(comboDetalleRepository.findByComboActivoTrue())
                 .thenReturn(List.of(linea(desayuno, pan, 1), linea(desayuno, cafe, 1)));
-        when(inventarioSucursalService.existenciasProductos(2)).thenReturn(Map.of(10, new BigDecimal("40")));
+        when(inventarioSucursalService.existenciasProductos()).thenReturn(Map.of(10, new BigDecimal("40")));
 
-        List<ComboPosResponse> combos = service.listarParaPos(2, 7);
+        List<ComboPosResponse> combos = service.listarParaPos();
 
         assertEquals(0, combos.get(0).getDisponible());
         assertNull(combos.get(0).getCategoriaId());
@@ -205,9 +201,9 @@ class ComboServiceTest {
                 linea(bueno, pan, 1),
                 linea(sinPos, pan, 1), linea(sinPos, soloTienda, 1),
                 linea(inactivo, descontinuado, 1)));
-        when(inventarioSucursalService.existenciasProductos(2)).thenReturn(Map.of(10, new BigDecimal("4")));
+        when(inventarioSucursalService.existenciasProductos()).thenReturn(Map.of(10, new BigDecimal("4")));
 
-        List<ComboPosResponse> combos = service.listarParaPos(2, 7);
+        List<ComboPosResponse> combos = service.listarParaPos();
 
         assertEquals(List.of("Bueno"), combos.stream().map(ComboPosResponse::getNombre).toList());
         assertEquals(4, combos.get(0).getDisponible());
@@ -229,9 +225,9 @@ class ComboServiceTest {
         Combo a = combo(2, "Almuerzo", null);
         when(comboRepository.findByActivoTrue()).thenReturn(List.of(b, a));
         when(comboDetalleRepository.findByComboActivoTrue()).thenReturn(List.of(linea(b, pan, 1), linea(a, pan, 1)));
-        when(inventarioSucursalService.existenciasProductos(2)).thenReturn(Map.of(10, BigDecimal.TEN));
+        when(inventarioSucursalService.existenciasProductos()).thenReturn(Map.of(10, BigDecimal.TEN));
 
         assertEquals(List.of("Almuerzo", "Brunch"),
-                service.listarParaPos(2, 7).stream().map(ComboPosResponse::getNombre).toList());
+                service.listarParaPos().stream().map(ComboPosResponse::getNombre).toList());
     }
 }

@@ -130,8 +130,9 @@ public class Rd03DetalleVenta implements Reporte {
                 .format(FormateadorValores.FECHA_HORA_SEGUNDOS)));
         String persona = (String) v.get("usuario");
         filas.add(texto((mostrador ? "Cajero: " : "Cliente: ") + (persona == null ? "—" : persona)));
-        filas.add(texto("Sucursal: " + v.get("sucursal")
-                + (mostrador && v.get("caja") != null ? " · Caja: " + v.get("caja") : "")));
+        if (mostrador) {
+            filas.add(texto("Caja: " + (v.get("caja") == null ? "—" : v.get("caja"))));
+        }
 
         boolean aplicaIva = (Boolean) v.get("aplica_iva");
         boolean ivaIncluido = (Boolean) v.get("iva_incluido");
@@ -280,10 +281,9 @@ public class Rd03DetalleVenta implements Reporte {
         List<Map<String, Object>> ventas = jdbc.query("""
                 SELECT v.id, v.tipo, v.estado, v.fecha, v.subtotal, v.descuento, v.total, v.aplica_iva, v.iva_incluido,
                        v.tasa_iva_aplicada, v.ventas_gravadas, v.ventas_exentas, v.iva,
-                       u.nombre AS usuario, s.nombre AS sucursal,
+                       u.nombre AS usuario,
                        CASE WHEN c.id IS NULL THEN NULL ELSE c.nombre || ' (' || c.codigo || ')' END AS caja
                 FROM ventas v
-                JOIN sucursales s ON s.id = v.sucursal_id
                 LEFT JOIN usuarios u ON u.id = v.usuario_id
                 LEFT JOIN cajas c ON c.id = v.caja_id
                 WHERE v.id = :id
@@ -291,7 +291,7 @@ public class Rd03DetalleVenta implements Reporte {
             Map<String, Object> m = new LinkedHashMap<>();
             for (String columna : List.of("id", "tipo", "estado", "fecha", "subtotal", "descuento", "total",
                     "aplica_iva", "iva_incluido", "tasa_iva_aplicada", "ventas_gravadas", "ventas_exentas", "iva",
-                    "usuario", "sucursal", "caja")) {
+                    "usuario", "caja")) {
                 m.put(columna, rs.getObject(columna));
             }
             return m;

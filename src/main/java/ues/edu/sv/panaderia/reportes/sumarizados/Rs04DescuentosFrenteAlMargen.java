@@ -113,7 +113,7 @@ public class Rs04DescuentosFrenteAlMargen implements Reporte {
         LocalDate hasta = parametros.fechaObligatoria("hasta");
         String agrupacion = parametros.texto("agrupacion").orElse(AGRUPACION_MES);
 
-        ConsultaBase consulta = base.ventasNetas(new FiltroVentas(desde, hasta, null, null));
+        ConsultaBase consulta = base.ventasNetas(new FiltroVentas(desde, hasta, null));
 
         StringBuilder filtro = new StringBuilder();
         parametros.texto("tipoRegla").ifPresent(tipo -> {

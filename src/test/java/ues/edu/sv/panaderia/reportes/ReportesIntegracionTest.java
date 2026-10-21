@@ -292,10 +292,6 @@ class ReportesIntegracionTest {
         assertEquals(2, abril.get("totales").get("ventas").asInt());
         assertDinero("42.00", abril.get("totales").get("total"));
 
-        JsonNode sucursalNorte = verJson(RG01 + "&sucursalId=" + norte.getId());
-        assertEquals(1, sucursalNorte.get("totales").get("ventas").asInt());
-        assertDinero("15.00", sucursalNorte.get("totales").get("total"));
-
         // En línea: solo los ENTREGADO (#3 y #10); el PENDIENTE y el LISTO no cuentan.
         JsonNode enLinea = verJson(RG01 + "&canal=EN_LINEA");
         assertEquals(2, enLinea.get("totales").get("ventas").asInt());
@@ -319,7 +315,8 @@ class ReportesIntegracionTest {
         JsonNode parametros = r.get("metadatos").get("parametros");
         assertEquals("Período", parametros.get(0).get("etiqueta").asText());
         assertEquals("Día", parametros.get(1).get("valor").asText());
-        assertEquals("Todas", parametros.get(2).get("valor").asText());
+        assertEquals("Canal", parametros.get(2).get("etiqueta").asText());
+        assertEquals("Todos", parametros.get(2).get("valor").asText());
     }
 
     @Test
@@ -351,14 +348,14 @@ class ReportesIntegracionTest {
         Long enTabla = jdbc.queryForObject("SELECT COUNT(*) FROM ventas WHERE fecha >= '2031-03-01' AND fecha < '2031-05-01'",
                 Long.class);
         assertEquals(11, enTabla);
-        ResumenVentas base = consultasBase.resumen(new FiltroVentas(desde, hasta, null, null));
+        ResumenVentas base = consultasBase.resumen(new FiltroVentas(desde, hasta, null));
         assertEquals(6, base.ventas());
         assertEquals(0, new BigDecimal("129.50").compareTo(base.total()));
         assertEquals(0, new BigDecimal("13.75").compareTo(base.iva()));
 
         // Por canal: mostrador sin anuladas; en línea solo entregados (DD-07).
-        assertEquals(4, consultasBase.resumen(new FiltroVentas(desde, hasta, null, "MOSTRADOR")).ventas());
-        ResumenVentas enLinea = consultasBase.resumen(new FiltroVentas(desde, hasta, null, "EN_LINEA"));
+        assertEquals(4, consultasBase.resumen(new FiltroVentas(desde, hasta, "MOSTRADOR")).ventas());
+        ResumenVentas enLinea = consultasBase.resumen(new FiltroVentas(desde, hasta, "EN_LINEA"));
         assertEquals(2, enLinea.ventas());
         assertEquals(0, new BigDecimal("70.00").compareTo(enLinea.total()));
 
@@ -519,7 +516,7 @@ class ReportesIntegracionTest {
                 .andExpect(jsonPath("$.errors.desde").value(org.hamcrest.Matchers.containsString("fecha válida")))
                 .andExpect(jsonPath("$.errors.agrupacion").value(org.hamcrest.Matchers.containsString("no es válida")))
                 .andExpect(jsonPath("$.errors.canal").value(org.hamcrest.Matchers.containsString("no es válida")))
-                .andExpect(jsonPath("$.errors.sucursalId").value(org.hamcrest.Matchers.containsString("no es válida")))
+                .andExpect(jsonPath("$.errors.sucursalId").value("Parámetro no reconocido."))
                 .andExpect(jsonPath("$.errors.extra").value("Parámetro no reconocido."));
 
         mvc.perform(get("/reportes/RG-01/xlsx?desde=2031-04-30&hasta=2031-03-01").with(como(Roles.ADMINISTRADOR)))
@@ -592,11 +589,12 @@ class ReportesIntegracionTest {
     }
 
     @Test
-    @DisplayName("las entradas de la lista de sucursales del contrato salen de la base")
-    void opcionesDeSucursal() throws Exception {
+    @DisplayName("una sola sucursal: ningún reporte declara el parámetro de sucursal")
+    void sinParametroDeSucursal() throws Exception {
         mvc.perform(get("/reportes").with(como(Roles.ADMINISTRADOR)))
-                .andExpect(jsonPath("$[?(@.codigo=='RG-01')].parametros[2].clave").value("sucursalId"))
-                .andExpect(jsonPath("$[?(@.codigo=='RG-01')].parametros[2].opciones[?(@.etiqueta=='Norte')].valor")
-                        .value(String.valueOf(norte.getId())));
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[*].parametros[*].clave")
+                        .value(org.hamcrest.Matchers.not(org.hamcrest.Matchers.hasItem("sucursalId"))))
+                .andExpect(jsonPath("$[?(@.codigo=='RG-01')].parametros[2].clave").value("canal"));
     }
 }
