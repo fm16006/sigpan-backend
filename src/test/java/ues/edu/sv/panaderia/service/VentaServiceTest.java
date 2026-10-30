@@ -13,7 +13,8 @@ import ues.edu.sv.panaderia.excepcion.TotalCambioException;
 import ues.edu.sv.panaderia.modelo.entity.Caja;
 import ues.edu.sv.panaderia.modelo.entity.Empresa;
 import ues.edu.sv.panaderia.modelo.entity.Sucursal;
-import ues.edu.sv.panaderia.repository.CajaRepository;
+import ues.edu.sv.panaderia.repository.TurnoCajaRepository;
+import ues.edu.sv.panaderia.modelo.entity.TurnoCaja;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import ues.edu.sv.panaderia.modelo.dto.request.MovimientoProductoRequest;
@@ -92,7 +93,7 @@ class VentaServiceTest {
     private PedidoEstadoRepository pedidoEstadoRepository;
 
     @Mock
-    private CajaRepository cajaRepository;
+    private TurnoCajaRepository turnoCajaRepository;
 
     @Mock
     private InventarioSucursalService inventarioSucursalService;
@@ -125,7 +126,6 @@ class VentaServiceTest {
 
     private final Sucursal principal = Sucursal.builder().id(1).nombre("Principal").codigo("PRI").build();
     private final Caja caja01 = Caja.builder().id(10).sucursal(principal).nombre("Caja 01").codigo("C01").build();
-    private final Caja caja02 = Caja.builder().id(11).sucursal(principal).nombre("Caja 02").codigo("C02").build();
 
     private final Usuario cliente = Usuario.builder().id(7).nombre("Ana").sucursal(principal).build();
 
@@ -139,7 +139,7 @@ class VentaServiceTest {
         service = new VentaService(ventaRepository, usuarioRepository, new VentaMapper(),
                 ventaDetalleRepository, new VentaDetalleMapper(), productoRepository,
                 logService, new ObjectMapper().findAndRegisterModules(),
-                movimientoInventarioService, pedidoEstadoRepository, motor, cajaRepository,
+                movimientoInventarioService, pedidoEstadoRepository, motor, turnoCajaRepository,
                 inventarioSucursalService, new CalculadoraIva(empresaRepository));
 
         lenient().when(inventarioSucursalService.existenciaProducto(anyInt()))
@@ -151,9 +151,9 @@ class VentaServiceTest {
         });
 
         lenient().when(inventarioSucursalService.principal()).thenReturn(principal);
-        lenient().when(cajaRepository.findFirstBySucursalIdAndActivoTrueOrderByIdAsc(1)).thenReturn(Optional.of(caja01));
-        lenient().when(cajaRepository.findByIdAndSucursalId(10, 1)).thenReturn(Optional.of(caja01));
-        lenient().when(cajaRepository.findByIdAndSucursalId(11, 1)).thenReturn(Optional.of(caja02));
+        lenient().when(turnoCajaRepository.findFirstByUsuarioIdAndEstado(anyInt(), eq(TurnoCaja.ABIERTO)))
+                .thenAnswer(i -> Optional.of(TurnoCaja.builder().id(5).caja(caja01)
+                        .usuario(Usuario.builder().id(i.getArgument(0)).build()).build()));
 
         lenient().when(usuarioRepository.findById(7)).thenReturn(Optional.of(cliente));
         lenient().when(ventaRepository.save(any(Venta.class))).thenAnswer(invocacion -> {
@@ -179,47 +179,36 @@ class VentaServiceTest {
     }
 
     @Test
-    @DisplayName("la venta de mostrador usa la primera caja activa si no se indica caja")
-    void mostradorUsaCajaPorDefecto() throws Exception {
+    @DisplayName("HU-38: la venta de mostrador va a la caja y al turno abierto del cajero")
+    void mostradorUsaCajaDelTurno() throws Exception {
         when(productoRepository.findById(1)).thenReturn(Optional.of(producto(1, "2.00", true)));
 
         VentaResponse venta = service.registrarMostrador(lineas(1, 1), 7);
 
         assertEquals(10, venta.getCajaId());
         assertEquals("Caja 01", venta.getCaja());
+        ArgumentCaptor<Venta> guardada = ArgumentCaptor.forClass(Venta.class);
+        verify(ventaRepository).save(guardada.capture());
+        assertEquals(5, guardada.getValue().getTurno().getId());
     }
 
     @Test
-    @DisplayName("la venta de mostrador acepta la caja elegida")
-    void mostradorConCajaElegida() throws Exception {
-        when(productoRepository.findById(1)).thenReturn(Optional.of(producto(1, "2.00", true)));
-        RegistroVentaRequest request = lineas(1, 1);
-        request.setCajaId(11);
-
-        VentaResponse venta = service.registrarMostrador(request, 7);
-
-        assertEquals(11, venta.getCajaId());
-        assertEquals("Caja 02", venta.getCaja());
-    }
-
-    @Test
-    @DisplayName("la venta de mostrador rechaza una caja que no existe")
-    void mostradorRechazaCajaInexistente() {
-        RegistroVentaRequest request = lineas(1, 1);
-        request.setCajaId(20);
-
-        assertThrows(RecursoNoEncontradoException.class, () -> service.registrarMostrador(request, 7));
-        verify(ventaRepository, never()).save(any());
-    }
-
-    @Test
-    @DisplayName("la venta de mostrador rechaza una caja desactivada")
-    void mostradorRechazaCajaInactiva() {
-        caja02.setActivo(false);
+    @DisplayName("HU-38: rechaza una caja distinta a la del turno abierto")
+    void mostradorRechazaOtraCaja() {
         RegistroVentaRequest request = lineas(1, 1);
         request.setCajaId(11);
 
         assertThrows(SolicitudInvalidaException.class, () -> service.registrarMostrador(request, 7));
+        verify(ventaRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("HU-38: sin turno abierto no se vende en mostrador")
+    void mostradorSinTurno() {
+        when(turnoCajaRepository.findFirstByUsuarioIdAndEstado(7, TurnoCaja.ABIERTO)).thenReturn(Optional.empty());
+
+        assertThrows(ConflictoException.class, () -> service.registrarMostrador(lineas(1, 1), 7));
+        verify(ventaRepository, never()).save(any());
     }
 
     @Test

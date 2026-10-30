@@ -1,5 +1,7 @@
 package ues.edu.sv.panaderia.reportes.detallados;
 
+import ues.edu.sv.panaderia.modelo.dto.request.AperturaTurnoRequest;
+import ues.edu.sv.panaderia.service.TurnoCajaService;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.persistence.EntityManager;
@@ -163,6 +165,7 @@ class ReportesDetalladosIntegracionTest {
     @Autowired private ComboService comboService;
     @Autowired private ComboDetalleService comboDetalleService;
     @Autowired private VentaService ventaService;
+    @Autowired private TurnoCajaService turnoCajaService;
 
     private Usuario admin;
     private Usuario bodeguero;
@@ -760,6 +763,7 @@ class ReportesDetalladosIntegracionTest {
         comboDetalleService.crear(ComboDetalleRequest.builder().comboId(comboId).productoId(cafe3.getId()).cantidad(1).build());
         comboDetalleService.crear(ComboDetalleRequest.builder().comboId(comboId).productoId(pan3.getId()).cantidad(2).build());
 
+        turnoCajaService.abrir(new AperturaTurnoRequest(null, BigDecimal.ZERO), cajera.getId());
         ventaCombo = ventaService.registrarMostrador(canasta(pan3, 2, cafe3, 1), cajera.getId());
         ventaEscala = ventaService.registrarMostrador(canasta(cafe3, 12, null, 0), cajera.getId());
         ventaPromocion = ventaService.registrarMostrador(canasta(pan3, 3, null, 0), cajera.getId());

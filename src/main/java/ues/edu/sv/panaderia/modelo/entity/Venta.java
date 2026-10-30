@@ -34,6 +34,10 @@ public class Venta {
     @JoinColumn(name = "caja_id")
     private Caja caja;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "turno_id")
+    private TurnoCaja turno;
+
     @OneToMany(
             mappedBy = "venta",
             cascade = CascadeType.ALL,

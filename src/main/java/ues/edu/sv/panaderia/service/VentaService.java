@@ -25,14 +25,15 @@ import ues.edu.sv.panaderia.modelo.entity.InventarioProducto;
 import ues.edu.sv.panaderia.modelo.entity.PedidoEstado;
 import ues.edu.sv.panaderia.modelo.entity.Producto;
 import ues.edu.sv.panaderia.modelo.entity.Sucursal;
+import ues.edu.sv.panaderia.modelo.entity.TurnoCaja;
 import ues.edu.sv.panaderia.modelo.entity.Usuario;
 import ues.edu.sv.panaderia.modelo.entity.Venta;
 import ues.edu.sv.panaderia.modelo.entity.VentaDetalle;
 import ues.edu.sv.panaderia.modelo.mapper.VentaDetalleMapper;
 import ues.edu.sv.panaderia.modelo.mapper.VentaMapper;
-import ues.edu.sv.panaderia.repository.CajaRepository;
 import ues.edu.sv.panaderia.repository.PedidoEstadoRepository;
 import ues.edu.sv.panaderia.repository.ProductoRepository;
+import ues.edu.sv.panaderia.repository.TurnoCajaRepository;
 import ues.edu.sv.panaderia.repository.UsuarioRepository;
 import ues.edu.sv.panaderia.repository.VentaDetalleRepository;
 import ues.edu.sv.panaderia.repository.VentaRepository;
@@ -79,7 +80,7 @@ public class VentaService {
     private final MovimientoInventarioService movimientoInventarioService;
     private final PedidoEstadoRepository pedidoEstadoRepository;
     private final MotorPromocionesService motorPromociones;
-    private final CajaRepository cajaRepository;
+    private final TurnoCajaRepository turnoCajaRepository;
     private final InventarioSucursalService inventarioSucursalService;
     private final CalculadoraIva calculadoraIva;
 
@@ -283,21 +284,16 @@ public class VentaService {
         };
     }
 
-    /** Caja de una venta de mostrador: la pedida o, si no viene, la primera activa. */
-    private Caja cajaDeMostrador(Sucursal sucursal, Integer cajaId) {
+    /** HU-38: la venta de mostrador va al turno abierto del cajero y a su caja. */
+    private TurnoCaja turnoDeMostrador(Integer usuarioId, Integer cajaId) {
 
-        if (cajaId == null) {
-            return cajaRepository.findFirstBySucursalIdAndActivoTrueOrderByIdAsc(sucursal.getId())
-                    .orElseThrow(() -> new SolicitudInvalidaException("No hay cajas activas."));
+        TurnoCaja turno = turnoCajaRepository.findFirstByUsuarioIdAndEstado(usuarioId, TurnoCaja.ABIERTO)
+                .orElseThrow(() -> new ConflictoException("Abrí un turno de caja antes de vender."));
+
+        if (cajaId != null && !cajaId.equals(turno.getCaja().getId())) {
+            throw new SolicitudInvalidaException("Tu turno abierto es de la " + turno.getCaja().getNombre() + ".");
         }
-
-        Caja caja = cajaRepository.findByIdAndSucursalId(cajaId, sucursal.getId())
-                .orElseThrow(() -> new RecursoNoEncontradoException("La caja no existe."));
-
-        if (!Boolean.TRUE.equals(caja.getActivo())) {
-            throw new SolicitudInvalidaException("La caja " + caja.getNombre() + " esta desactivada.");
-        }
-        return caja;
+        return turno;
     }
 
     private VentaResponse registrar(
@@ -312,7 +308,8 @@ public class VentaService {
 
         // La venta queda en la sucursal principal (la unica); los pedidos en linea no usan caja.
         Sucursal sucursal = inventarioSucursalService.principal();
-        Caja caja = TIPO_MOSTRADOR.equals(tipo) ? cajaDeMostrador(sucursal, request.getCajaId()) : null;
+        TurnoCaja turno = TIPO_MOSTRADOR.equals(tipo) ? turnoDeMostrador(usuarioId, request.getCajaId()) : null;
+        Caja caja = turno != null ? turno.getCaja() : null;
 
         Map<Integer, Integer> cantidades = new LinkedHashMap<>();
         for (LineaVentaRequest linea : request.getLineas()) {
@@ -376,6 +373,7 @@ public class VentaService {
                 .usuario(usuario)
                 .sucursal(sucursal)
                 .caja(caja)
+                .turno(turno)
                 .tipo(tipo)
                 .estado(estado)
                 .aplicaIva(cotizacion.getAplicaIva())
