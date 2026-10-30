@@ -152,6 +152,7 @@ public class Venta {
 
     /** 1 contado, 2 credito, 3 otro. */
     @Column(name = "condicion_operacion")
+    @org.hibernate.annotations.JdbcTypeCode(org.hibernate.type.SqlTypes.SMALLINT)
     private Integer condicionOperacion;
 
     @Column(name = "receptor_nombre", length = 250)
