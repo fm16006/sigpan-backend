@@ -33,4 +33,7 @@ public class MovimientoInventarioResponse {
     private  BigDecimal costoInicial;
 
     private  BigDecimal costoFinal;
+    private String clase;
+    private String lotes;
+    private Integer usuarioId;
 }

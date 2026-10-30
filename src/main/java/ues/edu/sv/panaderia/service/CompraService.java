@@ -32,6 +32,8 @@ import ues.edu.sv.panaderia.modelo.entity.Sucursal;
 import ues.edu.sv.panaderia.modelo.mapper.CompraMapper;
 import ues.edu.sv.panaderia.repository.CompraDetalleRepository;
 import ues.edu.sv.panaderia.repository.CompraRepository;
+import ues.edu.sv.panaderia.repository.UnidadMateriaPrimaRepository;
+import ues.edu.sv.panaderia.modelo.entity.UnidadMateriaPrima;
 import ues.edu.sv.panaderia.repository.MateriaPrimaRepository;
 import ues.edu.sv.panaderia.repository.ProductoRepository;
 import ues.edu.sv.panaderia.repository.ProveedorRepository;
@@ -66,6 +68,7 @@ public class CompraService {
     private final LogService logService;
     private final ObjectMapper objectMapper;
     private final Clock reloj;
+    private final UnidadMateriaPrimaRepository unidadRepository;
 
     /** Registra la compra y entra la mercaderia al inventario. */
     @Transactional
@@ -202,10 +205,17 @@ public class CompraService {
             throw new SolicitudInvalidaException("El costo unitario de la línea " + numero + " no puede ser negativo");
         }
 
+        if (linea.getFechaVencimiento() != null && linea.getFechaVencimiento().isBefore(compra.getFecha())) {
+            throw new SolicitudInvalidaException("El vencimiento de la línea " + numero
+                    + " no puede ser anterior a la fecha de la compra");
+        }
+
         CompraDetalle.CompraDetalleBuilder detalle = CompraDetalle.builder()
                 .compra(compra)
                 .cantidad(linea.getCantidad())
-                .costoUnitario(linea.getCostoUnitario());
+                .costoUnitario(linea.getCostoUnitario())
+                .lote(linea.getLote() == null || linea.getLote().isBlank() ? null : linea.getLote().trim())
+                .fechaVencimiento(linea.getFechaVencimiento());
 
         if (linea.getMateriaPrimaId() != null) {
             MateriaPrima materia = materiaPrimaRepository.findById(linea.getMateriaPrimaId())
@@ -215,6 +225,18 @@ public class CompraService {
                 throw new SolicitudInvalidaException("La materia prima '" + materia.getNombre() + "' está inactiva");
             }
             detalle.materiaPrima(materia);
+            if (linea.getUnidadId() != null) {
+                UnidadMateriaPrima unidad = unidadRepository.findById(linea.getUnidadId())
+                        .filter(u -> u.getMateriaPrima().getId().equals(materia.getId()))
+                        .orElseThrow(() -> new SolicitudInvalidaException(
+                                "La unidad de la línea " + numero + " no es de " + materia.getNombre()));
+                // HU-66: se guarda en la unidad base; la de la factura queda de referencia.
+                detalle.unidad(unidad.getNombre())
+                        .cantidadUnidad(linea.getCantidad())
+                        .costoUnidad(linea.getCostoUnitario())
+                        .cantidad(linea.getCantidad().multiply(unidad.getFactor()).setScale(3, RoundingMode.HALF_UP))
+                        .costoUnitario(linea.getCostoUnitario().divide(unidad.getFactor(), 4, RoundingMode.HALF_UP));
+            }
         } else {
             Producto producto = productoRepository.findById(linea.getProductoId())
                     .orElseThrow(() -> new RecursoNoEncontradoException(
@@ -245,6 +267,9 @@ public class CompraService {
             entrada.setCostoInicial(detalle.getCostoUnitario());
             entrada.setDocumento(documento);
             entrada.setMotivo(motivo);
+            entrada.setLote(detalle.getLote());
+            entrada.setFechaVencimiento(detalle.getFechaVencimiento());
+            entrada.setCompraDetalleId(detalle.getId());
             movimientoInventarioService.crear(entrada);
             return;
         }

@@ -45,4 +45,13 @@ public interface MovimientoInventarioRepository
             @Param("materiaPrimaId") Integer materiaPrimaId,
             Pageable pageable
     );
+
+    /** HU-12: movimientos del insumo en orden cronologico. */
+    @Query("""
+    SELECT m
+    FROM MovimientoInventario m
+    WHERE m.inventario.materiaPrima.id = :materiaPrimaId
+    ORDER BY m.fecha, m.id
+    """)
+    List<MovimientoInventario> cronologicoDeMateria(@Param("materiaPrimaId") Integer materiaPrimaId);
 }

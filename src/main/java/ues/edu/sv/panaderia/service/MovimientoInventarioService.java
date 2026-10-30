@@ -55,6 +55,12 @@ public class MovimientoInventarioService {
     private final InventarioSucursalService inventarioSucursalService;
     private final MateriaPrimaRepository materiaPrimaRepository;
     private final ProductoRepository productoRepository;
+    private final LoteService loteService;
+
+    /** HU-14: clases de los movimientos manuales. */
+    public static final String MERMA = "MERMA";
+    public static final String AJUSTE = "AJUSTE";
+    public static final String TOMA_FISICA = "TOMA_FISICA";
 
     /**
      * Movimiento automatico (produccion, venta, cancelacion): se registra como
@@ -88,7 +94,9 @@ public class MovimientoInventarioService {
         validar(request.getInventarioId() != null || request.getMateriaPrimaId() != null,
                 request.getTipo(), request.getCantidad(), request.getCostoInicial());
 
-        if (ENTRADA.equals(request.getTipo())
+        if (ajuste) {
+            validarManual(request);
+        } else if (ENTRADA.equals(request.getTipo())
                 && (request.getDocumento() == null || request.getDocumento().isBlank())) {
             throw new SolicitudInvalidaException("El número de documento es obligatorio para una entrada");
         }
@@ -121,12 +129,19 @@ public class MovimientoInventarioService {
             movimiento.setCostoFinal(costoVigente);
         }
 
+        MateriaPrima materia = inventario.getMateriaPrima();
+        movimiento.setLotes(ENTRADA.equals(request.getTipo())
+                ? loteService.entrada(materia, request.getCantidad(), request.getLote(),
+                        request.getFechaVencimiento(), request.getCompraDetalleId())
+                : loteService.salida(materia, request.getCantidad()));
+
         movimientoRepository.save(movimiento);
         inventarioRepository.save(inventario);
 
         if (ajuste) {
             logService.registrarCambio(TipoEvento.AJUSTE_INVENTARIO.name()
-                    , "ajuste manual (" + movimiento.getTipo() + ") de " + nombre
+                    , movimiento.getClase().toLowerCase() + " (" + movimiento.getTipo() + ") de " + nombre
+                            + ": " + movimiento.getMotivo()
                     , saldoAnterior
                     , inventario.getCantidad()
             );
@@ -359,6 +374,24 @@ public class MovimientoInventarioService {
         Producto producto = productoRepository.findById(request.getProductoId())
                 .orElseThrow(() -> new RecursoNoEncontradoException("El producto no existe"));
         return inventarioSucursalService.productoEn(producto);
+    }
+
+    /** HU-14: merma o ajuste manual, siempre con motivo. */
+    private void validarManual(MovimientoInventarioRequest request) {
+
+        if (request.getMotivo() == null || request.getMotivo().isBlank()) {
+            throw new SolicitudInvalidaException("El motivo es obligatorio en una merma o ajuste");
+        }
+        String clase = request.getClase() == null || request.getClase().isBlank()
+                ? AJUSTE : request.getClase().trim().toUpperCase();
+        if (!List.of(MERMA, AJUSTE, TOMA_FISICA).contains(clase)) {
+            throw new SolicitudInvalidaException("La clase debe ser MERMA o AJUSTE");
+        }
+        if (MERMA.equals(clase) && !SALIDA.equals(request.getTipo())) {
+            throw new SolicitudInvalidaException("Una merma siempre es una salida");
+        }
+        request.setClase(clase);
+        request.setMotivo(request.getMotivo().trim());
     }
 
     private void validar(boolean hayInventario, String tipo, BigDecimal cantidad, BigDecimal costo) {

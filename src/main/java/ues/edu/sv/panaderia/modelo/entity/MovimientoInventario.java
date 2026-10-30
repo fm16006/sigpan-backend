@@ -57,6 +57,14 @@ public class MovimientoInventario {
     @Column(name = "usuario_id")
     private Integer usuarioId;
 
+    /** HU-14: MERMA, AJUSTE o TOMA_FISICA; nulo en compras y produccion. */
+    @Column(length = 20)
+    private String clase;
+
+    /** HU-67: lotes de donde salio o al que entro. */
+    @Column(length = 255)
+    private String lotes;
+
     @PrePersist
     void completarSucursal() {
         if (sucursal == null && inventario != null) {

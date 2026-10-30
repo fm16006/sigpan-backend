@@ -1,5 +1,6 @@
 package ues.edu.sv.panaderia.modelo.dto.request;
 
+import jakarta.validation.constraints.Size;
 import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
@@ -33,4 +34,13 @@ public class CompraLineaRequest {
     @PositiveOrZero(message = "El costo unitario no puede ser negativo")
     @Digits(integer = 8, fraction = 4, message = "El costo unitario admite hasta 8 enteros y 4 decimales")
     private BigDecimal costoUnitario;
+
+    /** HU-66: unidad alterna en la que viene la factura; sin ella, la unidad base. */
+    private Integer unidadId;
+
+    /** HU-65: lote y vencimiento, opcionales. */
+    @Size(max = 40, message = "El lote no puede tener mas de 40 caracteres")
+    private String lote;
+
+    private java.time.LocalDate fechaVencimiento;
 }

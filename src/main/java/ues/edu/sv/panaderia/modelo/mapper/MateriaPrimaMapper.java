@@ -19,6 +19,8 @@ public class MateriaPrimaMapper {
                 .precio(request.getPrecio())
                 .activo(true)
                 .stockMinimo(request.getStockMinimo() == null ? BigDecimal.ZERO : request.getStockMinimo())
+                .puntoReorden(request.getPuntoReorden() == null ? BigDecimal.ZERO : request.getPuntoReorden())
+                .cantidadReorden(request.getCantidadReorden())
                 .build();
     }
 
@@ -34,6 +36,10 @@ public class MateriaPrimaMapper {
         if (request.getStockMinimo() != null) {
             materiaPrima.setStockMinimo(request.getStockMinimo());
         }
+        if (request.getPuntoReorden() != null) {
+            materiaPrima.setPuntoReorden(request.getPuntoReorden());
+        }
+        materiaPrima.setCantidadReorden(request.getCantidadReorden());
     }
 
     public MateriaPrimaResponse toResponse(
@@ -48,6 +54,8 @@ public class MateriaPrimaMapper {
                 .precio(materiaPrima.getPrecio())
                 .activo(materiaPrima.getActivo())
                 .stockMinimo(materiaPrima.getStockMinimo())
+                .puntoReorden(materiaPrima.getPuntoReorden())
+                .cantidadReorden(materiaPrima.getCantidadReorden())
                 .build();
     }
 }

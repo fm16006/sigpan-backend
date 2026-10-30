@@ -32,4 +32,9 @@ public class CompraLineaResponse {
     private BigDecimal costoUnitario;
 
     private BigDecimal subtotal;
+    private String lote;
+    private java.time.LocalDate fechaVencimiento;
+    /** Unidad y cantidad como venian en la factura. */
+    private String unidadCompra;
+    private BigDecimal cantidadCompra;
 }
