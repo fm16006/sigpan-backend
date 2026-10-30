@@ -31,6 +31,12 @@ public class ManejadorExcepciones {
         return respuesta(HttpStatus.NOT_FOUND, ex.getMessage(), "NOT_FOUND");
     }
 
+    @ExceptionHandler(ExistenciaInsuficienteException.class)
+    public ResponseEntity<ErrorResponse> existenciaInsuficiente(ExistenciaInsuficienteException ex) {
+        return ResponseEntity.badRequest().body(ErrorResponse.builder().message(ex.getMessage())
+                .code("EXISTENCIA_INSUFICIENTE").faltantes(ex.getFaltantes()).build());
+    }
+
     @ExceptionHandler(SolicitudInvalidaException.class)
     public ResponseEntity<ErrorResponse> invalida(SolicitudInvalidaException ex) {
         return respuesta(HttpStatus.BAD_REQUEST, ex.getMessage(), "BAD_REQUEST");

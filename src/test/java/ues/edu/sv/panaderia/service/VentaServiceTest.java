@@ -370,6 +370,12 @@ class VentaServiceTest {
 
         assertTrue(error.getMessage().contains("disponible 3, solicitado 4"), error.getMessage());
         verify(ventaRepository, never()).save(any());
+
+        // HU-40: el error trae lo disponible para proponer el ajuste.
+        var faltante = ((ues.edu.sv.panaderia.excepcion.ExistenciaInsuficienteException) error).getFaltantes().get(0);
+        assertEquals(1, faltante.productoId());
+        assertEquals(4, faltante.solicitado());
+        assertEquals(3, faltante.disponible());
     }
 
     @Test

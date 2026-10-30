@@ -11,6 +11,7 @@ import ues.edu.sv.panaderia.config.EstadosPedido;
 import ues.edu.sv.panaderia.config.TipoEvento;
 import ues.edu.sv.panaderia.config.TipoMoviento;
 import ues.edu.sv.panaderia.excepcion.ConflictoException;
+import ues.edu.sv.panaderia.excepcion.ExistenciaInsuficienteException;
 import ues.edu.sv.panaderia.excepcion.RecursoNoEncontradoException;
 import ues.edu.sv.panaderia.excepcion.SolicitudInvalidaException;
 import ues.edu.sv.panaderia.excepcion.TotalCambioException;
@@ -356,6 +357,7 @@ public class VentaService {
 
         Map<Producto, Integer> lineas = new LinkedHashMap<>();
         List<String> faltantes = new ArrayList<>();
+        List<ExistenciaInsuficienteException.Faltante> ajustes = new ArrayList<>();
 
         for (Map.Entry<Integer, Integer> entrada : cantidades.entrySet()) {
 
@@ -385,14 +387,16 @@ public class VentaService {
                 faltantes.add(producto.getNombre() + " (disponible "
                         + disponible.stripTrailingZeros().toPlainString()
                         + ", solicitado " + entrada.getValue() + ")");
+                ajustes.add(new ExistenciaInsuficienteException.Faltante(producto.getId(), producto.getNombre(),
+                        entrada.getValue(), Math.max(0, disponible.intValue())));
             }
 
             lineas.put(producto, entrada.getValue());
         }
 
         if (!faltantes.isEmpty()) {
-            throw new SolicitudInvalidaException(
-                    "No hay existencia suficiente: " + String.join(", ", faltantes) + ".");
+            throw new ExistenciaInsuficienteException(
+                    "No hay existencia suficiente: " + String.join(", ", faltantes) + ".", ajustes);
         }
 
         // Se recalcula siempre con la configuracion vigente al confirmar: no se confia en un total cotizado antes.
