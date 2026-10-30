@@ -10,6 +10,7 @@ import ues.edu.sv.panaderia.modelo.dto.request.LineaVentaRequest;
 import ues.edu.sv.panaderia.modelo.dto.response.CotizacionResponse;
 import ues.edu.sv.panaderia.modelo.dto.response.LineaCotizadaResponse;
 import ues.edu.sv.panaderia.modelo.dto.response.ReglaDescartadaResponse;
+import ues.edu.sv.panaderia.modelo.entity.Liquidacion;
 import ues.edu.sv.panaderia.modelo.entity.Producto;
 import ues.edu.sv.panaderia.modelo.entity.Promocion;
 import ues.edu.sv.panaderia.modelo.entity.PromocionCategoria;
@@ -17,6 +18,7 @@ import ues.edu.sv.panaderia.repository.ComboDetalleRepository;
 import ues.edu.sv.panaderia.repository.PromocionCategoriaRepository;
 import ues.edu.sv.panaderia.repository.ComboRepository;
 import ues.edu.sv.panaderia.repository.EscalaPrecioRepository;
+import ues.edu.sv.panaderia.repository.LiquidacionRepository;
 import ues.edu.sv.panaderia.repository.ProductoRepository;
 import ues.edu.sv.panaderia.repository.PromocionProductoRepository;
 import ues.edu.sv.panaderia.repository.PromocionRepository;
@@ -25,6 +27,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Clock;
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -48,6 +51,7 @@ import java.util.stream.Collectors;
  *       descuenta el monto fijo por unidad. Aplica a todas las lineas de sus productos.</li>
  *   <li>COMBO:id. Se detecta cuando la canasta contiene todos sus productos en la cantidad requerida.
  *       Se aplica tantas veces como quepa; las unidades sobrantes van a precio normal.</li>
+ *   <li>LIQUIDACION:id (HU-28). Porcentaje sobre las unidades que exceden el umbral, solo dentro de su horario.</li>
  *   <li>ESCALA:id. Una sola candidata que aplica, a cada producto con tramo alcanzado, el tramo de mayor
  *       cantidad minima &lt;= cantidad total del producto en la canasta. El id es el menor tramo aplicado.</li>
  * </ul>
@@ -70,6 +74,8 @@ public class MotorPromocionesService {
     private final ComboRepository comboRepository;
     private final ComboDetalleRepository comboDetalleRepository;
     private final EscalaPrecioRepository escalaPrecioRepository;
+    private final LiquidacionRepository liquidacionRepository;
+    private final InventarioSucursalService inventarioSucursalService;
     private final Clock reloj;
 
     /** Cotiza una canasta con las reglas activas a la fecha local del establecimiento. No guarda nada. */
@@ -100,13 +106,15 @@ public class MotorPromocionesService {
             }
         }
 
-        CotizacionResponse cotizacion = calcular(cantidades, precios, categorias, cargarReglas(), LocalDate.now(reloj));
+        CotizacionResponse cotizacion = calcular(cantidades, precios, categorias, reglasVigentes(), LocalDate.now(reloj));
         // El motor no sabe de impuestos; solo marca las lineas exentas para que el IVA se calcule aparte.
         cotizacion.getLineas().forEach(l -> l.setExento(exentos.contains(l.getProductoId())));
         return cotizacion;
     }
 
-    private Reglas cargarReglas() {
+    /** Reglas activas ahora; las liquidaciones ya filtradas por hora y existencia. */
+    @Transactional(readOnly = true)
+    public Reglas reglasVigentes() {
 
         Map<Integer, Set<Integer>> productosPorPromocion = promocionProductoRepository.findByPromocionActivoTrue()
                 .stream()
@@ -159,7 +167,28 @@ public class MotorPromocionesService {
                         e.getPrecioUnitario()))
                 .toList();
 
-        return new Reglas(promociones, combos, escalas);
+        LocalTime ahora = LocalTime.now(reloj);
+        List<ReglaLiquidacion> liquidaciones = liquidacionRepository.findByActivoTrue().stream()
+                .map(l -> {
+                    int sobrante = unidadesSobrantes(l, ahora,
+                            inventarioSucursalService.existenciaProducto(l.getProducto().getId()));
+                    return sobrante <= 0 ? null : new ReglaLiquidacion(l.getId(), l.getProducto().getId(),
+                            l.getPorcentaje(), l.getPrioridad() == null ? 0 : l.getPrioridad(), sobrante);
+                })
+                .filter(java.util.Objects::nonNull)
+                .toList();
+
+        return new Reglas(promociones, combos, escalas, liquidaciones);
+    }
+
+    /** Unidades a liquidar: lo que pasa del umbral, dentro del horario; 0 si no rige. */
+    public static int unidadesSobrantes(Liquidacion liquidacion, LocalTime ahora, BigDecimal existencia) {
+
+        if (!Boolean.TRUE.equals(liquidacion.getActivo())
+                || ahora.isBefore(liquidacion.getHoraInicio()) || !ahora.isBefore(liquidacion.getHoraFin())) {
+            return 0;
+        }
+        return Math.max(0, existencia.intValue() - liquidacion.getUmbral());
     }
 
     // ------------------------------------------------------------------
@@ -167,17 +196,27 @@ public class MotorPromocionesService {
     // ------------------------------------------------------------------
 
     /** Reglas vigentes ya cargadas. */
-    public record Reglas(List<ReglaPromocion> promociones, List<ReglaCombo> combos, List<ReglaEscala> escalas) {
+    public record Reglas(List<ReglaPromocion> promociones, List<ReglaCombo> combos, List<ReglaEscala> escalas,
+                         List<ReglaLiquidacion> liquidaciones) {
 
         public Reglas {
             promociones = promociones == null ? List.of() : promociones;
             combos = combos == null ? List.of() : combos;
             escalas = escalas == null ? List.of() : escalas;
+            liquidaciones = liquidaciones == null ? List.of() : liquidaciones;
+        }
+
+        public Reglas(List<ReglaPromocion> promociones, List<ReglaCombo> combos, List<ReglaEscala> escalas) {
+            this(promociones, combos, escalas, List.of());
         }
 
         public static Reglas vacias() {
             return new Reglas(List.of(), List.of(), List.of());
         }
+    }
+
+    /** Liquidacion vigente: porcentaje sobre a lo sumo `unidades` del producto. */
+    public record ReglaLiquidacion(Integer id, Integer productoId, BigDecimal porcentaje, int prioridad, int unidades) {
     }
 
     /**
@@ -258,6 +297,9 @@ public class MotorPromocionesService {
         }
         for (ReglaCombo combo : reglas.combos()) {
             candidatas.add(candidataCombo(combo, cantidades, precios, brutoPorProducto, subtotal));
+        }
+        for (ReglaLiquidacion liquidacion : reglas.liquidaciones()) {
+            candidatas.add(candidataLiquidacion(liquidacion, cantidades, precios, brutoPorProducto, subtotal));
         }
         candidatas.add(candidataEscala(reglas.escalas(), cantidades, brutoPorProducto, subtotal));
 
@@ -397,6 +439,24 @@ public class MotorPromocionesService {
         if (limitado.signum() > 0) {
             aportes.put(productoId, new Aporte(limitado, etiqueta));
         }
+    }
+
+    private static Candidata candidataLiquidacion(ReglaLiquidacion liquidacion, Map<Integer, Integer> cantidades,
+                                                  Map<Integer, BigDecimal> precios, Map<Integer, BigDecimal> bruto,
+                                                  BigDecimal subtotal) {
+
+        Integer cantidad = cantidades.get(liquidacion.productoId());
+        if (cantidad == null) {
+            return null;
+        }
+        int unidades = Math.min(cantidad, liquidacion.unidades());
+        BigDecimal monto = importe(precios.get(liquidacion.productoId()), unidades)
+                .multiply(liquidacion.porcentaje()).divide(CIEN, 2, RoundingMode.HALF_UP);
+
+        String etiqueta = "LIQUIDACION:" + liquidacion.id();
+        Map<Integer, Aporte> aportes = new LinkedHashMap<>();
+        agregarAporte(aportes, liquidacion.productoId(), monto, etiqueta, bruto);
+        return Candidata.de(etiqueta, liquidacion.prioridad(), liquidacion.id(), aportes, subtotal);
     }
 
     private static Candidata candidataEscala(List<ReglaEscala> escalas, Map<Integer, Integer> cantidades,

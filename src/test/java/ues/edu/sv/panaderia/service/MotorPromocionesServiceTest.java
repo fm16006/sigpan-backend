@@ -436,4 +436,40 @@ class MotorPromocionesServiceTest {
 
         assertNull(c.getReglaAplicada());
     }
+
+    @Test
+    @DisplayName("HU-28: la liquidacion descuenta solo las unidades sobre el umbral")
+    void liquidacionSoloSobrante() {
+        Reglas conLiquidacion = new Reglas(List.of(), List.of(), List.of(),
+                List.of(new MotorPromocionesService.ReglaLiquidacion(4, 1, new BigDecimal("50"), 0, 3)));
+
+        CotizacionResponse c = MotorPromocionesService.calcular(canasta(1, 5), precios("1.00"), conLiquidacion, HOY);
+
+        assertEquals("LIQUIDACION:4", linea(c, 1).getRegla());
+        assertDinero("1.50", linea(c, 1).getDescuento()); // 3 de 5 unidades al 50 %
+    }
+
+    @Test
+    @DisplayName("HU-28: la liquidacion rige dentro del horario y con existencia sobre el umbral")
+    void liquidacionVigencia() {
+        ues.edu.sv.panaderia.modelo.entity.Liquidacion l = ues.edu.sv.panaderia.modelo.entity.Liquidacion.builder()
+                .umbral(10).horaInicio(java.time.LocalTime.of(17, 0)).horaFin(java.time.LocalTime.of(20, 0))
+                .porcentaje(new BigDecimal("30")).build();
+
+        assertEquals(0, MotorPromocionesService.unidadesSobrantes(l, java.time.LocalTime.of(16, 59), new BigDecimal("25")));
+        assertEquals(15, MotorPromocionesService.unidadesSobrantes(l, java.time.LocalTime.of(18, 0), new BigDecimal("25")));
+        assertEquals(0, MotorPromocionesService.unidadesSobrantes(l, java.time.LocalTime.of(18, 0), new BigDecimal("8")));
+        assertEquals(0, MotorPromocionesService.unidadesSobrantes(l, java.time.LocalTime.of(20, 0), new BigDecimal("25")));
+    }
+
+    @Test
+    @DisplayName("HU-28: compite con las demas reglas y gana la que deja menor total")
+    void liquidacionCompite() {
+        Reglas reglas = new Reglas(List.of(promo(1, "PORCENTAJE", "10", 0, 1)), List.of(), List.of(),
+                List.of(new MotorPromocionesService.ReglaLiquidacion(4, 1, new BigDecimal("50"), 0, 1)));
+
+        CotizacionResponse c = MotorPromocionesService.calcular(canasta(1, 10), precios("1.00"), reglas, HOY);
+
+        assertEquals("PROMOCION:1", c.getReglaAplicada()); // 10 % de 10 = 1.00 > 50 % de 1 = 0.50
+    }
 }

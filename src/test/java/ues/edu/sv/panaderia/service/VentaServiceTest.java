@@ -124,6 +124,9 @@ class VentaServiceTest {
     @Mock
     private NotificadorPedidos notificador;
 
+    @Mock
+    private ues.edu.sv.panaderia.repository.LiquidacionRepository liquidacionRepository;
+
     private VentaService service;
 
     /** Existencia por defecto de cada producto de la prueba. */
@@ -139,7 +142,7 @@ class VentaServiceTest {
         Clock reloj = Clock.fixed(Instant.parse("2026-10-10T15:00:00Z"), RelojConfig.ZONA_ESTABLECIMIENTO);
         MotorPromocionesService motor = new MotorPromocionesService(productoRepository, promocionRepository,
                 promocionProductoRepository, promocionCategoriaRepository, comboRepository, comboDetalleRepository,
-                escalaPrecioRepository, reloj);
+                escalaPrecioRepository, liquidacionRepository, inventarioSucursalService, reloj);
 
         service = new VentaService(ventaRepository, usuarioRepository, new VentaMapper(),
                 ventaDetalleRepository, new VentaDetalleMapper(), productoRepository,
