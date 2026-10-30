@@ -18,6 +18,7 @@ import ues.edu.sv.panaderia.config.SeguridadConfig;
 import ues.edu.sv.panaderia.modelo.dto.request.RegistroVentaRequest;
 import ues.edu.sv.panaderia.modelo.dto.response.CorteCajaResponse;
 import ues.edu.sv.panaderia.modelo.dto.response.CotizacionResponse;
+import ues.edu.sv.panaderia.modelo.dto.response.MasVendidoResponse;
 import ues.edu.sv.panaderia.modelo.dto.response.VentaResponse;
 import ues.edu.sv.panaderia.service.VentaService;
 
@@ -253,6 +254,19 @@ public class VentaController {
     ) {
 
         return ResponseEntity.ok(ventaService.cotizar(request));
+    }
+
+    @Operation(
+            summary = "Mas vendidos",
+            description = "Productos activos mas vendidos en los ultimos dias (por defecto 30), para la cuadricula del POS"
+    )
+    @GetMapping("/mas-vendidos")
+    public ResponseEntity<List<MasVendidoResponse>> masVendidos(
+            @RequestParam(defaultValue = "30") int dias,
+            @RequestParam(defaultValue = "12") int limite
+    ) {
+
+        return ResponseEntity.ok(ventaService.masVendidos(dias, limite));
     }
 
     @Operation(

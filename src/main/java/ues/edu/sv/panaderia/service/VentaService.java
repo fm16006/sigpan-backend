@@ -21,6 +21,7 @@ import ues.edu.sv.panaderia.modelo.dto.request.RegistroVentaRequest;
 import ues.edu.sv.panaderia.modelo.dto.response.CorteCajaResponse;
 import ues.edu.sv.panaderia.modelo.dto.response.CotizacionResponse;
 import ues.edu.sv.panaderia.modelo.dto.response.LineaCotizadaResponse;
+import ues.edu.sv.panaderia.modelo.dto.response.MasVendidoResponse;
 import ues.edu.sv.panaderia.modelo.dto.response.VentaResponse;
 import ues.edu.sv.panaderia.modelo.entity.Caja;
 import ues.edu.sv.panaderia.modelo.entity.InventarioProducto;
@@ -84,6 +85,16 @@ public class VentaService {
     public CotizacionResponse cotizar(RegistroVentaRequest request) {
 
         return calculadoraIva.aplicar(motorPromociones.cotizar(request.getLineas()));
+    }
+
+    /** HU-34: lo mas vendido en los ultimos dias, para la cuadricula del punto de venta. */
+    @Transactional(readOnly = true)
+    public List<MasVendidoResponse> masVendidos(int dias, int limite) {
+
+        LocalDateTime desde = LocalDate.now(reloj).minusDays(Math.max(1, dias)).atStartOfDay();
+        return ventaDetalleRepository.masVendidos(desde, Math.min(Math.max(1, limite), 50)).stream()
+                .map(f -> new MasVendidoResponse(((Number) f[0]).intValue(), (String) f[1], ((Number) f[2]).intValue()))
+                .toList();
     }
 
     @Transactional(readOnly = true)

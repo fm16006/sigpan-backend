@@ -15,6 +15,12 @@ import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import ues.edu.sv.panaderia.service.OfertaCatalogoService;
+import ues.edu.sv.panaderia.service.LiquidacionService;
+import ues.edu.sv.panaderia.service.TurnoCajaService;
+import ues.edu.sv.panaderia.control.OfertaCatalogoController;
+import ues.edu.sv.panaderia.control.LiquidacionController;
+import ues.edu.sv.panaderia.control.TurnoCajaController;
 import ues.edu.sv.panaderia.control.CategoriaController;
 import ues.edu.sv.panaderia.control.ComboController;
 import ues.edu.sv.panaderia.control.CompraController;
@@ -60,7 +66,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         FormulaController.class, MateriaPrimaController.class, RolController.class,
         EmpresaController.class, SucursalController.class,
         CompraController.class, ProveedorController.class, InventarioController.class,
-        CategoriaController.class, ComboController.class, ReporteController.class
+        CategoriaController.class, ComboController.class, ReporteController.class,
+        TurnoCajaController.class, LiquidacionController.class, OfertaCatalogoController.class
 })
 @Import(SeguridadConfig.class)
 @EnableConfigurationProperties(SeguridadProperties.class)
@@ -128,6 +135,15 @@ class SeguridadConfigTest {
     private ReporteService reporteService;
 
     @MockitoBean
+    private TurnoCajaService turnoCajaService;
+
+    @MockitoBean
+    private LiquidacionService liquidacionService;
+
+    @MockitoBean
+    private OfertaCatalogoService ofertaCatalogoService;
+
+    @MockitoBean
     private ReportesProperties reportesProperties;
 
     @BeforeEach
@@ -164,7 +180,26 @@ class SeguridadConfigTest {
             "CAJERO,          POST,  /ventas/mostrador,    201",
             "CAJERO,          POST,  /ventas/cotizar,      200",
             "CLIENTE,         POST,  /ventas/cotizar,      200",
-            "DESPACHADOR,     POST,  /ventas/cotizar,      403",
+            "DESPACHADOR,     POST,  /ventas/cotizar,      200",
+            "ANONIMO,         POST,  /ventas/cotizar,      200",
+            "ANONIMO,         GET,   /ventas/seguimiento?numero=1&correo=a@b.com, 200",
+            "ANONIMO,         GET,   /ventas/seguimiento,  400",
+            "DESPACHADOR,     PATCH, /ventas/1/avanzar,    200",
+            "CLIENTE,         PATCH, /ventas/1/avanzar,    403",
+            "CAJERO,          GET,   /ventas/mas-vendidos, 200",
+            "CLIENTE,         GET,   /ventas/mas-vendidos, 403",
+            "CAJERO,          GET,   /turnos/actual,       204",
+            "CAJERO,          POST,  /turnos/abrir,        422",
+            "ADMINISTRADOR,   GET,   /turnos,              200",
+            "CLIENTE,         GET,   /turnos/actual,       403",
+            "DESPACHADOR,     POST,  /turnos/abrir,        403",
+            "ANONIMO,         GET,   /turnos/actual,       401",
+            "ADMINISTRADOR,   GET,   /liquidaciones,       200",
+            "ADMINISTRADOR,   POST,  /liquidaciones,       422",
+            "CAJERO,          GET,   /liquidaciones,       403",
+            "JEFE_PRODUCCION, POST,  /liquidaciones,       403",
+            "ANONIMO,         GET,   /productos/ofertas,   200",
+            "CAJERO,          GET,   /productos/ofertas,   200",
             "CAJERO,          GET,   /ventas/corte,        200",
             "CAJERO,          GET,   /ventas/pedidos,      200",
             "CAJERO,          POST,  /ventas/pedido,       403",
