@@ -1,5 +1,7 @@
 package ues.edu.sv.panaderia.service;
 
+import java.math.RoundingMode;
+import ues.edu.sv.panaderia.excepcion.InsumosInsuficientesException;
 import ues.edu.sv.panaderia.excepcion.SolicitudInvalidaException;
 
 import ues.edu.sv.panaderia.excepcion.RecursoNoEncontradoException;
@@ -52,6 +54,7 @@ public class ProduccionService {
     private final CostoFormulaService costoFormulaService;
     private final ExplosionMaterialesService explosionMaterialesService;
     private final InventarioSucursalService inventarioSucursalService;
+    private final FormulaVersionService versionService;
 
     @Transactional
     public ProduccionResponse crear(ProduccionRequest request) throws JsonProcessingException {
@@ -85,6 +88,13 @@ public class ProduccionService {
                             + producto.getNombre() + "'");
         }
 
+        // HU-22: se compara contra la existencia al planificar.
+        List<InsumosInsuficientesException.Faltante> faltantes =
+                faltantes(explosionMaterialesService.calcular(formula, BigDecimal.valueOf(request.getCantidad())));
+        if (!faltantes.isEmpty() && !Boolean.TRUE.equals(request.getConfirmarConFaltante())) {
+            throw new InsumosInsuficientesException("Insumos insuficientes: " + describir(faltantes), faltantes);
+        }
+
         Produccion produccion =
                 produccionMapper.toEntity(
                         request,
@@ -93,6 +103,11 @@ public class ProduccionService {
                         inventarioSucursalService.principal()
                 );
         produccion.setEstado(ProducionEstado.PENDIENTE.name());
+        produccion.setFormulaVersion(versionService.registrar(formula));
+        if (!faltantes.isEmpty()) {
+            String constancia = describir(faltantes);
+            produccion.setFaltantes(constancia.length() > 500 ? constancia.substring(0, 499) + "…" : constancia);
+        }
 
         produccion =
                 produccionRepository.save(produccion);
@@ -144,10 +159,32 @@ public class ProduccionService {
                 .toList();
     }
 
+    /** HU-22: lo que faltaria para producir esa cantidad de lotes, sin guardar nada. */
+    @Transactional(readOnly = true)
+    public List<InsumosInsuficientesException.Faltante> factibilidad(Integer formulaId, Integer cantidad) {
+
+        if (cantidad == null || cantidad <= 0) {
+            throw new SolicitudInvalidaException("La cantidad debe ser mayor que cero");
+        }
+        Formula formula = formulaRepository.findById(formulaId)
+                .orElseThrow(() -> new RecursoNoEncontradoException("La formula no existe"));
+        return faltantes(explosionMaterialesService.calcular(formula, BigDecimal.valueOf(cantidad)));
+    }
+
     @Transactional
     public ProduccionResponse cambiarEstado(
             Integer id,
             String estado
+    ) throws JsonProcessingException {
+        return cambiarEstado(id, estado, null);
+    }
+
+    /** HU-21: al terminar se puede indicar lo que realmente salio. */
+    @Transactional
+    public ProduccionResponse cambiarEstado(
+            Integer id,
+            String estado,
+            BigDecimal cantidadObtenida
     ) throws JsonProcessingException {
 
         Produccion produccion = buscar(id);
@@ -161,7 +198,7 @@ public class ProduccionService {
         }
 
         if (destino == ProducionEstado.TERMINADO) {
-            registrarInventario(produccion);
+            registrarInventario(produccion, cantidadObtenida);
         }
 
         produccion.setEstado(destino.name());
@@ -188,7 +225,7 @@ public class ProduccionService {
         produccionRepository.delete(produccion);
     }
 
-    private void registrarInventario(Produccion produccion) throws JsonProcessingException {
+    private void registrarInventario(Produccion produccion, BigDecimal obtenida) throws JsonProcessingException {
 
         Formula formula = produccion.getFormula();
         BigDecimal lotes = BigDecimal.valueOf(produccion.getCantidad());
@@ -218,13 +255,32 @@ public class ProduccionService {
                     .build());
         }
 
-        MovimientoProductoRequest entrada = new MovimientoProductoRequest();
-        entrada.setInventarioId(inventarioProducto.getId());
-        entrada.setTipo(TipoMoviento.ENTRADA.name());
-        entrada.setCantidad(lotes.multiply(formula.getCantidadProduccion()));
-        entrada.setMotivo("Produccion #" + produccion.getId());
-        entrada.setCostoInicial(costoUnitario);
-        movimientoInventarioService.crear(entrada);
+        BigDecimal planificada = lotes.multiply(formula.getCantidadProduccion());
+        BigDecimal real = obtenida == null ? planificada : obtenida;
+        if (real.signum() < 0) {
+            throw new SolicitudInvalidaException("La cantidad obtenida no puede ser negativa");
+        }
+        BigDecimal merma = planificada.subtract(real);
+        produccion.setCantidadObtenida(real);
+        produccion.setMermaProceso(merma);
+
+        if (real.signum() > 0) {
+            // El costo de lo que se perdio lo absorbe lo que si salio.
+            BigDecimal costoReal = costoUnitario.multiply(planificada).divide(real, 4, RoundingMode.HALF_UP);
+            MovimientoProductoRequest entrada = new MovimientoProductoRequest();
+            entrada.setInventarioId(inventarioProducto.getId());
+            entrada.setTipo(TipoMoviento.ENTRADA.name());
+            entrada.setCantidad(real);
+            entrada.setMotivo("Produccion #" + produccion.getId());
+            entrada.setCostoInicial(costoReal);
+            movimientoInventarioService.crear(entrada);
+        }
+        if (merma.signum() != 0) {
+            logService.registrarCambio(TipoEvento.AJUSTE_INVENTARIO.name(),
+                    "merma de proceso en la produccion " + produccion.getId() + " de "
+                            + produccion.getProducto().getNombre(),
+                    Map.of("planificada", planificada), Map.of("obtenida", real, "merma", merma));
+        }
     }
 
     private void verificarFactibilidad(
@@ -256,6 +312,29 @@ public class ProduccionService {
             throw new SolicitudInvalidaException(
                     "Insumos insuficientes: " + String.join(", ", faltantes));
         }
+    }
+
+    private List<InsumosInsuficientesException.Faltante> faltantes(
+            List<ExplosionMaterialesService.InsumoRequerido> requeridos) {
+
+        List<InsumosInsuficientesException.Faltante> faltantes = new ArrayList<>();
+        for (ExplosionMaterialesService.InsumoRequerido insumo : requeridos) {
+            MateriaPrima materia = insumo.materiaPrima();
+            BigDecimal disponible = inventarioSucursalService.existenciaMateria(materia.getId());
+            if (disponible.compareTo(insumo.cantidadRequerida()) < 0) {
+                faltantes.add(new InsumosInsuficientesException.Faltante(materia.getId(), materia.getNombre(),
+                        materia.getUnidadMedida(), insumo.cantidadRequerida(), disponible,
+                        insumo.cantidadRequerida().subtract(disponible)));
+            }
+        }
+        return faltantes;
+    }
+
+    private static String describir(List<InsumosInsuficientesException.Faltante> faltantes) {
+        return faltantes.stream()
+                .map(f -> f.materiaPrima() + " (faltan " + f.falta().stripTrailingZeros().toPlainString()
+                        + " " + f.unidad() + ")")
+                .collect(java.util.stream.Collectors.joining(", "));
     }
 
     private Produccion buscar(Integer id) {

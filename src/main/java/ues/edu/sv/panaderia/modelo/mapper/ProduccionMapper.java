@@ -47,6 +47,11 @@ public class ProduccionMapper {
                 .fecha(produccion.getFecha())
                 .comentario(produccion.getComentario())
                 .fechaPlanificada(produccion.getFechaPlanificada())
+                .formulaVersion(produccion.getFormulaVersion())
+                .cantidadPlanificada(produccion.cantidadPlanificada())
+                .cantidadObtenida(produccion.getCantidadObtenida())
+                .mermaProceso(produccion.getMermaProceso())
+                .faltantes(produccion.getFaltantes())
                 .build();
     }
 }

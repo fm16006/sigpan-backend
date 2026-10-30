@@ -57,6 +57,12 @@ public class ManejadorExcepciones {
         return respuesta(HttpStatus.CONFLICT, ex.getMessage(), "TOTAL_CAMBIO");
     }
 
+    @ExceptionHandler(InsumosInsuficientesException.class)
+    public ResponseEntity<ErrorResponse> insumosInsuficientes(InsumosInsuficientesException ex) {
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(ErrorResponse.builder().message(ex.getMessage())
+                .code("INSUMOS_INSUFICIENTES").faltantes(ex.getFaltantes()).build());
+    }
+
     @ExceptionHandler(ConflictoException.class)
     public ResponseEntity<ErrorResponse> conflicto(ConflictoException ex) {
         return respuesta(HttpStatus.CONFLICT, ex.getMessage(), "CONFLICT");

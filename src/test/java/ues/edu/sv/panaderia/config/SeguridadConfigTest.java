@@ -67,7 +67,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         EmpresaController.class, SucursalController.class,
         CompraController.class, ProveedorController.class, InventarioController.class,
         CategoriaController.class, ComboController.class, ReporteController.class,
-        TurnoCajaController.class, LiquidacionController.class, OfertaCatalogoController.class
+        TurnoCajaController.class, LiquidacionController.class, OfertaCatalogoController.class,
+        ues.edu.sv.panaderia.control.InventarioInsumosController.class,
+        ues.edu.sv.panaderia.control.TomaFisicaController.class
 })
 @Import(SeguridadConfig.class)
 @EnableConfigurationProperties(SeguridadProperties.class)
@@ -82,6 +84,15 @@ class SeguridadConfigTest {
 
     @MockitoBean
     private ProductoService productoService;
+
+    @MockitoBean
+    private ues.edu.sv.panaderia.service.FormulaVersionService formulaVersionService;
+
+    @MockitoBean
+    private ues.edu.sv.panaderia.service.InventarioInsumosService inventarioInsumosService;
+
+    @MockitoBean
+    private ues.edu.sv.panaderia.service.TomaFisicaService tomaFisicaService;
 
     @MockitoBean
     private UsuarioService usuarioService;
@@ -169,6 +180,13 @@ class SeguridadConfigTest {
     @DisplayName("cada rol accede solo a lo que le corresponde")
     @CsvSource({
             "ANONIMO,         GET,   /productos,           200",
+            "CAJERO,          GET,   /materias-primas/1/existencia, 200",
+            "CAJERO,          GET,   /materias-primas/1/kardex, 403",
+            "BODEGUERO,       GET,   /materias-primas/1/kardex, 200",
+            "BODEGUERO,       GET,   /materias-primas/alertas-reorden, 200",
+            "BODEGUERO,       GET,   /tomas-fisicas,       200",
+            "JEFE_PRODUCCION, POST,  /tomas-fisicas,       403",
+            "JEFE_PRODUCCION, GET,   /formulas/1/versiones, 200",
             "ANONIMO,         GET,   /ventas/pedidos,      401",
             "ANONIMO,         GET,   /usuarios,            401",
             "ANONIMO,         POST,  /usuarios/login/google, 422",

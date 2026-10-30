@@ -37,6 +37,7 @@ import org.mockito.ArgumentCaptor;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import ues.edu.sv.panaderia.excepcion.InsumosInsuficientesException;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
@@ -68,6 +69,9 @@ class ProduccionServiceTest {
     @Mock
     private InventarioSucursalService inventarioSucursalService;
 
+    @Mock
+    private FormulaVersionService versionService;
+
     private ProduccionService service;
 
     private final Sucursal principal = Sucursal.builder().id(1).nombre("Principal").codigo("PRI").build();
@@ -88,7 +92,8 @@ class ProduccionServiceTest {
                 new ObjectMapper().findAndRegisterModules(),
                 new CostoFormulaService(formulaRepository, movimientoInventarioRepository),
                 new ExplosionMaterialesService(formulaRepository, inventarioSucursalService),
-                inventarioSucursalService
+                inventarioSucursalService,
+                versionService
         );
 
         producto = Producto.builder().id(1).nombre("Pan frances")
@@ -218,6 +223,44 @@ class ProduccionServiceTest {
         ArgumentCaptor<Produccion> guardada = ArgumentCaptor.forClass(Produccion.class);
         verify(produccionRepository).save(guardada.capture());
         assertEquals(fecha, guardada.getValue().getFechaPlanificada());
+    }
+
+    @Test
+    @DisplayName("HU-22: si faltan insumos al planificar avisa cuanto falta; confirmando deja constancia")
+    void planificarConFaltante() throws Exception {
+        when(productoRepository.findById(1)).thenReturn(Optional.of(producto));
+        when(formulaRepository.findById(2)).thenReturn(Optional.of(formula));
+        when(versionService.registrar(formula)).thenReturn(3);
+        ProduccionRequest pedido = ProduccionRequest.builder().productoId(1).formulaId(2).cantidad(6)
+                .fechaPlanificada(LocalDate.now()).build();
+
+        InsumosInsuficientesException error = assertThrows(InsumosInsuficientesException.class,
+                () -> service.crear(pedido));
+        assertEquals(0, new BigDecimal("2").compareTo(error.getFaltantes().get(0).falta()));
+        verify(produccionRepository, never()).save(any());
+
+        pedido.setConfirmarConFaltante(true);
+        service.crear(pedido);
+
+        ArgumentCaptor<Produccion> guardada = ArgumentCaptor.forClass(Produccion.class);
+        verify(produccionRepository).save(guardada.capture());
+        assertEquals("Harina (faltan 2 kg)", guardada.getValue().getFaltantes());
+        assertEquals(3, guardada.getValue().getFormulaVersion());
+    }
+
+    @Test
+    @DisplayName("HU-21: lo obtenido entra al inventario y la diferencia queda como merma de proceso")
+    void cantidadObtenida() throws Exception {
+        Produccion orden = orden("PRODUCION", 2);
+        when(produccionRepository.findById(7)).thenReturn(Optional.of(orden));
+
+        service.cambiarEstado(7, "TERMINADO", new BigDecimal("35"));
+
+        ArgumentCaptor<MovimientoProductoRequest> entrada = ArgumentCaptor.forClass(MovimientoProductoRequest.class);
+        verify(movimientoInventarioService).crear(entrada.capture());
+        assertEquals(0, new BigDecimal("35").compareTo(entrada.getValue().getCantidad()));
+        assertEquals(0, new BigDecimal("5").compareTo(orden.getMermaProceso()));
+        assertEquals(0, new BigDecimal("35").compareTo(orden.getCantidadObtenida()));
     }
 
     @Test

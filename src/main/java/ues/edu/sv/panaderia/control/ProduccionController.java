@@ -170,12 +170,22 @@ public class ProduccionController {
     @PatchMapping("/{id}/estado")
     public ResponseEntity<ProduccionResponse> cambiarEstado(
             @PathVariable Integer id,
-            @RequestParam String estado
+            @RequestParam String estado,
+            @RequestParam(required = false) java.math.BigDecimal cantidadObtenida
     ) throws JsonProcessingException {
 
         return ResponseEntity.ok(
-                produccionService.cambiarEstado(id, estado)
+                produccionService.cambiarEstado(id, estado, cantidadObtenida)
         );
+    }
+
+    /** HU-22: faltantes para producir esa cantidad de lotes. */
+    @GetMapping("/factibilidad")
+    public ResponseEntity<java.util.List<ues.edu.sv.panaderia.excepcion.InsumosInsuficientesException.Faltante>> factibilidad(
+            @RequestParam Integer formulaId,
+            @RequestParam Integer cantidad) {
+
+        return ResponseEntity.ok(produccionService.factibilidad(formulaId, cantidad));
     }
 
     @Operation(

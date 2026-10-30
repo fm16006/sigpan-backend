@@ -51,6 +51,27 @@ public class Produccion {
     @Column(name = "fecha_planificada", nullable = false)
     private LocalDate fechaPlanificada;
 
+    /** HU-17: version de la formula al confirmarse. */
+    @Column(name = "formula_version")
+    private Integer formulaVersion;
+
+    /** HU-21: unidades que salieron y diferencia contra lo planificado. */
+    @Column(name = "cantidad_obtenida", precision = 10, scale = 3)
+    private java.math.BigDecimal cantidadObtenida;
+
+    @Column(name = "merma_proceso", precision = 10, scale = 3)
+    private java.math.BigDecimal mermaProceso;
+
+    /** HU-22: faltantes con los que se confirmo de todos modos. */
+    @Column(length = 500)
+    private String faltantes;
+
+    /** Unidades esperadas: lotes por rendimiento de la formula. */
+    public java.math.BigDecimal cantidadPlanificada() {
+        return formula == null || formula.getCantidadProduccion() == null || cantidad == null ? null
+                : formula.getCantidadProduccion().multiply(java.math.BigDecimal.valueOf(cantidad));
+    }
+
     @OneToMany(
             mappedBy = "produccion",
             cascade = CascadeType.ALL,

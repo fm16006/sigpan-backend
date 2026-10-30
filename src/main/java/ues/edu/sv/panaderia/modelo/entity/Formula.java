@@ -33,6 +33,11 @@ public class Formula {
     @Column(name = "cantidad_producida", nullable = false, precision = 10, scale = 2)
     private BigDecimal cantidadProduccion;
 
+    /** HU-17: version vigente. */
+    @Column(nullable = false)
+    @Builder.Default
+    private Integer version = 1;
+
     /** Merma esperada de proceso (DD-06), en porcentaje entre 0 y 100. */
     @Column(name = "porcentaje_merma", nullable = false, precision = 5, scale = 2)
     @Builder.Default

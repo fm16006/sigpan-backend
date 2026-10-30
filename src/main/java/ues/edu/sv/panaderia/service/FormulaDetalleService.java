@@ -34,6 +34,7 @@ public class FormulaDetalleService {
     private final FormulaDetalleMapper formulaDetalleMapper;
     private final LogService logService;
     private final ObjectMapper objectMapper;
+    private final FormulaVersionService versionService;
 
     @Transactional
     public FormulaDetalleResponse crear(
@@ -58,6 +59,7 @@ public class FormulaDetalleService {
         );
 
         detalle = formulaDetalleRepository.save(detalle);
+        versionService.registrar(formula);
         logService.guardar(TipoEvento.REGISTRO_INFORMACION.name(), "se ha agregado informacion a la formula "+formula.getNombre(),
                 objectMapper.writeValueAsString(formulaDetalleMapper.toResponse(detalle)));
         return formulaDetalleMapper.toResponse(detalle);
@@ -136,6 +138,7 @@ public class FormulaDetalleService {
         );
 
         detalle = formulaDetalleRepository.save(detalle);
+        versionService.registrar(formula);
         logService.guardar(TipoEvento.ACTUALIZACION_INFORMACION.name(), "se ha actualizado la formula "+formula.getNombre(),objectMapper.writeValueAsString(formulaDetalleMapper.toResponse(detalle)));
         return formulaDetalleMapper.toResponse(detalle);
     }
@@ -147,7 +150,10 @@ public class FormulaDetalleService {
                 formulaDetalleRepository.findById(id)
                         .orElseThrow(() -> new RecursoNoEncontradoException("El detalle de fórmula no existe"));
         logService.guardar(TipoEvento.ELIMINAR_INFORMACION.name(), "se ha eliminado un detalle de formula "+detalle.getFormula().getNombre(),objectMapper.writeValueAsString(formulaDetalleMapper.toResponse(detalle)));
+        Formula formula = detalle.getFormula();
         formulaDetalleRepository.delete(detalle);
+        formulaDetalleRepository.flush();
+        versionService.registrar(formula);
     }
 
     private void validarInsumo(Formula formula, MateriaPrima materiaPrima, Integer detalleId) {

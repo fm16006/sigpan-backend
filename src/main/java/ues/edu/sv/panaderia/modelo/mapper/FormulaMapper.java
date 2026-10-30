@@ -63,6 +63,7 @@ public class FormulaMapper {
                 .producto(
                         formula.getProducto().getNombre()
                 )
+                .version(formula.getVersion())
                 .build();
     }
 }
