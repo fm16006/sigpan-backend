@@ -1,6 +1,7 @@
 package ues.edu.sv.panaderia.modelo.mapper;
 
 import org.springframework.stereotype.Component;
+import ues.edu.sv.panaderia.config.EstadosPedido;
 import ues.edu.sv.panaderia.modelo.dto.response.VentaDetalleResponse;
 import ues.edu.sv.panaderia.modelo.dto.response.VentaResponse;
 import ues.edu.sv.panaderia.modelo.entity.Venta;
@@ -42,6 +43,11 @@ public class VentaMapper {
                 .efectivoRecibido(venta.getEfectivoRecibido())
                 .montoTarjeta(venta.getMontoTarjeta())
                 .cambio(venta.getCambio())
+                .modalidad(venta.getModalidad())
+                .fechaProgramada(venta.getFechaProgramada())
+                .direccionEntrega(venta.getDireccionEntrega())
+                .telefonoContacto(venta.getTelefonoContacto())
+                .siguienteEstado(EstadosPedido.siguiente(venta))
                 .build();
     }
 

@@ -31,4 +31,8 @@ public class PedidoEstado {
 
     @Column(length = 255)
     private String comentario;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "usuario_id")
+    private Usuario usuario;
 }

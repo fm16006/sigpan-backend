@@ -156,12 +156,47 @@ public class VentaController {
     @PatchMapping("/{id}/estado")
     public ResponseEntity<VentaResponse> cambiarEstado(
             @PathVariable Integer id,
-            @RequestParam String estado
+            @RequestParam String estado,
+            @AuthenticationPrincipal Jwt jwt
     ) throws JsonProcessingException {
 
         return ResponseEntity.ok(
-                ventaService.cambiarEstadoPedido(id, estado)
+                ventaService.cambiarEstadoPedido(id, estado, usuarioId(jwt))
         );
+    }
+
+    @Operation(
+            summary = "Avanzar pedido",
+            description = "Lleva el pedido a su siguiente estado (siguienteEstado en la respuesta)"
+    )
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Pedido avanzado"),
+            @ApiResponse(responseCode = "409", description = "El pedido ya termino")
+    })
+    @PatchMapping("/{id}/avanzar")
+    public ResponseEntity<VentaResponse> avanzar(
+            @PathVariable Integer id,
+            @AuthenticationPrincipal Jwt jwt
+    ) throws JsonProcessingException {
+
+        return ResponseEntity.ok(ventaService.avanzarPedido(id, usuarioId(jwt)));
+    }
+
+    @Operation(
+            summary = "Seguimiento de pedido",
+            description = "Consulta publica con el numero de pedido y el correo de la cuenta; incluye la linea de tiempo"
+    )
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Pedido encontrado"),
+            @ApiResponse(responseCode = "404", description = "No coincide el numero con el correo")
+    })
+    @GetMapping("/seguimiento")
+    public ResponseEntity<VentaResponse> seguimiento(
+            @RequestParam Integer numero,
+            @RequestParam String correo
+    ) {
+
+        return ResponseEntity.ok(ventaService.seguimiento(numero, correo));
     }
 
     @Operation(

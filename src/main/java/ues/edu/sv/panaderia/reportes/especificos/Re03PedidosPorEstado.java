@@ -4,6 +4,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Component;
+import ues.edu.sv.panaderia.config.EstadosPedido;
 import ues.edu.sv.panaderia.config.Roles;
 import ues.edu.sv.panaderia.reportes.FormateadorValores;
 import ues.edu.sv.panaderia.reportes.Reporte;
@@ -52,8 +53,8 @@ public class Re03PedidosPorEstado implements Reporte {
     public static final String CODIGO = "RE-03";
 
     /** Estados reales de un pedido en linea, en el orden de su ciclo. */
-    static final List<String> ESTADOS = List.of("PENDIENTE", "EN_PREPARACION", "LISTO", "ENTREGADO", "CANCELADO");
-    private static final List<String> EN_CURSO = List.of("PENDIENTE", "EN_PREPARACION", "LISTO");
+    static final List<String> ESTADOS = EstadosPedido.TODOS;
+    private static final List<String> EN_CURSO = EstadosPedido.EN_CURSO;
 
     private static final BigDecimal MINUTOS_POR_HORA = BigDecimal.valueOf(60);
 
@@ -207,14 +208,7 @@ public class Re03PedidosPorEstado implements Reporte {
     }
 
     static String etiqueta(String estado) {
-        return switch (estado) {
-            case "PENDIENTE" -> "Pendiente";
-            case "EN_PREPARACION" -> "En preparación";
-            case "LISTO" -> "Listo";
-            case "ENTREGADO" -> "Entregado";
-            case "CANCELADO" -> "Cancelado";
-            default -> estado;
-        };
+        return EstadosPedido.etiqueta(estado);
     }
 
     private record Pedido(int id, String cliente, LocalDateTime fecha, String estado, BigDecimal horasEnEstado,

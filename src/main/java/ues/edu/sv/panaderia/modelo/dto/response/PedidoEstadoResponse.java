@@ -20,4 +20,7 @@ public class PedidoEstadoResponse {
     private LocalDateTime fecha;
 
     private String comentario;
+
+    /** Quien hizo el cambio; nulo en la consulta publica. */
+    private String usuario;
 }

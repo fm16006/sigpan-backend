@@ -703,11 +703,11 @@ class ReportesEspecificosIntegracionTest {
 
         assertTexto("#" + o7, f.get(1).get("pedido"));
         assertTexto("Sin cuenta", f.get(1).get("cliente"));
-        assertTexto("Pendiente", f.get(1).get("estado"));
+        assertTexto("Recibido", f.get(1).get("estado"));
         assertNumero("194.00", f.get(1).get("horasEnEstado"));
 
         assertTexto("#" + o2, f.get(2).get("pedido"));
-        assertTexto("En preparación", f.get(2).get("estado"));
+        assertTexto("En producción", f.get(2).get("estado"));
         assertNumero("36.00", f.get(2).get("horasEnEstado"));
 
         assertTexto("#" + o1, f.get(3).get("pedido"));
@@ -731,7 +731,8 @@ class ReportesEspecificosIntegracionTest {
         JsonNode t = r.get("totales");
         assertTexto("Totales", t.get("pedido"));
         assertTexto("7 pedidos", t.get("cliente"));
-        assertTexto(resumenEstados("Pendiente 2", "En preparación 1", "Listo 1", "Entregado 2", "Cancelado 1"), t.get("estado"));
+        assertTexto(resumenEstados("Recibido 2", "Confirmado 0", "En producción 1", "Listo 1", "En ruta 0",
+                "En espera de retiro 0", "Entregado 2", "Cancelado 1"), t.get("estado"));
         assertNumero("13.75", t.get("horasCiclo")); // (24 + 3.5) / 2
         assertNumero("155.00", t.get("total"));      // sin el cancelado de 60.00
     }
@@ -742,7 +743,8 @@ class ReportesEspecificosIntegracionTest {
         JsonNode listos = verJson(RE03 + "&estado=LISTO");
         assertEquals(1, listos.get("filas").size());
         assertTexto("#" + o3, listos.get("filas").get(0).get("pedido"));
-        assertTexto(resumenEstados("Pendiente 0", "En preparación 0", "Listo 1", "Entregado 0", "Cancelado 0"),
+        assertTexto(resumenEstados("Recibido 0", "Confirmado 0", "En producción 0", "Listo 1", "En ruta 0",
+                "En espera de retiro 0", "Entregado 0", "Cancelado 0"),
                 listos.get("totales").get("estado"));
         assertTexto("1 pedido", listos.get("totales").get("cliente"));
         assertVacio(listos.get("totales").get("horasCiclo"));
@@ -755,7 +757,7 @@ class ReportesEspecificosIntegracionTest {
         // El pedido del 30/04 23:59 no entra en mayo, pero sí en abril; la venta de mostrador nunca.
         JsonNode abril = verJson("/reportes/RE-03?desde=2032-04-01&hasta=2032-04-30");
         assertEquals(1, abril.get("filas").size());
-        assertTexto("Pendiente", abril.get("filas").get(0).get("estado"));
+        assertTexto("Recibido", abril.get("filas").get(0).get("estado"));
 
         JsonNode vacio = verJson("/reportes/RE-03?desde=2031-01-01&hasta=2031-01-31");
         assertEquals(0, vacio.get("filas").size());
@@ -764,13 +766,13 @@ class ReportesEspecificosIntegracionTest {
     }
 
     @Test
-    @DisplayName("RE-03: el contrato ofrece los cinco estados reales del pedido")
+    @DisplayName("RE-03: el contrato ofrece los ocho estados del pedido")
     void re03Contrato() throws Exception {
         mvc.perform(get("/reportes").with(como(Roles.DESPACHADOR)))
                 .andExpect(jsonPath("$[?(@.codigo=='RE-03')].parametros[1].clave").value("estado"))
-                .andExpect(jsonPath("$[?(@.codigo=='RE-03')].parametros[1].opciones.length()").value(5))
-                .andExpect(jsonPath("$[?(@.codigo=='RE-03')].parametros[1].opciones[1].valor").value("EN_PREPARACION"))
-                .andExpect(jsonPath("$[?(@.codigo=='RE-03')].parametros[1].opciones[1].etiqueta").value("En preparación"));
+                .andExpect(jsonPath("$[?(@.codigo=='RE-03')].parametros[1].opciones.length()").value(8))
+                .andExpect(jsonPath("$[?(@.codigo=='RE-03')].parametros[1].opciones[2].valor").value("EN_PREPARACION"))
+                .andExpect(jsonPath("$[?(@.codigo=='RE-03')].parametros[1].opciones[2].etiqueta").value("En producción"));
         mvc.perform(get(RE03 + "&estado=EXTRAVIADO").with(como(Roles.DESPACHADOR)))
                 .andExpect(status().isBadRequest());
     }

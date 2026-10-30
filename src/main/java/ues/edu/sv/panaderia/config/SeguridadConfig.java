@@ -144,8 +144,9 @@ public class SeguridadConfig {
                         .hasAnyRole(Roles.CAJERO, Roles.ADMINISTRADOR)
                         .requestMatchers(HttpMethod.GET, "/ventas/pedidos")
                         .hasAnyRole(Roles.CAJERO, Roles.DESPACHADOR, Roles.ADMINISTRADOR)
-                        .requestMatchers(HttpMethod.PATCH, "/ventas/*/estado")
+                        .requestMatchers(HttpMethod.PATCH, "/ventas/*/estado", "/ventas/*/avanzar")
                         .hasAnyRole(Roles.CAJERO, Roles.DESPACHADOR, Roles.ADMINISTRADOR)
+                        .requestMatchers(HttpMethod.GET, "/ventas/seguimiento").permitAll()
 
                         .requestMatchers(HttpMethod.GET, "/reportes", "/reportes/**")
                         .hasAnyRole(ROLES_REPORTES)

@@ -37,6 +37,18 @@ public class RegistroVentaRequest {
     /** Solo en el pago mixto. */
     private java.math.BigDecimal montoTarjeta;
 
+    /** Pedido en linea: RETIRO (por defecto) o ENTREGA. */
+    private String modalidad;
+
+    /** Fecha y hora de retiro o entrega; nula es lo antes posible. */
+    private java.time.LocalDateTime fechaProgramada;
+
+    @jakarta.validation.constraints.Size(max = 255, message = "La dirección admite hasta 255 caracteres.")
+    private String direccionEntrega;
+
+    @jakarta.validation.constraints.Size(max = 30, message = "El teléfono admite hasta 30 caracteres.")
+    private String telefonoContacto;
+
     public RegistroVentaRequest(List<LineaVentaRequest> lineas) {
         this.lineas = lineas;
     }

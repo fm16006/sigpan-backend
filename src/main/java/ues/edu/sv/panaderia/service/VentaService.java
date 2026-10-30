@@ -7,6 +7,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import ues.edu.sv.panaderia.config.EstadosPedido;
 import ues.edu.sv.panaderia.config.TipoEvento;
 import ues.edu.sv.panaderia.config.TipoMoviento;
 import ues.edu.sv.panaderia.excepcion.ConflictoException;
@@ -29,6 +30,7 @@ import ues.edu.sv.panaderia.modelo.entity.TurnoCaja;
 import ues.edu.sv.panaderia.modelo.entity.Usuario;
 import ues.edu.sv.panaderia.modelo.entity.Venta;
 import ues.edu.sv.panaderia.modelo.entity.VentaDetalle;
+import ues.edu.sv.panaderia.modelo.mapper.PedidoEstadoMapper;
 import ues.edu.sv.panaderia.modelo.mapper.VentaDetalleMapper;
 import ues.edu.sv.panaderia.modelo.mapper.VentaMapper;
 import ues.edu.sv.panaderia.repository.PedidoEstadoRepository;
@@ -39,13 +41,13 @@ import ues.edu.sv.panaderia.repository.VentaDetalleRepository;
 import ues.edu.sv.panaderia.repository.VentaRepository;
 
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -58,17 +60,6 @@ public class VentaService {
     public static final String COMPLETADA = "COMPLETADA";
     public static final String PENDIENTE = "PENDIENTE";
     public static final String CANCELADO = "CANCELADO";
-    public static final Set<String> ESTADOS_PEDIDO =
-            Set.of(PENDIENTE, "EN_PREPARACION", "LISTO", "ENTREGADO", CANCELADO);
-
-    private static final Map<String, Set<String>> TRANSICIONES_PEDIDO = Map.of(
-            PENDIENTE, Set.of("EN_PREPARACION", CANCELADO),
-            "EN_PREPARACION", Set.of("LISTO", CANCELADO),
-            "LISTO", Set.of("ENTREGADO", CANCELADO),
-            "ENTREGADO", Set.of(),
-            CANCELADO, Set.of()
-    );
-
     private final VentaRepository ventaRepository;
     private final UsuarioRepository usuarioRepository;
     private final VentaMapper ventaMapper;
@@ -83,6 +74,9 @@ public class VentaService {
     private final TurnoCajaRepository turnoCajaRepository;
     private final InventarioSucursalService inventarioSucursalService;
     private final CalculadoraIva calculadoraIva;
+    private final NotificadorPedidos notificador;
+    private final PedidoEstadoMapper pedidoEstadoMapper;
+    private final Clock reloj;
 
     /** Cotiza la canasta con el motor de promociones. No registra nada. */
     @Transactional(readOnly = true)
@@ -156,7 +150,7 @@ public class VentaService {
 
         return ventaRepository.findByUsuarioIdOrderByFechaDesc(usuarioId)
                 .stream()
-                .map(this::conDetalles)
+                .map(this::conHistorial)
                 .toList();
     }
 
@@ -165,16 +159,55 @@ public class VentaService {
 
         return ventaRepository.findByTipoOrderByFechaDesc(TIPO_EN_LINEA)
                 .stream()
-                .map(this::conDetalles)
+                .map(this::conHistorial)
                 .toList();
+    }
+
+    /** HU-42: consulta publica con el numero de pedido y el correo de la cuenta. */
+    @Transactional(readOnly = true)
+    public VentaResponse seguimiento(Integer numero, String correo) {
+
+        Venta venta = ventaRepository.findById(numero)
+                .filter(v -> TIPO_EN_LINEA.equals(v.getTipo()))
+                .filter(v -> v.getUsuario() != null && correo != null
+                        && v.getUsuario().getEmail().equalsIgnoreCase(correo.trim()))
+                .orElseThrow(() -> new RecursoNoEncontradoException("No encontramos un pedido con esos datos."));
+
+        VentaResponse response = conHistorial(venta);
+        response.getHistorial().forEach(h -> h.setUsuario(null));
+        response.getDetalles().forEach(d -> d.setReglaAplicada(null));
+        return response;
     }
 
     @Transactional
     public VentaResponse cambiarEstadoPedido(Integer id, String estado) throws JsonProcessingException {
 
-        if (estado == null || !ESTADOS_PEDIDO.contains(estado)) {
+        return cambiarEstadoPedido(id, estado, null);
+    }
+
+    /** HU-41: un gesto lleva el pedido a su siguiente estado. */
+    @Transactional
+    public VentaResponse avanzarPedido(Integer id, Integer usuarioId) throws JsonProcessingException {
+
+        Venta venta = pedido(id);
+        String siguiente = EstadosPedido.siguiente(venta);
+        if (siguiente == null) {
+            throw new ConflictoException("El pedido ya no avanza: está " + EstadosPedido.etiqueta(venta.getEstado()) + ".");
+        }
+        return cambiar(venta, siguiente, usuarioId);
+    }
+
+    @Transactional
+    public VentaResponse cambiarEstadoPedido(Integer id, String estado, Integer usuarioId)
+            throws JsonProcessingException {
+
+        if (estado == null || !EstadosPedido.TODOS.contains(estado)) {
             throw new SolicitudInvalidaException("Estado no valido: " + estado);
         }
+        return cambiar(pedido(id), estado, usuarioId);
+    }
+
+    private Venta pedido(Integer id) {
 
         Venta venta = ventaRepository.findById(id)
                 .orElseThrow(() -> new RecursoNoEncontradoException("La venta no existe."));
@@ -182,8 +215,12 @@ public class VentaService {
         if (!TIPO_EN_LINEA.equals(venta.getTipo())) {
             throw new ConflictoException("Solo los pedidos en linea cambian de estado.");
         }
+        return venta;
+    }
 
-        if (!TRANSICIONES_PEDIDO.getOrDefault(venta.getEstado(), Set.of()).contains(estado)) {
+    private VentaResponse cambiar(Venta venta, String estado, Integer usuarioId) throws JsonProcessingException {
+
+        if (!EstadosPedido.permitidos(venta).contains(estado)) {
             throw new ConflictoException(
                     "No se puede pasar un pedido de " + venta.getEstado() + " a " + estado + ".");
         }
@@ -196,12 +233,13 @@ public class VentaService {
         }
 
         venta.setEstado(estado);
-        registrarHistorial(venta, estado);
+        registrarHistorial(venta, estado, usuarioId);
 
         logService.guardar(TipoEvento.PEDIDO_ACTUALIZADO.name(),
                 "se ha actualizado el estado del pedido " + venta.getId() + " a " + estado,
                 objectMapper.writeValueAsString(ventaMapper.toResponse(venta)));
-        return conDetalles(venta);
+        notificador.cambioDeEstado(venta);
+        return conHistorial(venta);
     }
 
     /**
@@ -389,6 +427,7 @@ public class VentaService {
                     .cambio(pago.cambio());
         } else {
             nueva.metodoPago(CalculadoraPago.metodoPedido(request.getMetodoPago()).name());
+            datosDeEntrega(nueva, request);
         }
 
         Venta venta = ventaRepository.save(nueva.build());
@@ -427,7 +466,8 @@ public class VentaService {
         venta.setIva(cotizacion.getIva());
 
         if (TIPO_EN_LINEA.equals(tipo)) {
-            registrarHistorial(venta, estado);
+            registrarHistorial(venta, estado, usuarioId);
+            notificador.pedidoRecibido(venta);
         }
 
         logService.guardar(
@@ -471,12 +511,52 @@ public class VentaService {
         return costoVigente;
     }
 
-    private void registrarHistorial(Venta venta, String estado) {
+    /** HU-39: retiro o entrega, con fecha y hora. */
+    private void datosDeEntrega(Venta.VentaBuilder nueva, RegistroVentaRequest request) {
+
+        String modalidad = request.getModalidad() == null || request.getModalidad().isBlank()
+                ? EstadosPedido.RETIRO : request.getModalidad().trim().toUpperCase();
+        if (!EstadosPedido.RETIRO.equals(modalidad) && !EstadosPedido.ENTREGA.equals(modalidad)) {
+            throw new SolicitudInvalidaException("Elegí retiro en tienda o entrega a domicilio.");
+        }
+
+        String direccion = request.getDireccionEntrega() == null ? null : request.getDireccionEntrega().trim();
+        if (EstadosPedido.ENTREGA.equals(modalidad) && (direccion == null || direccion.isEmpty())) {
+            throw new SolicitudInvalidaException("La entrega a domicilio necesita una dirección.");
+        }
+
+        LocalDateTime programada = request.getFechaProgramada();
+        LocalDateTime ahora = LocalDateTime.now(reloj);
+        if (programada != null && (programada.isBefore(ahora.minusMinutes(5)) || programada.isAfter(ahora.plusDays(30)))) {
+            throw new SolicitudInvalidaException("La fecha de retiro o entrega debe estar entre hoy y los próximos 30 días.");
+        }
+
+        nueva.modalidad(modalidad)
+                .fechaProgramada(programada)
+                .direccionEntrega(EstadosPedido.ENTREGA.equals(modalidad) ? direccion : null)
+                .telefonoContacto(request.getTelefonoContacto());
+    }
+
+    private void registrarHistorial(Venta venta, String estado, Integer usuarioId) {
 
         pedidoEstadoRepository.save(PedidoEstado.builder()
                 .venta(venta)
                 .estado(estado)
+                .fecha(LocalDateTime.now(reloj))
+                .usuario(usuarioId == null ? null : usuarioRepository.getReferenceById(usuarioId))
                 .build());
+    }
+
+    private VentaResponse conHistorial(Venta venta) {
+
+        VentaResponse response = conDetalles(venta);
+        if (TIPO_EN_LINEA.equals(venta.getTipo())) {
+            response.setHistorial(pedidoEstadoRepository.findByVentaIdOrderByFechaAsc(venta.getId())
+                    .stream()
+                    .map(pedidoEstadoMapper::toResponse)
+                    .toList());
+        }
+        return response;
     }
 
     private VentaResponse conDetalles(Venta venta) {

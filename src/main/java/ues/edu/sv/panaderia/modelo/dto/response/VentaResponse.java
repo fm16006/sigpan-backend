@@ -58,5 +58,18 @@ public class VentaResponse {
 
     private BigDecimal cambio;
 
+    private String modalidad;
+
+    private LocalDateTime fechaProgramada;
+
+    private String direccionEntrega;
+
+    private String telefonoContacto;
+
+    /** Estado al que avanza el pedido con un gesto; nulo si ya termino. */
+    private String siguienteEstado;
+
     private List<VentaDetalleResponse> detalles;
+
+    private List<PedidoEstadoResponse> historial;
 }

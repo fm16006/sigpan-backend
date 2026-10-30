@@ -108,4 +108,17 @@ public class Venta {
 
     @Column(precision = 10, scale = 2)
     private BigDecimal cambio;
+
+    /** RETIRO o ENTREGA; solo pedidos en linea. */
+    @Column(length = 10)
+    private String modalidad;
+
+    @Column(name = "fecha_programada")
+    private LocalDateTime fechaProgramada;
+
+    @Column(name = "direccion_entrega", length = 255)
+    private String direccionEntrega;
+
+    @Column(name = "telefono_contacto", length = 30)
+    private String telefonoContacto;
 }
