@@ -65,6 +65,9 @@ public class VentaResponse {
     private String direccionEntrega;
 
     private String telefonoContacto;
+    private Boolean encargo;
+    private String motivoAnulacion;
+    private java.time.LocalDateTime fechaAnulacion;
 
     /** Estado al que avanza el pedido con un gesto; nulo si ya termino. */
     private String siguienteEstado;

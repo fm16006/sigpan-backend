@@ -122,6 +122,24 @@ public class Venta {
     @Column(name = "telefono_contacto", length = 30)
     private String telefonoContacto;
 
+    /** HU-55: pedido con productos por encargo (produccion especial). */
+    @Column(nullable = false)
+    @Builder.Default
+    private Boolean encargo = false;
+
+    /** HU-37: anulacion con motivo, quien la hizo y quien la autorizo. */
+    @Column(name = "motivo_anulacion", length = 255)
+    private String motivoAnulacion;
+
+    @Column(name = "fecha_anulacion")
+    private LocalDateTime fechaAnulacion;
+
+    @Column(name = "anulada_por")
+    private Integer anuladaPor;
+
+    @Column(name = "autorizada_por")
+    private Integer autorizadaPor;
+
     /** HU-36: campos DTE. 01 consumidor final, 03 credito fiscal. */
     @Column(name = "tipo_dte", length = 2)
     private String tipoDte;

@@ -62,6 +62,7 @@ public class VentaService {
     public static final String COMPLETADA = "COMPLETADA";
     public static final String PENDIENTE = "PENDIENTE";
     public static final String CANCELADO = "CANCELADO";
+    public static final String ANULADA = "ANULADA";
     private final VentaRepository ventaRepository;
     private final UsuarioRepository usuarioRepository;
     private final VentaMapper ventaMapper;
@@ -197,6 +198,14 @@ public class VentaService {
         return cambiarEstadoPedido(id, estado, null);
     }
 
+    /** HU-52: venta o pedido por numero, con su historial. */
+    @Transactional(readOnly = true)
+    public VentaResponse consultar(Integer id) {
+
+        return conHistorial(ventaRepository.findById(id)
+                .orElseThrow(() -> new RecursoNoEncontradoException("No hay una venta con el número " + id + ".")));
+    }
+
     /** HU-41: un gesto lleva el pedido a su siguiente estado. */
     @Transactional
     public VentaResponse avanzarPedido(Integer id, Integer usuarioId) throws JsonProcessingException {
@@ -235,6 +244,10 @@ public class VentaService {
         if (!EstadosPedido.permitidos(venta).contains(estado)) {
             throw new ConflictoException(
                     "No se puede pasar un pedido de " + venta.getEstado() + " a " + estado + ".");
+        }
+
+        if (Boolean.TRUE.equals(venta.getEncargo()) && EstadosPedido.ENTREGA_LISTA.contains(estado)) {
+            descontarEncargo(venta);
         }
 
         if (CANCELADO.equals(estado)) {
@@ -277,8 +290,11 @@ public class VentaService {
                 .toList();
 
         List<VentaResponse> detalle = ventas.stream().map(this::conDetalles).toList();
+        // HU-37: las anuladas se listan pero no suman.
+        ventas = ventas.stream().filter(v -> !ANULADA.equals(v.getEstado())).toList();
 
         int productos = detalle.stream()
+                .filter(venta -> !ANULADA.equals(venta.getEstado()))
                 .flatMap(venta -> venta.getDetalles().stream())
                 .mapToInt(linea -> linea.getCantidad())
                 .sum();
@@ -392,6 +408,12 @@ public class VentaService {
                         + "' no está habilitado en la tienda en línea.");
             }
 
+            // HU-55: lo que es por encargo se produce para el pedido; no se valida existencia.
+            if (TIPO_EN_LINEA.equals(tipo) && producto.porEncargo()) {
+                lineas.put(producto, entrada.getValue());
+                continue;
+            }
+
             BigDecimal disponible = inventarioSucursalService.existenciaProducto(producto.getId());
 
             if (disponible.compareTo(BigDecimal.valueOf(entrada.getValue())) < 0) {
@@ -443,6 +465,7 @@ public class VentaService {
         } else {
             nueva.metodoPago(CalculadoraPago.metodoPedido(request.getMetodoPago()).name());
             datosDeEntrega(nueva, request);
+            validarEncargo(nueva, request, lineas.keySet());
         }
 
         DocumentoDte.completar(nueva, request, sucursal, caja, ventaRepository::siguienteCorrelativo);
@@ -457,7 +480,9 @@ public class VentaService {
             LineaCotizadaResponse cotizada = cotizadas.get(producto.getId());
 
             // DD-09: la linea guarda el costo unitario vigente en este momento (el de la salida de inventario).
-            BigDecimal costoVigente = moverInventario(producto, TipoMoviento.SALIDA,
+            // El encargo sale del inventario cuando su produccion queda lista (HU-55).
+            boolean encargo = TIPO_EN_LINEA.equals(tipo) && producto.porEncargo();
+            BigDecimal costoVigente = encargo ? null : moverInventario(producto, TipoMoviento.SALIDA,
                     linea.getValue(), "Venta #" + venta.getId());
 
             detalles.add(VentaDetalle.builder()
@@ -497,9 +522,50 @@ public class VentaService {
                 .toList());
     }
 
+    /** HU-55: minimo de anticipacion y fecha obligatoria cuando el pedido lleva algo por encargo. */
+    private void validarEncargo(Venta.VentaBuilder nueva, RegistroVentaRequest request, java.util.Set<Producto> productos) {
+
+        int horas = productos.stream().filter(Producto::porEncargo)
+                .mapToInt(Producto::getAnticipacionHoras).max().orElse(0);
+        if (horas == 0) {
+            return;
+        }
+        LocalDateTime minima = LocalDateTime.now(reloj).plusHours(horas);
+        if (request.getFechaProgramada() == null || request.getFechaProgramada().isBefore(minima)) {
+            String nombres = productos.stream().filter(Producto::porEncargo).map(Producto::getNombre)
+                    .collect(Collectors.joining(", "));
+            throw new SolicitudInvalidaException(nombres + " se encarga con al menos " + horas
+                    + " horas de anticipación: elegí una fecha desde el "
+                    + minima.format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm")) + ".");
+        }
+        nueva.encargo(true);
+    }
+
+    /** HU-55: al quedar listo, lo encargado sale del inventario (lo dejo la produccion especial). */
+    private void descontarEncargo(Venta venta) throws JsonProcessingException {
+
+        for (VentaDetalle detalle : ventaDetalleRepository.findByVentaId(venta.getId())) {
+            if (detalle.getCostoUnitario() != null) {
+                continue;
+            }
+            BigDecimal disponible = inventarioSucursalService.existenciaProducto(detalle.getProducto().getId());
+            if (disponible.compareTo(BigDecimal.valueOf(detalle.getCantidad())) < 0) {
+                throw new ConflictoException("Registrá la producción de " + detalle.getProducto().getNombre()
+                        + " antes de marcar listo el encargo (hay " + disponible.stripTrailingZeros().toPlainString()
+                        + ", se necesitan " + detalle.getCantidad() + ").");
+            }
+            detalle.setCostoUnitario(moverInventario(detalle.getProducto(), TipoMoviento.SALIDA,
+                    detalle.getCantidad(), "Encargo #" + venta.getId()));
+            ventaDetalleRepository.save(detalle);
+        }
+    }
+
     private void devolverInventario(Venta venta) throws JsonProcessingException {
 
         for (VentaDetalle detalle : ventaDetalleRepository.findByVentaId(venta.getId())) {
+            if (Boolean.TRUE.equals(venta.getEncargo()) && detalle.getCostoUnitario() == null) {
+                continue;
+            }
             moverInventario(detalle.getProducto(), TipoMoviento.ENTRADA,
                     detalle.getCantidad(), "Cancelacion del pedido #" + venta.getId());
         }

@@ -49,7 +49,8 @@ public class VentaDetalle {
      * Costo unitario vigente del producto al momento de la venta (DD-09), copiado como valor: el costo promedio
      * de la formula o de la compra segun el producto. Nulo solo en lineas anteriores que no se pudieron rellenar.
      */
-    @Column(name = "costo_unitario", updatable = false, precision = 12, scale = 4)
+    // Se completa despues solo en los encargos (HU-55); el trigger de V33 solo deja llenarlo si estaba nulo.
+    @Column(name = "costo_unitario", precision = 12, scale = 4)
     private BigDecimal costoUnitario;
 
     /** Regla del motor que originó el descuento, formato TIPO:ID (PROMOCION:5, COMBO:2, ESCALA:9). */

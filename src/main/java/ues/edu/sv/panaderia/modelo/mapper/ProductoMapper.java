@@ -28,6 +28,7 @@ public class ProductoMapper {
                 .disponiblePos(request.getDisponiblePos() == null || request.getDisponiblePos())
                 .disponibleTienda(request.getDisponibleTienda() == null || request.getDisponibleTienda())
                 .exentoIva(Boolean.TRUE.equals(request.getExentoIva()))
+                .anticipacionHoras(request.getAnticipacionHoras())
                 .stockMinimo(request.getStockMinimo() == null ? 0 : request.getStockMinimo())
                 .unidadVenta(request.getUnidadVenta())
                 .alergenos(request.getAlergenos())
@@ -65,6 +66,7 @@ public class ProductoMapper {
         if (request.getExentoIva() != null) {
             producto.setExentoIva(request.getExentoIva());
         }
+        producto.setAnticipacionHoras(request.getAnticipacionHoras());
     }
 
     /** Sin datos de existencia (alta de un producto, bitacora): disponible en cero. */
@@ -103,6 +105,7 @@ public class ProductoMapper {
                 .especialidad(producto.getEspecialidad())
                 .tipo(producto.getTipo())
                 .exentoIva(producto.getExentoIva())
+                .anticipacionHoras(producto.getAnticipacionHoras())
                 .build();
     }
 }

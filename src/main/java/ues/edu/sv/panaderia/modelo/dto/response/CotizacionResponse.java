@@ -46,4 +46,7 @@ public class CotizacionResponse {
     private String reglaAplicada;
 
     private List<ReglaDescartadaResponse> descartadas;
+
+    /** HU-33: solo en la cotizacion del carrito. */
+    private List<SugerenciaResponse> sugerencias;
 }

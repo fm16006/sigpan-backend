@@ -35,6 +35,7 @@ import java.util.List;
 public class VentaController {
 
     private final VentaService ventaService;
+    private final ues.edu.sv.panaderia.service.ConsultasVentaService consultasVentaService;
 
     @Operation(
             summary = "Listar ventas",
@@ -253,7 +254,7 @@ public class VentaController {
             @Valid @RequestBody RegistroVentaRequest request
     ) {
 
-        return ResponseEntity.ok(ventaService.cotizar(request));
+        return ResponseEntity.ok(consultasVentaService.conSugerencias(ventaService.cotizar(request), request.getLineas()));
     }
 
     @Operation(

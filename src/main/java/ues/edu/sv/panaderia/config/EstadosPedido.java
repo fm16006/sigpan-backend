@@ -22,6 +22,9 @@ public final class EstadosPedido {
     public static final String ENTREGA = "ENTREGA";
 
     /** En el orden del ciclo. */
+    /** Estados en los que la produccion del pedido ya esta hecha. */
+    public static final List<String> ENTREGA_LISTA = List.of(LISTO, EN_RUTA, EN_ESPERA_RETIRO, ENTREGADO);
+
     public static final List<String> TODOS = List.of(PENDIENTE, CONFIRMADO, EN_PREPARACION, LISTO,
             EN_RUTA, EN_ESPERA_RETIRO, ENTREGADO, CANCELADO);
 

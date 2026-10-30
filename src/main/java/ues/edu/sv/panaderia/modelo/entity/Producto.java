@@ -59,6 +59,14 @@ public class Producto {
     @Builder.Default
     private Boolean exentoIva = false;
 
+    /** HU-55: horas minimas de anticipacion; nulo si no es por encargo. */
+    @Column(name = "anticipacion_horas")
+    private Integer anticipacionHoras;
+
+    public boolean porEncargo() {
+        return anticipacionHoras != null && anticipacionHoras > 0;
+    }
+
     @Column(name = "imagen_url", length = 500)
     private String imagenUrl;
 

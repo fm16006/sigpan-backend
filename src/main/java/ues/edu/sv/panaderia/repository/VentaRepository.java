@@ -24,4 +24,11 @@ public interface VentaRepository extends JpaRepository<Venta, Integer>, JpaSpeci
     /** Correlativo DTE por tipo (seq_dte_01, seq_dte_03). */
     @Query(value = "SELECT nextval(CAST(:secuencia AS regclass))", nativeQuery = true)
     Long siguienteCorrelativo(@Param("secuencia") String secuencia);
+
+    /** HU-53: ventas desde un momento, para el tablero. */
+    List<Venta> findByFechaGreaterThanEqual(java.time.LocalDateTime desde);
+
+    @org.springframework.data.jpa.repository.Query("""
+            select v.estado, count(v) from Venta v where v.tipo = 'EN_LINEA' and v.estado in :estados group by v.estado""")
+    List<Object[]> contarPedidosPorEstado(@Param("estados") java.util.Collection<String> estados);
 }

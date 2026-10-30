@@ -103,6 +103,7 @@ public class SeguridadConfig {
                         .requestMatchers(HttpMethod.GET, "/usuarios/verificar").permitAll()
                         .requestMatchers(HttpMethod.POST, RUTAS_USUARIO_PUBLICAS).permitAll()
                         .requestMatchers(HttpMethod.GET, "/usuarios/perfil").authenticated()
+                        .requestMatchers("/mi-cuenta", "/mi-cuenta/**").authenticated()
                         .requestMatchers("/usuarios", "/usuarios/**", "/roles", "/roles/**")
                         .hasRole(Roles.ADMINISTRADOR)
 
@@ -150,6 +151,12 @@ public class SeguridadConfig {
                         .requestMatchers(HttpMethod.PATCH, "/ventas/*/estado", "/ventas/*/avanzar")
                         .hasAnyRole(Roles.CAJERO, Roles.DESPACHADOR, Roles.ADMINISTRADOR)
                         .requestMatchers(HttpMethod.GET, "/ventas/seguimiento").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/ventas/*/anular")
+                        .hasAnyRole(Roles.CAJERO, Roles.ADMINISTRADOR)
+                        .requestMatchers(HttpMethod.GET, "/ventas/cliente", "/ventas/*/consulta")
+                        .hasAnyRole(Roles.CAJERO, Roles.DESPACHADOR, Roles.ADMINISTRADOR)
+                        .requestMatchers(HttpMethod.GET, "/ventas/sugerencia-produccion")
+                        .hasAnyRole(Roles.DESPACHADOR, Roles.JEFE_PRODUCCION, Roles.ADMINISTRADOR)
 
                         .requestMatchers(HttpMethod.GET, "/reportes", "/reportes/**")
                         .hasAnyRole(ROLES_REPORTES)

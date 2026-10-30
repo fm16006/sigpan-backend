@@ -68,6 +68,9 @@ class ProductoServiceTest {
     @Mock
     private MovimientoInventarioService movimientoInventarioService;
 
+    @Mock
+    private PrecioProductoService precioProductoService;
+
 
     private ProductoService service;
     private Categoria categoria;
@@ -83,7 +86,8 @@ class ProductoServiceTest {
                 formulaRepository,
                 produccionRepository,
                 movimientoInventarioService,
-                inventarioSucursalService
+                inventarioSucursalService,
+                precioProductoService
         );
         categoria = Categoria.builder().id(1).nombre("Pan").build();
         lenient().when(productoRepository.save(any())).thenAnswer(i -> i.getArgument(0));
