@@ -7,6 +7,6 @@ import java.util.List;
 
 public interface PedidoEstadoRepository extends JpaRepository<PedidoEstado, Integer> {
 
-    List<PedidoEstado> findByVentaIdOrderByFechaAsc( Integer ventaId );
+    List<PedidoEstado> findByVentaIdOrderByFechaAscIdAsc( Integer ventaId );
     List<PedidoEstado> findByEstado(String estado);
 }

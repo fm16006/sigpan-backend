@@ -850,7 +850,7 @@ class VentaServiceTest {
         Venta venta = pedido("CONFIRMADO");
         venta.setUsuario(ana);
         when(ventaRepository.findById(50)).thenReturn(Optional.of(venta));
-        when(pedidoEstadoRepository.findByVentaIdOrderByFechaAsc(50)).thenReturn(List.of(
+        when(pedidoEstadoRepository.findByVentaIdOrderByFechaAscIdAsc(50)).thenReturn(List.of(
                 PedidoEstado.builder().id(1).venta(venta).estado("PENDIENTE").usuario(ana).build(),
                 PedidoEstado.builder().id(2).venta(venta).estado("CONFIRMADO")
                         .usuario(Usuario.builder().id(3).nombre("Despacho").build()).build()));

@@ -555,7 +555,7 @@ public class VentaService {
 
         VentaResponse response = conDetalles(venta);
         if (TIPO_EN_LINEA.equals(venta.getTipo())) {
-            response.setHistorial(pedidoEstadoRepository.findByVentaIdOrderByFechaAsc(venta.getId())
+            response.setHistorial(pedidoEstadoRepository.findByVentaIdOrderByFechaAscIdAsc(venta.getId())
                     .stream()
                     .map(pedidoEstadoMapper::toResponse)
                     .toList());
