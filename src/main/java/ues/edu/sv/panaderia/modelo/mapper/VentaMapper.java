@@ -48,6 +48,15 @@ public class VentaMapper {
                 .direccionEntrega(venta.getDireccionEntrega())
                 .telefonoContacto(venta.getTelefonoContacto())
                 .siguienteEstado(EstadosPedido.siguiente(venta))
+                .tipoDte(venta.getTipoDte())
+                .numeroControl(venta.getNumeroControl())
+                .codigoGeneracion(venta.getCodigoGeneracion())
+                .condicionOperacion(venta.getCondicionOperacion())
+                .receptorNombre(venta.getReceptorNombre())
+                .receptorTipoDocumento(venta.getReceptorTipoDocumento())
+                .receptorNumDocumento(venta.getReceptorNumDocumento())
+                .receptorNrc(venta.getReceptorNrc())
+                .receptorCorreo(venta.getReceptorCorreo())
                 .build();
     }
 

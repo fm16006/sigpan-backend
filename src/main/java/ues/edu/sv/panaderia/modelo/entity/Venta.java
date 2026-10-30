@@ -121,4 +121,34 @@ public class Venta {
 
     @Column(name = "telefono_contacto", length = 30)
     private String telefonoContacto;
+
+    /** HU-36: campos DTE. 01 consumidor final, 03 credito fiscal. */
+    @Column(name = "tipo_dte", length = 2)
+    private String tipoDte;
+
+    @Column(name = "numero_control", length = 31, updatable = false)
+    private String numeroControl;
+
+    @Column(name = "codigo_generacion", length = 36, updatable = false)
+    private String codigoGeneracion;
+
+    /** 1 contado, 2 credito, 3 otro. */
+    @Column(name = "condicion_operacion")
+    private Integer condicionOperacion;
+
+    @Column(name = "receptor_nombre", length = 250)
+    private String receptorNombre;
+
+    /** 36 NIT, 13 DUI. */
+    @Column(name = "receptor_tipo_documento", length = 2)
+    private String receptorTipoDocumento;
+
+    @Column(name = "receptor_num_documento", length = 20)
+    private String receptorNumDocumento;
+
+    @Column(name = "receptor_nrc", length = 10)
+    private String receptorNrc;
+
+    @Column(name = "receptor_correo", length = 100)
+    private String receptorCorreo;
 }

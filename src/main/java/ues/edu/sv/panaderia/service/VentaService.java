@@ -434,6 +434,8 @@ public class VentaService {
             datosDeEntrega(nueva, request);
         }
 
+        DocumentoDte.completar(nueva, request, sucursal, caja, ventaRepository::siguienteCorrelativo);
+
         Venta venta = ventaRepository.save(nueva.build());
 
         List<VentaDetalle> detalles = new ArrayList<>();

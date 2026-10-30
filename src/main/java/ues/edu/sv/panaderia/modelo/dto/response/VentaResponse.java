@@ -69,6 +69,24 @@ public class VentaResponse {
     /** Estado al que avanza el pedido con un gesto; nulo si ya termino. */
     private String siguienteEstado;
 
+    private String tipoDte;
+
+    private String numeroControl;
+
+    private String codigoGeneracion;
+
+    private Integer condicionOperacion;
+
+    private String receptorNombre;
+
+    private String receptorTipoDocumento;
+
+    private String receptorNumDocumento;
+
+    private String receptorNrc;
+
+    private String receptorCorreo;
+
     private List<VentaDetalleResponse> detalles;
 
     private List<PedidoEstadoResponse> historial;
