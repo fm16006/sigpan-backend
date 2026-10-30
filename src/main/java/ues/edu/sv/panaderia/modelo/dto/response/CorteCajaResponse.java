@@ -21,5 +21,10 @@ public class CorteCajaResponse {
 
     private BigDecimal total;
 
+    /** Efectivo neto (recibido menos cambio). */
+    private BigDecimal efectivo;
+
+    private BigDecimal tarjeta;
+
     private List<VentaResponse> ventas;
 }

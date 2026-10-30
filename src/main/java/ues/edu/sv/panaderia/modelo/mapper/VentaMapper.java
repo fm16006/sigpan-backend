@@ -38,6 +38,10 @@ public class VentaMapper {
                 .ventasGravadas(venta.getVentasGravadas())
                 .ventasExentas(venta.getVentasExentas())
                 .iva(venta.getIva())
+                .metodoPago(venta.getMetodoPago())
+                .efectivoRecibido(venta.getEfectivoRecibido())
+                .montoTarjeta(venta.getMontoTarjeta())
+                .cambio(venta.getCambio())
                 .build();
     }
 

@@ -29,6 +29,14 @@ public class RegistroVentaRequest {
      */
     private java.math.BigDecimal totalEsperado;
 
+    /** EFECTIVO, TARJETA o MIXTO (el pedido en linea: EFECTIVO o TARJETA al recibir). */
+    private String metodoPago;
+
+    private java.math.BigDecimal efectivoRecibido;
+
+    /** Solo en el pago mixto. */
+    private java.math.BigDecimal montoTarjeta;
+
     public RegistroVentaRequest(List<LineaVentaRequest> lineas) {
         this.lineas = lineas;
     }

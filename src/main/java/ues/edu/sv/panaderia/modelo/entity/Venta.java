@@ -92,4 +92,16 @@ public class Venta {
     @Column(nullable = false, precision = 10, scale = 2)
     @Builder.Default
     private BigDecimal iva = BigDecimal.ZERO;
+
+    @Column(name = "metodo_pago", length = 20)
+    private String metodoPago;
+
+    @Column(name = "efectivo_recibido", precision = 10, scale = 2)
+    private BigDecimal efectivoRecibido;
+
+    @Column(name = "monto_tarjeta", precision = 10, scale = 2)
+    private BigDecimal montoTarjeta;
+
+    @Column(precision = 10, scale = 2)
+    private BigDecimal cambio;
 }

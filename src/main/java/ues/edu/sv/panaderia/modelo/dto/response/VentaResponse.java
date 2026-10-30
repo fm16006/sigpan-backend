@@ -50,5 +50,13 @@ public class VentaResponse {
 
     private BigDecimal iva;
 
+    private String metodoPago;
+
+    private BigDecimal efectivoRecibido;
+
+    private BigDecimal montoTarjeta;
+
+    private BigDecimal cambio;
+
     private List<VentaDetalleResponse> detalles;
 }

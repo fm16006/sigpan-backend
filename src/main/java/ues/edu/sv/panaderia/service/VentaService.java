@@ -241,8 +241,23 @@ public class VentaService {
                 .cantidadVentas(ventas.size())
                 .productosVendidos(productos)
                 .total(total)
+                .efectivo(efectivoNeto(ventas))
+                .tarjeta(sumar(ventas, Venta::getMontoTarjeta))
                 .ventas(detalle)
                 .build();
+    }
+
+    static BigDecimal efectivoNeto(List<Venta> ventas) {
+
+        return sumar(ventas, Venta::getEfectivoRecibido).subtract(sumar(ventas, Venta::getCambio));
+    }
+
+    private static BigDecimal sumar(List<Venta> ventas, Function<Venta, BigDecimal> campo) {
+
+        return ventas.stream()
+                .map(campo)
+                .filter(java.util.Objects::nonNull)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
     private Specification<Venta> filtro(
@@ -357,7 +372,7 @@ public class VentaService {
         Map<Integer, LineaCotizadaResponse> cotizadas = cotizacion.getLineas().stream()
                 .collect(Collectors.toMap(LineaCotizadaResponse::getProductoId, Function.identity()));
 
-        Venta venta = ventaRepository.save(Venta.builder()
+        Venta.VentaBuilder nueva = Venta.builder()
                 .usuario(usuario)
                 .sucursal(sucursal)
                 .caja(caja)
@@ -365,8 +380,20 @@ public class VentaService {
                 .estado(estado)
                 .aplicaIva(cotizacion.getAplicaIva())
                 .ivaIncluido(cotizacion.getIvaIncluido())
-                .tasaIvaAplicada(cotizacion.getTasaIva())
-                .build());
+                .tasaIvaAplicada(cotizacion.getTasaIva());
+
+        if (TIPO_MOSTRADOR.equals(tipo)) {
+            CalculadoraPago.Pago pago = CalculadoraPago.cobrar(request.getMetodoPago(), cotizacion.getTotal(),
+                    request.getEfectivoRecibido(), request.getMontoTarjeta());
+            nueva.metodoPago(pago.metodo().name())
+                    .efectivoRecibido(pago.efectivoRecibido())
+                    .montoTarjeta(pago.montoTarjeta())
+                    .cambio(pago.cambio());
+        } else {
+            nueva.metodoPago(CalculadoraPago.metodoPedido(request.getMetodoPago()).name());
+        }
+
+        Venta venta = ventaRepository.save(nueva.build());
 
         List<VentaDetalle> detalles = new ArrayList<>();
 

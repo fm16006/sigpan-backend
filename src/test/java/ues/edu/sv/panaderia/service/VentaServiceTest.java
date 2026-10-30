@@ -744,4 +744,30 @@ class VentaServiceTest {
         assertMonto("0.00", nueva.getIva());
         assertEquals(false, nueva.getAplicaIva());
     }
+
+    @Test
+    @DisplayName("HU-35: la venta guarda el metodo de pago y el cambio")
+    void mostradorGuardaPago() throws Exception {
+        when(productoRepository.findById(1)).thenReturn(Optional.of(producto(1, "2.00", true)));
+        RegistroVentaRequest request = lineas(1, 3);
+        request.setMetodoPago("EFECTIVO");
+        request.setEfectivoRecibido(new BigDecimal("10.00"));
+
+        VentaResponse venta = service.registrarMostrador(request, 7);
+
+        assertEquals("EFECTIVO", venta.getMetodoPago());
+        assertMonto("4.00", venta.getCambio());
+    }
+
+    @Test
+    @DisplayName("HU-35: si lo recibido no alcanza no se registra ni se mueve inventario")
+    void mostradorRechazaPagoInsuficiente() throws Exception {
+        when(productoRepository.findById(1)).thenReturn(Optional.of(producto(1, "2.00", true)));
+        RegistroVentaRequest request = lineas(1, 3);
+        request.setEfectivoRecibido(new BigDecimal("5.00"));
+
+        assertThrows(SolicitudInvalidaException.class, () -> service.registrarMostrador(request, 7));
+        verify(ventaRepository, never()).save(any());
+        verify(movimientoInventarioService, never()).crear(any(MovimientoProductoRequest.class));
+    }
 }
