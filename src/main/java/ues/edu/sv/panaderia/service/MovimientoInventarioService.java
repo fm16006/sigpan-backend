@@ -140,8 +140,8 @@ public class MovimientoInventarioService {
 
         if (ajuste) {
             logService.registrarCambio(TipoEvento.AJUSTE_INVENTARIO.name()
-                    , movimiento.getClase().toLowerCase() + " (" + movimiento.getTipo() + ") de " + nombre
-                            + ": " + movimiento.getMotivo()
+                    , ("MERMA".equals(movimiento.getClase()) ? "merma" : "ajuste manual")
+                            + " (" + movimiento.getTipo() + ") de " + nombre
                     , saldoAnterior
                     , inventario.getCantidad()
             );

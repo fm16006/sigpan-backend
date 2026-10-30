@@ -21,9 +21,11 @@ import ues.edu.sv.panaderia.modelo.dto.request.LineaVentaRequest;
 import ues.edu.sv.panaderia.modelo.dto.request.RegistroVentaRequest;
 import ues.edu.sv.panaderia.modelo.dto.response.TurnoCajaResponse;
 import ues.edu.sv.panaderia.modelo.dto.response.VentaResponse;
+import ues.edu.sv.panaderia.modelo.entity.Categoria;
 import ues.edu.sv.panaderia.modelo.entity.InventarioProducto;
 import ues.edu.sv.panaderia.modelo.entity.Producto;
 import ues.edu.sv.panaderia.modelo.entity.Usuario;
+import ues.edu.sv.panaderia.repository.CategoriaRepository;
 import ues.edu.sv.panaderia.repository.InventarioProductoRepository;
 import ues.edu.sv.panaderia.repository.ProductoRepository;
 import ues.edu.sv.panaderia.repository.RolRepository;
@@ -46,6 +48,7 @@ class FlujoVentasIntegracionTest {
     @Autowired private TurnoCajaService turnoService;
     @Autowired private InventarioSucursalService inventarioSucursalService;
     @Autowired private ProductoRepository productoRepository;
+    @Autowired private CategoriaRepository categoriaRepository;
     @Autowired private InventarioProductoRepository inventarioProductoRepository;
     @Autowired private UsuarioRepository usuarioRepository;
     @Autowired private RolRepository rolRepository;
@@ -61,7 +64,8 @@ class FlujoVentasIntegracionTest {
         cliente = usuario("Cliente IT", "cliente-flujo@sigpan.test", "CLIENTE");
         sesion(cajero, "CAJERO");
 
-        pan = productoRepository.save(Producto.builder().codigo("IT-FLUJO").nombre("Pan flujo")
+        Categoria categoria = categoriaRepository.save(Categoria.builder().nombre("Flujo IT").build());
+        pan = productoRepository.save(Producto.builder().codigo("IT-FLUJO").nombre("Pan flujo").categoria(categoria)
                 .precio(new BigDecimal("0.50")).stockMinimo(0).unidadVenta("unidad")
                 .especialidad(Especialidad.PAN_DULCE).build());
         InventarioProducto inventario = inventarioSucursalService.productoEn(pan);
