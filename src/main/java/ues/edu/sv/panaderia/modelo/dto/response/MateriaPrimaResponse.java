@@ -28,6 +28,8 @@ public class MateriaPrimaResponse {
     private Boolean activo;
 
     private BigDecimal stockMinimo;
+    private BigDecimal puntoReorden;
+    private BigDecimal cantidadReorden;
 
 }
 

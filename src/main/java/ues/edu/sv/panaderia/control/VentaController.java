@@ -18,6 +18,7 @@ import ues.edu.sv.panaderia.config.SeguridadConfig;
 import ues.edu.sv.panaderia.modelo.dto.request.RegistroVentaRequest;
 import ues.edu.sv.panaderia.modelo.dto.response.CorteCajaResponse;
 import ues.edu.sv.panaderia.modelo.dto.response.CotizacionResponse;
+import ues.edu.sv.panaderia.modelo.dto.response.MasVendidoResponse;
 import ues.edu.sv.panaderia.modelo.dto.response.VentaResponse;
 import ues.edu.sv.panaderia.service.VentaService;
 
@@ -34,6 +35,7 @@ import java.util.List;
 public class VentaController {
 
     private final VentaService ventaService;
+    private final ues.edu.sv.panaderia.service.ConsultasVentaService consultasVentaService;
 
     @Operation(
             summary = "Listar ventas",
@@ -156,12 +158,47 @@ public class VentaController {
     @PatchMapping("/{id}/estado")
     public ResponseEntity<VentaResponse> cambiarEstado(
             @PathVariable Integer id,
-            @RequestParam String estado
+            @RequestParam String estado,
+            @AuthenticationPrincipal Jwt jwt
     ) throws JsonProcessingException {
 
         return ResponseEntity.ok(
-                ventaService.cambiarEstadoPedido(id, estado)
+                ventaService.cambiarEstadoPedido(id, estado, usuarioId(jwt))
         );
+    }
+
+    @Operation(
+            summary = "Avanzar pedido",
+            description = "Lleva el pedido a su siguiente estado (siguienteEstado en la respuesta)"
+    )
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Pedido avanzado"),
+            @ApiResponse(responseCode = "409", description = "El pedido ya termino")
+    })
+    @PatchMapping("/{id}/avanzar")
+    public ResponseEntity<VentaResponse> avanzar(
+            @PathVariable Integer id,
+            @AuthenticationPrincipal Jwt jwt
+    ) throws JsonProcessingException {
+
+        return ResponseEntity.ok(ventaService.avanzarPedido(id, usuarioId(jwt)));
+    }
+
+    @Operation(
+            summary = "Seguimiento de pedido",
+            description = "Consulta publica con el numero de pedido y el correo de la cuenta; incluye la linea de tiempo"
+    )
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Pedido encontrado"),
+            @ApiResponse(responseCode = "404", description = "No coincide el numero con el correo")
+    })
+    @GetMapping("/seguimiento")
+    public ResponseEntity<VentaResponse> seguimiento(
+            @RequestParam Integer numero,
+            @RequestParam String correo
+    ) {
+
+        return ResponseEntity.ok(ventaService.seguimiento(numero, correo));
     }
 
     @Operation(
@@ -217,7 +254,20 @@ public class VentaController {
             @Valid @RequestBody RegistroVentaRequest request
     ) {
 
-        return ResponseEntity.ok(ventaService.cotizar(request));
+        return ResponseEntity.ok(consultasVentaService.conSugerencias(ventaService.cotizar(request), request.getLineas()));
+    }
+
+    @Operation(
+            summary = "Mas vendidos",
+            description = "Productos activos mas vendidos en los ultimos dias (por defecto 30), para la cuadricula del POS"
+    )
+    @GetMapping("/mas-vendidos")
+    public ResponseEntity<List<MasVendidoResponse>> masVendidos(
+            @RequestParam(defaultValue = "30") int dias,
+            @RequestParam(defaultValue = "12") int limite
+    ) {
+
+        return ResponseEntity.ok(ventaService.masVendidos(dias, limite));
     }
 
     @Operation(

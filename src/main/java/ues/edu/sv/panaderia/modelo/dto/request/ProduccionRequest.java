@@ -31,4 +31,7 @@ public class ProduccionRequest {
     @NotNull(message = "La fecha planificada es obligatoria")
     @FutureOrPresent(message = "La fecha planificada no puede estar en el pasado")
     private LocalDate fechaPlanificada;
+
+    /** HU-22: confirmar aunque falten insumos, dejando constancia. */
+    private Boolean confirmarConFaltante;
 }

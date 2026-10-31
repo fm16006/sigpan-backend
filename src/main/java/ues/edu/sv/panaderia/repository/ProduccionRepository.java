@@ -13,4 +13,6 @@ public interface ProduccionRepository
     List<Produccion> findByEstado(String estado);
 
     boolean existsByProductoId(Integer productoId);
+
+    boolean existsByFormulaIdAndFormulaVersion(Integer formulaId, Integer formulaVersion);
 }

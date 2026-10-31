@@ -50,5 +50,47 @@ public class VentaResponse {
 
     private BigDecimal iva;
 
+    private String metodoPago;
+
+    private BigDecimal efectivoRecibido;
+
+    private BigDecimal montoTarjeta;
+
+    private BigDecimal cambio;
+
+    private String modalidad;
+
+    private LocalDateTime fechaProgramada;
+
+    private String direccionEntrega;
+
+    private String telefonoContacto;
+    private Boolean encargo;
+    private String motivoAnulacion;
+    private java.time.LocalDateTime fechaAnulacion;
+
+    /** Estado al que avanza el pedido con un gesto; nulo si ya termino. */
+    private String siguienteEstado;
+
+    private String tipoDte;
+
+    private String numeroControl;
+
+    private String codigoGeneracion;
+
+    private Integer condicionOperacion;
+
+    private String receptorNombre;
+
+    private String receptorTipoDocumento;
+
+    private String receptorNumDocumento;
+
+    private String receptorNrc;
+
+    private String receptorCorreo;
+
     private List<VentaDetalleResponse> detalles;
+
+    private List<PedidoEstadoResponse> historial;
 }

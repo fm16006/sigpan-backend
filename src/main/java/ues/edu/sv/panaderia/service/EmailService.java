@@ -6,6 +6,7 @@ import com.azure.communication.email.models.EmailSendResult;
 import com.azure.communication.email.models.EmailSendStatus;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import java.util.concurrent.CompletableFuture;
 import org.springframework.lang.Nullable;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
@@ -20,12 +21,13 @@ public class EmailService {
     private final EmailClient emailClient;
     private final AzureEmailProperties propiedades;
 
+    /** Devuelve si el correo se envio (o no hay correo configurado). */
     @Async("correoExecutor")
-    public void enviar(String destinatario, String asunto, String cuerpoHtml) {
+    public CompletableFuture<Boolean> enviar(String destinatario, String asunto, String cuerpoHtml) {
         if (!propiedades.isHabilitado() || emailClient == null) {
             log.info("Correo no enviado (sin configurar). Destino: {} | Asunto: {}\n{}",
                     destinatario, asunto, cuerpoHtml);
-            return;
+            return CompletableFuture.completedFuture(true);
         }
 
         try {
@@ -42,6 +44,7 @@ public class EmailService {
             if (resultado.getStatus() == EmailSendStatus.SUCCEEDED) {
                 log.info("Correo aceptado para entrega a {} (operacion {})",
                         destinatario, resultado.getId());
+                return CompletableFuture.completedFuture(true);
             } else {
                 log.error("Azure rechazo el correo a {}: estado={} error={}",
                         destinatario, resultado.getStatus(),
@@ -51,5 +54,6 @@ public class EmailService {
         } catch (Exception ex) {
             log.error("Fallo el envio de correo a {}: {}", destinatario, ex.getMessage());
         }
+        return CompletableFuture.completedFuture(false);
     }
 }

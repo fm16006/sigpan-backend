@@ -6,6 +6,9 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
+
+import java.util.List;
 import java.util.Map;
 
 @Getter
@@ -21,4 +24,8 @@ public class ErrorResponse {
 
     /** Errores por campo, para que el cliente los muestre junto a cada input. */
     private Map<String, String> errors;
+
+    /** Productos sin existencia suficiente y lo disponible (HU-40). */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    private List<?> faltantes;
 }

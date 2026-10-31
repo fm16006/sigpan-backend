@@ -27,6 +27,8 @@ import ues.edu.sv.panaderia.modelo.entity.Sucursal;
 import ues.edu.sv.panaderia.modelo.mapper.CompraMapper;
 import ues.edu.sv.panaderia.repository.CompraDetalleRepository;
 import ues.edu.sv.panaderia.repository.CompraRepository;
+import ues.edu.sv.panaderia.modelo.entity.UnidadMateriaPrima;
+import ues.edu.sv.panaderia.repository.UnidadMateriaPrimaRepository;
 import ues.edu.sv.panaderia.repository.MateriaPrimaRepository;
 import ues.edu.sv.panaderia.repository.ProductoRepository;
 import ues.edu.sv.panaderia.repository.ProveedorRepository;
@@ -78,6 +80,9 @@ class CompraServiceTest {
     @Mock
     private LogService logService;
 
+    @Mock
+    private UnidadMateriaPrimaRepository unidadRepository;
+
     private static final Sucursal PRINCIPAL = Sucursal.builder().id(1).nombre("Principal").codigo("PRI").build();
 
     private CompraService service;
@@ -91,7 +96,7 @@ class CompraServiceTest {
         service = new CompraService(compraRepository, compraDetalleRepository, proveedorRepository,
                 materiaPrimaRepository, productoRepository, inventarioSucursalService,
                 movimientoInventarioService, new CompraMapper(), logService,
-                new ObjectMapper().findAndRegisterModules(), reloj);
+                new ObjectMapper().findAndRegisterModules(), reloj, unidadRepository);
 
         molinos = Proveedor.builder().id(4).nombre("Molinos del Sur").contacto("Ana")
                 .telefono("1").email("a@b.c").build();
@@ -157,6 +162,40 @@ class CompraServiceTest {
         assertEquals(2, respuesta.getLineas().size());
         assertEquals("F-0001", respuesta.getNumeroDocumento());
         verify(logService).guardar(any(String.class), any(String.class), any(String.class));
+    }
+
+    @Test
+    @DisplayName("HU-65/66: la compra en quintales entra en libras con lote y vencimiento")
+    void unidadAlternaYLote() throws Exception {
+        when(materiaPrimaRepository.findById(5)).thenReturn(Optional.of(harina));
+        when(inventarioSucursalService.materiaEn(harina))
+                .thenReturn(InventarioMateriaPrima.builder().id(50).materiaPrima(harina).sucursal(PRINCIPAL).build());
+        when(unidadRepository.findById(3)).thenReturn(Optional.of(UnidadMateriaPrima.builder()
+                .id(3).materiaPrima(harina).nombre("quintal").factor(new BigDecimal("100")).build()));
+        CompraLineaRequest linea = lineaInsumo("2", "45.00");
+        linea.setUnidadId(3);
+        linea.setLote("L-77");
+        linea.setFechaVencimiento(HOY.plusDays(60));
+
+        CompraResponse respuesta = service.registrar(solicitud(linea));
+
+        ArgumentCaptor<MovimientoInventarioRequest> entrada = ArgumentCaptor.forClass(MovimientoInventarioRequest.class);
+        verify(movimientoInventarioService).crear(entrada.capture());
+        assertEquals(0, new BigDecimal("200").compareTo(entrada.getValue().getCantidad()));
+        assertEquals(0, new BigDecimal("0.45").compareTo(entrada.getValue().getCostoInicial()));
+        assertEquals("L-77", entrada.getValue().getLote());
+        assertEquals(0, new BigDecimal("90.00").compareTo(respuesta.getTotal()));
+        assertEquals("quintal", respuesta.getLineas().get(0).getUnidadCompra());
+    }
+
+    @Test
+    @DisplayName("HU-65: el vencimiento no puede ser anterior a la compra")
+    void vencimientoAnterior() {
+        when(compraRepository.existsByProveedorIdAndNumeroDocumento(4, "F-0001")).thenReturn(false);
+        CompraLineaRequest linea = lineaInsumo("1", "1");
+        linea.setFechaVencimiento(HOY.minusDays(1));
+
+        assertThrows(SolicitudInvalidaException.class, () -> service.registrar(solicitud(linea)));
     }
 
     @Test

@@ -46,7 +46,7 @@ public class PedidoEstadoService {
     ) {
 
         return repository
-                .findByVentaIdOrderByFechaAsc(ventaId)
+                .findByVentaIdOrderByFechaAscIdAsc(ventaId)
                 .stream()
                 .map(mapper::toResponse)
                 .toList();

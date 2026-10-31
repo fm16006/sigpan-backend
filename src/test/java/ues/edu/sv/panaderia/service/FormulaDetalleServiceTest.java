@@ -49,6 +49,9 @@ class FormulaDetalleServiceTest {
     private Formula formula;
     private MateriaPrima harina;
 
+    @org.mockito.Mock
+    private FormulaVersionService versionService;
+
     @BeforeEach
     void preparar() {
         service = new FormulaDetalleService(
@@ -57,7 +60,8 @@ class FormulaDetalleServiceTest {
                 materiaPrimaRepository,
                 new FormulaDetalleMapper(),
                 logService,
-                new ObjectMapper().findAndRegisterModules()
+                new ObjectMapper().findAndRegisterModules(),
+                versionService
         );
 
         Producto producto = Producto.builder().id(1).nombre("Pan frances").build();

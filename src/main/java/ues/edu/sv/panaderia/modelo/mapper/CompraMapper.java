@@ -46,6 +46,10 @@ public class CompraMapper {
                 .cantidad(detalle.getCantidad())
                 .costoUnitario(detalle.getCostoUnitario())
                 .subtotal(subtotal(detalle))
+                .lote(detalle.getLote())
+                .fechaVencimiento(detalle.getFechaVencimiento())
+                .unidadCompra(detalle.getUnidad())
+                .cantidadCompra(detalle.getCantidadUnidad())
                 .build();
     }
 

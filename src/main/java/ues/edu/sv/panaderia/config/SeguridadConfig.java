@@ -64,7 +64,7 @@ public class SeguridadConfig {
 
     private static final String[] RUTAS_INVENTARIO = {
             "/materias-primas", "/materias-primas/**", "/inventarios", "/inventarios/**",
-            "/movimientos-inventario", "/movimientos-inventario/**"
+            "/movimientos-inventario", "/movimientos-inventario/**", "/tomas-fisicas", "/tomas-fisicas/**"
     };
 
     private static final String[] RUTAS_COMPRAS = {
@@ -103,6 +103,7 @@ public class SeguridadConfig {
                         .requestMatchers(HttpMethod.GET, "/usuarios/verificar").permitAll()
                         .requestMatchers(HttpMethod.POST, RUTAS_USUARIO_PUBLICAS).permitAll()
                         .requestMatchers(HttpMethod.GET, "/usuarios/perfil").authenticated()
+                        .requestMatchers("/mi-cuenta", "/mi-cuenta/**").authenticated()
                         .requestMatchers("/usuarios", "/usuarios/**", "/roles", "/roles/**")
                         .hasRole(Roles.ADMINISTRADOR)
 
@@ -120,6 +121,8 @@ public class SeguridadConfig {
                         .requestMatchers("/categorias", "/categorias/**")
                         .hasAnyRole(Roles.ADMINISTRADOR, Roles.JEFE_PRODUCCION)
 
+                        .requestMatchers(HttpMethod.GET, "/materias-primas/existencias", "/materias-primas/*/existencia")
+                        .hasAnyRole(Roles.ADMINISTRADOR, Roles.JEFE_PRODUCCION, Roles.BODEGUERO, Roles.CAJERO)
                         .requestMatchers(HttpMethod.GET, RUTAS_INVENTARIO)
                         .hasAnyRole(Roles.ADMINISTRADOR, Roles.JEFE_PRODUCCION, Roles.BODEGUERO)
                         .requestMatchers(RUTAS_INVENTARIO)
@@ -136,14 +139,24 @@ public class SeguridadConfig {
                         .requestMatchers(HttpMethod.GET, "/ventas/mis-pedidos").authenticated()
                         .requestMatchers(HttpMethod.POST, "/ventas/mostrador")
                         .hasAnyRole(Roles.CAJERO, Roles.ADMINISTRADOR)
-                        .requestMatchers(HttpMethod.POST, "/ventas/cotizar")
-                        .hasAnyRole(Roles.CAJERO, Roles.CLIENTE, Roles.ADMINISTRADOR)
+                        .requestMatchers(HttpMethod.POST, "/ventas/cotizar").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/ventas/mas-vendidos")
+                        .hasAnyRole(Roles.CAJERO, Roles.ADMINISTRADOR)
                         .requestMatchers(HttpMethod.GET, "/ventas/corte")
+                        .hasAnyRole(Roles.CAJERO, Roles.ADMINISTRADOR)
+                        .requestMatchers("/turnos", "/turnos/**")
                         .hasAnyRole(Roles.CAJERO, Roles.ADMINISTRADOR)
                         .requestMatchers(HttpMethod.GET, "/ventas/pedidos")
                         .hasAnyRole(Roles.CAJERO, Roles.DESPACHADOR, Roles.ADMINISTRADOR)
-                        .requestMatchers(HttpMethod.PATCH, "/ventas/*/estado")
+                        .requestMatchers(HttpMethod.PATCH, "/ventas/*/estado", "/ventas/*/avanzar")
                         .hasAnyRole(Roles.CAJERO, Roles.DESPACHADOR, Roles.ADMINISTRADOR)
+                        .requestMatchers(HttpMethod.GET, "/ventas/seguimiento").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/ventas/*/anular")
+                        .hasAnyRole(Roles.CAJERO, Roles.ADMINISTRADOR)
+                        .requestMatchers(HttpMethod.GET, "/ventas/cliente", "/ventas/*/consulta")
+                        .hasAnyRole(Roles.CAJERO, Roles.DESPACHADOR, Roles.ADMINISTRADOR)
+                        .requestMatchers(HttpMethod.GET, "/ventas/sugerencia-produccion")
+                        .hasAnyRole(Roles.DESPACHADOR, Roles.JEFE_PRODUCCION, Roles.ADMINISTRADOR)
 
                         .requestMatchers(HttpMethod.GET, "/reportes", "/reportes/**")
                         .hasAnyRole(ROLES_REPORTES)

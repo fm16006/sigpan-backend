@@ -41,4 +41,15 @@ public class MovimientoInventarioRequest {
     @PositiveOrZero(message = "El costo no puede ser negativo")
     private  BigDecimal costoInicial;
 
+    /** HU-14: MERMA o AJUSTE en los movimientos manuales. */
+    private String clase;
+
+    /** HU-65: datos del lote en una entrada. */
+    private String lote;
+
+    private java.time.LocalDate fechaVencimiento;
+
+    /** Linea de compra que origina la entrada (lo llena CompraService). */
+    private Integer compraDetalleId;
+
 }

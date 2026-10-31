@@ -15,6 +15,12 @@ import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import ues.edu.sv.panaderia.service.OfertaCatalogoService;
+import ues.edu.sv.panaderia.service.LiquidacionService;
+import ues.edu.sv.panaderia.service.TurnoCajaService;
+import ues.edu.sv.panaderia.control.OfertaCatalogoController;
+import ues.edu.sv.panaderia.control.LiquidacionController;
+import ues.edu.sv.panaderia.control.TurnoCajaController;
 import ues.edu.sv.panaderia.control.CategoriaController;
 import ues.edu.sv.panaderia.control.ComboController;
 import ues.edu.sv.panaderia.control.CompraController;
@@ -60,7 +66,13 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         FormulaController.class, MateriaPrimaController.class, RolController.class,
         EmpresaController.class, SucursalController.class,
         CompraController.class, ProveedorController.class, InventarioController.class,
-        CategoriaController.class, ComboController.class, ReporteController.class
+        CategoriaController.class, ComboController.class, ReporteController.class,
+        TurnoCajaController.class, LiquidacionController.class, OfertaCatalogoController.class,
+        ues.edu.sv.panaderia.control.InventarioInsumosController.class,
+        ues.edu.sv.panaderia.control.TomaFisicaController.class,
+        ues.edu.sv.panaderia.control.VentaConsultasController.class,
+        ues.edu.sv.panaderia.control.CuentaClienteController.class,
+        ues.edu.sv.panaderia.control.PrecioProductoController.class
 })
 @Import(SeguridadConfig.class)
 @EnableConfigurationProperties(SeguridadProperties.class)
@@ -75,6 +87,15 @@ class SeguridadConfigTest {
 
     @MockitoBean
     private ProductoService productoService;
+
+    @MockitoBean
+    private ues.edu.sv.panaderia.service.FormulaVersionService formulaVersionService;
+
+    @MockitoBean
+    private ues.edu.sv.panaderia.service.InventarioInsumosService inventarioInsumosService;
+
+    @MockitoBean
+    private ues.edu.sv.panaderia.service.TomaFisicaService tomaFisicaService;
 
     @MockitoBean
     private UsuarioService usuarioService;
@@ -128,7 +149,28 @@ class SeguridadConfigTest {
     private ReporteService reporteService;
 
     @MockitoBean
+    private TurnoCajaService turnoCajaService;
+
+    @MockitoBean
+    private LiquidacionService liquidacionService;
+
+    @MockitoBean
+    private OfertaCatalogoService ofertaCatalogoService;
+
+    @MockitoBean
     private ReportesProperties reportesProperties;
+
+    @MockitoBean
+    private ues.edu.sv.panaderia.service.ConsultasVentaService consultasVentaService;
+
+    @MockitoBean
+    private ues.edu.sv.panaderia.service.AnulacionVentaService anulacionVentaService;
+
+    @MockitoBean
+    private ues.edu.sv.panaderia.service.CuentaClienteService cuentaClienteService;
+
+    @MockitoBean
+    private ues.edu.sv.panaderia.service.PrecioProductoService precioProductoService;
 
     @BeforeEach
     void reportesSimulados() {
@@ -153,6 +195,22 @@ class SeguridadConfigTest {
     @DisplayName("cada rol accede solo a lo que le corresponde")
     @CsvSource({
             "ANONIMO,         GET,   /productos,           200",
+            "CAJERO,          GET,   /materias-primas/1/existencia, 200",
+            "CAJERO,          GET,   /materias-primas/1/kardex, 403",
+            "BODEGUERO,       GET,   /materias-primas/1/kardex, 200",
+            "BODEGUERO,       GET,   /materias-primas/alertas-reorden, 200",
+            "BODEGUERO,       GET,   /tomas-fisicas,       200",
+            "JEFE_PRODUCCION, POST,  /tomas-fisicas,       403",
+            "JEFE_PRODUCCION, GET,   /formulas/1/versiones, 200",
+            "CAJERO,          GET,   /ventas/cliente?correo=a@b.c, 200",
+            "BODEGUERO,       GET,   /ventas/cliente?correo=a@b.c, 403",
+            "CLIENTE,         POST,  /ventas/1/anular,     403",
+            "DESPACHADOR,     GET,   /ventas/sugerencia-produccion, 200",
+            "CAJERO,          GET,   /ventas/sugerencia-produccion, 403",
+            "CAJERO,          GET,   /tablero,             403",
+            "ADMINISTRADOR,   GET,   /tablero,             200",
+            "CLIENTE,         GET,   /mi-cuenta/direcciones, 200",
+            "ADMINISTRADOR,   GET,   /productos/1/precios, 200",
             "ANONIMO,         GET,   /ventas/pedidos,      401",
             "ANONIMO,         GET,   /usuarios,            401",
             "ANONIMO,         POST,  /usuarios/login/google, 422",
@@ -164,7 +222,26 @@ class SeguridadConfigTest {
             "CAJERO,          POST,  /ventas/mostrador,    201",
             "CAJERO,          POST,  /ventas/cotizar,      200",
             "CLIENTE,         POST,  /ventas/cotizar,      200",
-            "DESPACHADOR,     POST,  /ventas/cotizar,      403",
+            "DESPACHADOR,     POST,  /ventas/cotizar,      200",
+            "ANONIMO,         POST,  /ventas/cotizar,      200",
+            "ANONIMO,         GET,   /ventas/seguimiento?numero=1&correo=a@b.com, 200",
+            "ANONIMO,         GET,   /ventas/seguimiento,  400",
+            "DESPACHADOR,     PATCH, /ventas/1/avanzar,    200",
+            "CLIENTE,         PATCH, /ventas/1/avanzar,    403",
+            "CAJERO,          GET,   /ventas/mas-vendidos, 200",
+            "CLIENTE,         GET,   /ventas/mas-vendidos, 403",
+            "CAJERO,          GET,   /turnos/actual,       204",
+            "CAJERO,          POST,  /turnos/abrir,        422",
+            "ADMINISTRADOR,   GET,   /turnos,              200",
+            "CLIENTE,         GET,   /turnos/actual,       403",
+            "DESPACHADOR,     POST,  /turnos/abrir,        403",
+            "ANONIMO,         GET,   /turnos/actual,       401",
+            "ADMINISTRADOR,   GET,   /liquidaciones,       200",
+            "ADMINISTRADOR,   POST,  /liquidaciones,       422",
+            "CAJERO,          GET,   /liquidaciones,       403",
+            "JEFE_PRODUCCION, POST,  /liquidaciones,       403",
+            "ANONIMO,         GET,   /productos/ofertas,   200",
+            "CAJERO,          GET,   /productos/ofertas,   200",
             "CAJERO,          GET,   /ventas/corte,        200",
             "CAJERO,          GET,   /ventas/pedidos,      200",
             "CAJERO,          POST,  /ventas/pedido,       403",

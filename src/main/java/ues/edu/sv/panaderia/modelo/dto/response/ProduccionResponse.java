@@ -31,4 +31,9 @@ public class ProduccionResponse {
     private String comentario;
 
     private LocalDate fechaPlanificada;
+    private Integer formulaVersion;
+    private java.math.BigDecimal cantidadPlanificada;
+    private java.math.BigDecimal cantidadObtenida;
+    private java.math.BigDecimal mermaProceso;
+    private String faltantes;
 }

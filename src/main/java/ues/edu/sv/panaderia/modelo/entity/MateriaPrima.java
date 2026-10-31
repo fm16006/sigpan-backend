@@ -39,6 +39,15 @@ public class MateriaPrima {
     @Builder.Default
     private BigDecimal precio = BigDecimal.ZERO;
 
+    /** HU-13: al llegar a este saldo se avisa para comprar. */
+    @Column(name = "punto_reorden", nullable = false, precision = 10, scale = 3)
+    @Builder.Default
+    private BigDecimal puntoReorden = BigDecimal.ZERO;
+
+    /** Cantidad que se sugiere comprar; nula usa el doble del punto de reorden menos la existencia. */
+    @Column(name = "cantidad_reorden", precision = 10, scale = 3)
+    private BigDecimal cantidadReorden;
+
     @Column(nullable = false)
     @Builder.Default
     private Boolean activo = true;

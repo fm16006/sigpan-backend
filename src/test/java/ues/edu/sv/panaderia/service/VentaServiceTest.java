@@ -13,7 +13,8 @@ import ues.edu.sv.panaderia.excepcion.TotalCambioException;
 import ues.edu.sv.panaderia.modelo.entity.Caja;
 import ues.edu.sv.panaderia.modelo.entity.Empresa;
 import ues.edu.sv.panaderia.modelo.entity.Sucursal;
-import ues.edu.sv.panaderia.repository.CajaRepository;
+import ues.edu.sv.panaderia.repository.TurnoCajaRepository;
+import ues.edu.sv.panaderia.modelo.entity.TurnoCaja;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import ues.edu.sv.panaderia.modelo.dto.request.MovimientoProductoRequest;
@@ -40,6 +41,8 @@ import ues.edu.sv.panaderia.modelo.entity.Venta;
 import ues.edu.sv.panaderia.modelo.entity.VentaDetalle;
 import ues.edu.sv.panaderia.modelo.mapper.VentaDetalleMapper;
 import ues.edu.sv.panaderia.modelo.mapper.VentaMapper;
+import ues.edu.sv.panaderia.modelo.mapper.PedidoEstadoMapper;
+import ues.edu.sv.panaderia.modelo.entity.PedidoEstado;
 import ues.edu.sv.panaderia.repository.ProductoRepository;
 import ues.edu.sv.panaderia.repository.UsuarioRepository;
 import ues.edu.sv.panaderia.repository.VentaDetalleRepository;
@@ -92,7 +95,7 @@ class VentaServiceTest {
     private PedidoEstadoRepository pedidoEstadoRepository;
 
     @Mock
-    private CajaRepository cajaRepository;
+    private TurnoCajaRepository turnoCajaRepository;
 
     @Mock
     private InventarioSucursalService inventarioSucursalService;
@@ -118,6 +121,12 @@ class VentaServiceTest {
     @Mock
     private ues.edu.sv.panaderia.repository.EmpresaRepository empresaRepository;
 
+    @Mock
+    private NotificadorPedidos notificador;
+
+    @Mock
+    private ues.edu.sv.panaderia.repository.LiquidacionRepository liquidacionRepository;
+
     private VentaService service;
 
     /** Existencia por defecto de cada producto de la prueba. */
@@ -125,7 +134,6 @@ class VentaServiceTest {
 
     private final Sucursal principal = Sucursal.builder().id(1).nombre("Principal").codigo("PRI").build();
     private final Caja caja01 = Caja.builder().id(10).sucursal(principal).nombre("Caja 01").codigo("C01").build();
-    private final Caja caja02 = Caja.builder().id(11).sucursal(principal).nombre("Caja 02").codigo("C02").build();
 
     private final Usuario cliente = Usuario.builder().id(7).nombre("Ana").sucursal(principal).build();
 
@@ -134,13 +142,14 @@ class VentaServiceTest {
         Clock reloj = Clock.fixed(Instant.parse("2026-10-10T15:00:00Z"), RelojConfig.ZONA_ESTABLECIMIENTO);
         MotorPromocionesService motor = new MotorPromocionesService(productoRepository, promocionRepository,
                 promocionProductoRepository, promocionCategoriaRepository, comboRepository, comboDetalleRepository,
-                escalaPrecioRepository, reloj);
+                escalaPrecioRepository, liquidacionRepository, inventarioSucursalService, reloj);
 
         service = new VentaService(ventaRepository, usuarioRepository, new VentaMapper(),
                 ventaDetalleRepository, new VentaDetalleMapper(), productoRepository,
                 logService, new ObjectMapper().findAndRegisterModules(),
-                movimientoInventarioService, pedidoEstadoRepository, motor, cajaRepository,
-                inventarioSucursalService, new CalculadoraIva(empresaRepository));
+                movimientoInventarioService, pedidoEstadoRepository, motor, turnoCajaRepository,
+                inventarioSucursalService, new CalculadoraIva(empresaRepository), notificador,
+                new PedidoEstadoMapper(), reloj);
 
         lenient().when(inventarioSucursalService.existenciaProducto(anyInt()))
                 .thenAnswer(i -> existencias.getOrDefault(i.<Integer>getArgument(0), new BigDecimal("100")));
@@ -151,9 +160,9 @@ class VentaServiceTest {
         });
 
         lenient().when(inventarioSucursalService.principal()).thenReturn(principal);
-        lenient().when(cajaRepository.findFirstBySucursalIdAndActivoTrueOrderByIdAsc(1)).thenReturn(Optional.of(caja01));
-        lenient().when(cajaRepository.findByIdAndSucursalId(10, 1)).thenReturn(Optional.of(caja01));
-        lenient().when(cajaRepository.findByIdAndSucursalId(11, 1)).thenReturn(Optional.of(caja02));
+        lenient().when(turnoCajaRepository.findFirstByUsuarioIdAndEstado(anyInt(), eq(TurnoCaja.ABIERTO)))
+                .thenAnswer(i -> Optional.of(TurnoCaja.builder().id(5).caja(caja01)
+                        .usuario(Usuario.builder().id(i.getArgument(0)).build()).build()));
 
         lenient().when(usuarioRepository.findById(7)).thenReturn(Optional.of(cliente));
         lenient().when(ventaRepository.save(any(Venta.class))).thenAnswer(invocacion -> {
@@ -179,47 +188,36 @@ class VentaServiceTest {
     }
 
     @Test
-    @DisplayName("la venta de mostrador usa la primera caja activa si no se indica caja")
-    void mostradorUsaCajaPorDefecto() throws Exception {
+    @DisplayName("HU-38: la venta de mostrador va a la caja y al turno abierto del cajero")
+    void mostradorUsaCajaDelTurno() throws Exception {
         when(productoRepository.findById(1)).thenReturn(Optional.of(producto(1, "2.00", true)));
 
         VentaResponse venta = service.registrarMostrador(lineas(1, 1), 7);
 
         assertEquals(10, venta.getCajaId());
         assertEquals("Caja 01", venta.getCaja());
+        ArgumentCaptor<Venta> guardada = ArgumentCaptor.forClass(Venta.class);
+        verify(ventaRepository).save(guardada.capture());
+        assertEquals(5, guardada.getValue().getTurno().getId());
     }
 
     @Test
-    @DisplayName("la venta de mostrador acepta la caja elegida")
-    void mostradorConCajaElegida() throws Exception {
-        when(productoRepository.findById(1)).thenReturn(Optional.of(producto(1, "2.00", true)));
-        RegistroVentaRequest request = lineas(1, 1);
-        request.setCajaId(11);
-
-        VentaResponse venta = service.registrarMostrador(request, 7);
-
-        assertEquals(11, venta.getCajaId());
-        assertEquals("Caja 02", venta.getCaja());
-    }
-
-    @Test
-    @DisplayName("la venta de mostrador rechaza una caja que no existe")
-    void mostradorRechazaCajaInexistente() {
-        RegistroVentaRequest request = lineas(1, 1);
-        request.setCajaId(20);
-
-        assertThrows(RecursoNoEncontradoException.class, () -> service.registrarMostrador(request, 7));
-        verify(ventaRepository, never()).save(any());
-    }
-
-    @Test
-    @DisplayName("la venta de mostrador rechaza una caja desactivada")
-    void mostradorRechazaCajaInactiva() {
-        caja02.setActivo(false);
+    @DisplayName("HU-38: rechaza una caja distinta a la del turno abierto")
+    void mostradorRechazaOtraCaja() {
         RegistroVentaRequest request = lineas(1, 1);
         request.setCajaId(11);
 
         assertThrows(SolicitudInvalidaException.class, () -> service.registrarMostrador(request, 7));
+        verify(ventaRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("HU-38: sin turno abierto no se vende en mostrador")
+    void mostradorSinTurno() {
+        when(turnoCajaRepository.findFirstByUsuarioIdAndEstado(7, TurnoCaja.ABIERTO)).thenReturn(Optional.empty());
+
+        assertThrows(ConflictoException.class, () -> service.registrarMostrador(lineas(1, 1), 7));
+        verify(ventaRepository, never()).save(any());
     }
 
     @Test
@@ -375,6 +373,12 @@ class VentaServiceTest {
 
         assertTrue(error.getMessage().contains("disponible 3, solicitado 4"), error.getMessage());
         verify(ventaRepository, never()).save(any());
+
+        // HU-40: el error trae lo disponible para proponer el ajuste.
+        var faltante = ((ues.edu.sv.panaderia.excepcion.ExistenciaInsuficienteException) error).getFaltantes().get(0);
+        assertEquals(1, faltante.productoId());
+        assertEquals(4, faltante.solicitado());
+        assertEquals(3, faltante.disponible());
     }
 
     @Test
@@ -743,5 +747,121 @@ class VentaServiceTest {
         assertMonto("2.26", nueva.getVentasExentas());
         assertMonto("0.00", nueva.getIva());
         assertEquals(false, nueva.getAplicaIva());
+    }
+
+    @Test
+    @DisplayName("HU-35: la venta guarda el metodo de pago y el cambio")
+    void mostradorGuardaPago() throws Exception {
+        when(productoRepository.findById(1)).thenReturn(Optional.of(producto(1, "2.00", true)));
+        RegistroVentaRequest request = lineas(1, 3);
+        request.setMetodoPago("EFECTIVO");
+        request.setEfectivoRecibido(new BigDecimal("10.00"));
+
+        VentaResponse venta = service.registrarMostrador(request, 7);
+
+        assertEquals("EFECTIVO", venta.getMetodoPago());
+        assertMonto("4.00", venta.getCambio());
+    }
+
+    @Test
+    @DisplayName("HU-35: si lo recibido no alcanza no se registra ni se mueve inventario")
+    void mostradorRechazaPagoInsuficiente() throws Exception {
+        when(productoRepository.findById(1)).thenReturn(Optional.of(producto(1, "2.00", true)));
+        RegistroVentaRequest request = lineas(1, 3);
+        request.setEfectivoRecibido(new BigDecimal("5.00"));
+
+        assertThrows(SolicitudInvalidaException.class, () -> service.registrarMostrador(request, 7));
+        verify(ventaRepository, never()).save(any());
+        verify(movimientoInventarioService, never()).crear(any(MovimientoProductoRequest.class));
+    }
+
+    @Test
+    @DisplayName("HU-41: avanzar con un gesto recorre recibido, confirmado, en produccion, listo y en espera de retiro")
+    void avanzarRetiro() throws Exception {
+        Venta venta = pedido("PENDIENTE");
+        venta.setModalidad("RETIRO");
+        when(ventaRepository.findById(50)).thenReturn(Optional.of(venta));
+
+        assertEquals("CONFIRMADO", service.avanzarPedido(50, 3).getEstado());
+        assertEquals("EN_PREPARACION", service.avanzarPedido(50, 3).getEstado());
+        assertEquals("LISTO", service.avanzarPedido(50, 3).getEstado());
+        VentaResponse espera = service.avanzarPedido(50, 3);
+        assertEquals("EN_ESPERA_RETIRO", espera.getEstado());
+        assertEquals("ENTREGADO", espera.getSiguienteEstado());
+        assertEquals("ENTREGADO", service.avanzarPedido(50, 3).getEstado());
+        assertThrows(ConflictoException.class, () -> service.avanzarPedido(50, 3));
+
+        ArgumentCaptor<PedidoEstado> historial = ArgumentCaptor.forClass(PedidoEstado.class);
+        verify(pedidoEstadoRepository, times(5)).save(historial.capture());
+        verify(usuarioRepository, times(5)).getReferenceById(3);
+        verify(notificador, times(5)).cambioDeEstado(venta);
+    }
+
+    @Test
+    @DisplayName("HU-41: un pedido con entrega pasa de listo a en ruta y no a espera de retiro")
+    void listoEnRuta() throws Exception {
+        Venta venta = pedido("LISTO");
+        venta.setModalidad("ENTREGA");
+        when(ventaRepository.findById(50)).thenReturn(Optional.of(venta));
+
+        assertThrows(ConflictoException.class, () -> service.cambiarEstadoPedido(50, "EN_ESPERA_RETIRO", 3));
+        assertThrows(ConflictoException.class, () -> service.cambiarEstadoPedido(50, "ENTREGADO", 3));
+        assertEquals("EN_RUTA", service.cambiarEstadoPedido(50, "EN_RUTA", 3).getEstado());
+    }
+
+    @Test
+    @DisplayName("HU-39: el pedido guarda entrega, fecha, direccion y medio de pago, y avisa por correo")
+    void pedidoConEntrega() throws Exception {
+        when(productoRepository.findById(1)).thenReturn(Optional.of(producto(1, "2.00", true)));
+        RegistroVentaRequest request = lineas(1, 2);
+        request.setModalidad("entrega");
+        request.setDireccionEntrega(" Col. Escalón, casa 4 ");
+        request.setFechaProgramada(java.time.LocalDateTime.of(2026, 10, 11, 9, 30));
+        request.setMetodoPago("TARJETA");
+
+        VentaResponse pedido = service.registrarPedido(request, 7);
+
+        assertEquals("ENTREGA", pedido.getModalidad());
+        assertEquals("Col. Escalón, casa 4", pedido.getDireccionEntrega());
+        assertEquals("TARJETA", pedido.getMetodoPago());
+        assertEquals("CONFIRMADO", pedido.getSiguienteEstado());
+        verify(notificador).pedidoRecibido(any(Venta.class));
+    }
+
+    @Test
+    @DisplayName("HU-39: la entrega exige direccion y la fecha no puede ser pasada")
+    void pedidoEntregaInvalida() {
+        when(productoRepository.findById(1)).thenReturn(Optional.of(producto(1, "2.00", true)));
+        RegistroVentaRequest sinDireccion = lineas(1, 1);
+        sinDireccion.setModalidad("ENTREGA");
+        assertThrows(SolicitudInvalidaException.class, () -> service.registrarPedido(sinDireccion, 7));
+
+        RegistroVentaRequest pasada = lineas(1, 1);
+        pasada.setFechaProgramada(java.time.LocalDateTime.of(2026, 10, 1, 9, 0));
+        assertThrows(SolicitudInvalidaException.class, () -> service.registrarPedido(pasada, 7));
+
+        RegistroVentaRequest otra = lineas(1, 1);
+        otra.setModalidad("DRON");
+        assertThrows(SolicitudInvalidaException.class, () -> service.registrarPedido(otra, 7));
+        verify(ventaRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("HU-42: el seguimiento exige el correo de la cuenta y no muestra al personal")
+    void seguimiento() {
+        Usuario ana = Usuario.builder().id(7).nombre("Ana").email("ana@correo.com").build();
+        Venta venta = pedido("CONFIRMADO");
+        venta.setUsuario(ana);
+        when(ventaRepository.findById(50)).thenReturn(Optional.of(venta));
+        when(pedidoEstadoRepository.findByVentaIdOrderByFechaAscIdAsc(50)).thenReturn(List.of(
+                PedidoEstado.builder().id(1).venta(venta).estado("PENDIENTE").usuario(ana).build(),
+                PedidoEstado.builder().id(2).venta(venta).estado("CONFIRMADO")
+                        .usuario(Usuario.builder().id(3).nombre("Despacho").build()).build()));
+
+        VentaResponse consulta = service.seguimiento(50, " ANA@correo.com");
+        assertEquals(2, consulta.getHistorial().size());
+        assertEquals(null, consulta.getHistorial().get(1).getUsuario());
+
+        assertThrows(RecursoNoEncontradoException.class, () -> service.seguimiento(50, "otra@correo.com"));
     }
 }

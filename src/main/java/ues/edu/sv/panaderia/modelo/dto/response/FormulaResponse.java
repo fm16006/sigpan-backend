@@ -28,5 +28,6 @@ public class FormulaResponse {
     private Integer productoId;
 
     private String producto;
+    private Integer version;
 }
 

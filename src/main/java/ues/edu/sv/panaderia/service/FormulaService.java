@@ -29,6 +29,7 @@ public class FormulaService {
     private final FormulaMapper formulaMapper;
     private final LogService logService;
     private final ObjectMapper objectMapper;
+    private final FormulaVersionService versionService;
 
     @Transactional
     public FormulaResponse crear(FormulaRequest request) throws JsonProcessingException {
@@ -51,6 +52,7 @@ public class FormulaService {
         );
 
         formula = formulaRepository.save(formula);
+        versionService.registrar(formula);
         logService.guardar(TipoEvento.REGISTRO_INFORMACION.name(), "se ha creado una nueva formula",objectMapper.writeValueAsString(formulaMapper.toResponse(formula)));
         return formulaMapper.toResponse(formula);
     }
@@ -113,6 +115,7 @@ public class FormulaService {
         );
 
         formula = formulaRepository.save(formula);
+        versionService.registrar(formula);
         logService.guardar(TipoEvento.ACTUALIZACION_INFORMACION.name(), "se ha modificado una formula",objectMapper.writeValueAsString(formulaMapper.toResponse(formula)));
         return formulaMapper.toResponse(formula);
     }

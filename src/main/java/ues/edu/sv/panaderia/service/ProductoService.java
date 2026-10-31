@@ -43,6 +43,7 @@ public class ProductoService {
     private final ProduccionRepository produccionRepository;
     private final MovimientoInventarioService movimientoInventarioService;
     private final InventarioSucursalService inventarioSucursalService;
+    private final PrecioProductoService precioProductoService;
 
     @Transactional
     public ProductoResponse crear(ProductoRequest request) throws JsonProcessingException {
@@ -59,6 +60,7 @@ public class ProductoService {
         Producto producto = productoMapper.toEntity(request, categoria);
 
         producto = productoRepository.save(producto);
+        precioProductoService.registrar(producto);
         inventarioSucursalService.abrirInventarios(producto);
         logService.guardar(TipoEvento.REGISTRO_INFORMACION.name(), "Se creo un nuevo producto", objectMapper.writeValueAsString(productoMapper.toResponse(producto)));
         return conCosto(producto);
@@ -190,6 +192,7 @@ public class ProductoService {
         );
 
         producto = productoRepository.save(producto);
+        precioProductoService.registrar(producto);
         logService.guardar(TipoEvento.ACTUALIZACION_INFORMACION.name(), "Se actualizo un  producto", objectMapper.writeValueAsString(productoMapper.toResponse(producto)));
         if (precioCambio(precioAnterior, producto.getPrecio())) {
             logService.registrarCambio(TipoEvento.CAMBIO_PRECIO.name(),

@@ -34,6 +34,10 @@ public class Venta {
     @JoinColumn(name = "caja_id")
     private Caja caja;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "turno_id")
+    private TurnoCaja turno;
+
     @OneToMany(
             mappedBy = "venta",
             cascade = CascadeType.ALL,
@@ -92,4 +96,78 @@ public class Venta {
     @Column(nullable = false, precision = 10, scale = 2)
     @Builder.Default
     private BigDecimal iva = BigDecimal.ZERO;
+
+    @Column(name = "metodo_pago", length = 20)
+    private String metodoPago;
+
+    @Column(name = "efectivo_recibido", precision = 10, scale = 2)
+    private BigDecimal efectivoRecibido;
+
+    @Column(name = "monto_tarjeta", precision = 10, scale = 2)
+    private BigDecimal montoTarjeta;
+
+    @Column(precision = 10, scale = 2)
+    private BigDecimal cambio;
+
+    /** RETIRO o ENTREGA; solo pedidos en linea. */
+    @Column(length = 10)
+    private String modalidad;
+
+    @Column(name = "fecha_programada")
+    private LocalDateTime fechaProgramada;
+
+    @Column(name = "direccion_entrega", length = 255)
+    private String direccionEntrega;
+
+    @Column(name = "telefono_contacto", length = 30)
+    private String telefonoContacto;
+
+    /** HU-55: pedido con productos por encargo (produccion especial). */
+    @Column(nullable = false)
+    @Builder.Default
+    private Boolean encargo = false;
+
+    /** HU-37: anulacion con motivo, quien la hizo y quien la autorizo. */
+    @Column(name = "motivo_anulacion", length = 255)
+    private String motivoAnulacion;
+
+    @Column(name = "fecha_anulacion")
+    private LocalDateTime fechaAnulacion;
+
+    @Column(name = "anulada_por")
+    private Integer anuladaPor;
+
+    @Column(name = "autorizada_por")
+    private Integer autorizadaPor;
+
+    /** HU-36: campos DTE. 01 consumidor final, 03 credito fiscal. */
+    @Column(name = "tipo_dte", length = 2)
+    private String tipoDte;
+
+    @Column(name = "numero_control", length = 31, updatable = false)
+    private String numeroControl;
+
+    @Column(name = "codigo_generacion", length = 36, updatable = false)
+    private String codigoGeneracion;
+
+    /** 1 contado, 2 credito, 3 otro. */
+    @Column(name = "condicion_operacion")
+    @org.hibernate.annotations.JdbcTypeCode(org.hibernate.type.SqlTypes.SMALLINT)
+    private Integer condicionOperacion;
+
+    @Column(name = "receptor_nombre", length = 250)
+    private String receptorNombre;
+
+    /** 36 NIT, 13 DUI. */
+    @Column(name = "receptor_tipo_documento", length = 2)
+    private String receptorTipoDocumento;
+
+    @Column(name = "receptor_num_documento", length = 20)
+    private String receptorNumDocumento;
+
+    @Column(name = "receptor_nrc", length = 10)
+    private String receptorNrc;
+
+    @Column(name = "receptor_correo", length = 100)
+    private String receptorCorreo;
 }

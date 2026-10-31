@@ -31,6 +31,7 @@ import java.util.List;
 )
 public class FormulaController {
 
+    private final ues.edu.sv.panaderia.service.FormulaVersionService formulaVersionService;
     private final FormulaService formulaService;
     private final CostoFormulaService costoFormulaService;
     private final ExplosionMaterialesService explosionMaterialesService;
@@ -194,6 +195,14 @@ public class FormulaController {
                     description = "Fórmula no encontrada"
             )
     })
+    /** HU-17: versiones de la formula, la vigente primero. */
+    @GetMapping("/{id}/versiones")
+    public ResponseEntity<java.util.List<ues.edu.sv.panaderia.modelo.dto.response.FormulaVersionResponse>> versiones(
+            @PathVariable Integer id) throws JsonProcessingException {
+
+        return ResponseEntity.ok(formulaVersionService.listar(id));
+    }
+
     @GetMapping("/{id}/costo-unitario")
     public ResponseEntity<CostoUnitarioResponse> costoUnitario(
             @PathVariable Integer id

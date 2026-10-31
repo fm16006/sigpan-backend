@@ -17,6 +17,7 @@ public class PedidoEstadoMapper {
                 .estado(pedidoEstado.getEstado())
                 .fecha(pedidoEstado.getFecha())
                 .comentario(pedidoEstado.getComentario())
+                .usuario(pedidoEstado.getUsuario() != null ? pedidoEstado.getUsuario().getNombre() : null)
                 .build();
     }
 }

@@ -44,9 +44,12 @@ class FormulaServiceTest {
     @BeforeEach
     void preparar() {
         service = new FormulaService(formulaRepository, productoRepository, new FormulaMapper(),
-                logService, new ObjectMapper().findAndRegisterModules());
+                logService, new ObjectMapper().findAndRegisterModules(), versionService);
         gaseosa = Producto.builder().id(70).nombre("Gaseosa").tipo(TipoProducto.REVENTA).build();
     }
+
+    @org.mockito.Mock
+    private FormulaVersionService versionService;
 
     private FormulaRequest solicitud() {
         return FormulaRequest.builder().nombre("Base").descripcion("Base")

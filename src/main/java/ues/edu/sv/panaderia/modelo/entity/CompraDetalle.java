@@ -38,6 +38,23 @@ public class CompraDetalle {
     @Column(name = "costo_unitario", nullable = false, precision = 12, scale = 4)
     private BigDecimal costoUnitario;
 
+    /** HU-65: lote y vencimiento de lo comprado. */
+    @Column(length = 40)
+    private String lote;
+
+    @Column(name = "fecha_vencimiento")
+    private java.time.LocalDate fechaVencimiento;
+
+    /** HU-66: unidad de la factura; cantidad y costo de arriba quedan en la unidad base. */
+    @Column(length = 30)
+    private String unidad;
+
+    @Column(name = "cantidad_unidad", precision = 10, scale = 3)
+    private BigDecimal cantidadUnidad;
+
+    @Column(name = "costo_unidad", precision = 12, scale = 4)
+    private BigDecimal costoUnidad;
+
     public BigDecimal subtotal() {
         return cantidad.multiply(costoUnitario);
     }

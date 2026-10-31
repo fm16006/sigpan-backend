@@ -34,5 +34,11 @@ public class MateriaPrimaRequest {
 
     @PositiveOrZero(message = "El stock minimo no puede ser negativo")
     private BigDecimal stockMinimo;
+
+    @PositiveOrZero(message = "El punto de reorden no puede ser negativo")
+    private BigDecimal puntoReorden;
+
+    @PositiveOrZero(message = "La cantidad de reorden no puede ser negativa")
+    private BigDecimal cantidadReorden;
 }
 

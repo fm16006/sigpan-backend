@@ -63,4 +63,9 @@ public class ProductoRequest {
 
     /** Opcional: al crear se asume false; al actualizar, si falta se conserva el valor actual. */
     private Boolean exentoIva;
+
+    /** HU-55: anticipacion minima en horas; vacio si no es por encargo. */
+    @jakarta.validation.constraints.Positive(message = "La anticipación debe ser mayor que cero")
+    @jakarta.validation.constraints.Max(value = 720, message = "La anticipación no puede pasar de 720 horas")
+    private Integer anticipacionHoras;
 }

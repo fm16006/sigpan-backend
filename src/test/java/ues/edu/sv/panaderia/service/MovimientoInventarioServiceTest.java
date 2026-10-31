@@ -71,6 +71,9 @@ class MovimientoInventarioServiceTest {
     @Mock
     private ProductoRepository productoRepository;
 
+    @Mock
+    private LoteService loteService;
+
     private MovimientoInventarioService service;
 
     private final Sucursal principal = Sucursal.builder().id(1).nombre("Principal").codigo("PRI").build();
@@ -88,7 +91,8 @@ class MovimientoInventarioServiceTest {
                 entityManager,
                 inventarioSucursalService,
                 materiaPrimaRepository,
-                productoRepository
+                productoRepository,
+                loteService
         );
     }
 
@@ -291,7 +295,7 @@ class MovimientoInventarioServiceTest {
         when(movimientoRepository.findLastMovimientoByInventarioId(eq(1), any())).thenReturn(List.of());
 
         service.registrarAjuste(MovimientoInventarioRequest.builder()
-                .inventarioId(1).tipo("ENTRADA").documento("AJ-001")
+                .inventarioId(1).tipo("ENTRADA").documento("AJ-001").motivo("Conteo")
                 .cantidad(new BigDecimal("5")).costoInicial(new BigDecimal("2.00")).build());
 
         verify(logService).registrarCambio(eq("AJUSTE_INVENTARIO"), anyString(),
@@ -310,6 +314,27 @@ class MovimientoInventarioServiceTest {
 
         verify(logService, never()).registrarCambio(anyString(), anyString(), any(), any());
         verify(logService).guardar(anyString(), anyString(), anyString());
+    }
+
+    @Test
+    @DisplayName("HU-14: la merma exige motivo y ser salida, y queda con su clase y lotes")
+    void mermaConMotivo() throws Exception {
+        assertThrows(SolicitudInvalidaException.class, () -> service.registrarAjuste(MovimientoInventarioRequest.builder()
+                .inventarioId(1).tipo("SALIDA").clase("MERMA").cantidad(BigDecimal.ONE).build()));
+        assertThrows(SolicitudInvalidaException.class, () -> service.registrarAjuste(MovimientoInventarioRequest.builder()
+                .inventarioId(1).tipo("ENTRADA").clase("MERMA").motivo("x").cantidad(BigDecimal.ONE).build()));
+
+        when(inventarioRepository.findById(1)).thenReturn(Optional.of(inventario("10")));
+        when(movimientoRepository.findLastMovimientoByInventarioId(eq(1), any())).thenReturn(List.of());
+        when(loteService.salida(any(), eq(new BigDecimal("2")))).thenReturn("lote A x 2");
+
+        var respuesta = service.registrarAjuste(MovimientoInventarioRequest.builder()
+                .inventarioId(1).tipo("SALIDA").clase("merma").motivo(" Se quemo ")
+                .cantidad(new BigDecimal("2")).build());
+
+        assertEquals("MERMA", respuesta.getClase());
+        assertEquals("lote A x 2", respuesta.getLotes());
+        assertEquals("Se quemo", respuesta.getMotivo());
     }
 
     private InventarioMateriaPrima inventario(String cantidad) {
