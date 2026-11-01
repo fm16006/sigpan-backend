@@ -181,7 +181,7 @@ public class VentaService {
     @Transactional(readOnly = true)
     public List<VentaResponse> pedidosEnLinea() {
 
-        return ventaRepository.findByTipoOrderByFechaDesc(TIPO_EN_LINEA)
+        return ventaRepository.findByTiposOrderByFechaDesc(List.of(TIPO_EN_LINEA,TIPO_ENCARGO))
                 .stream()
                 .map(this::conHistorial)
                 .toList();

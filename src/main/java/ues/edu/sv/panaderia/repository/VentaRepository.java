@@ -19,6 +19,13 @@ public interface VentaRepository extends JpaRepository<Venta, Integer>, JpaSpeci
     List<Venta> findByUsuarioIdOrderByFechaDesc(Integer usuarioId);
 
     List<Venta> findByTipoOrderByFechaDesc(String tipo);
+    @Query("""
+    SELECT v
+    FROM Venta v
+    WHERE v.tipo IN :tipos
+    ORDER BY v.fecha DESC
+""")
+    List<Venta> findByTiposOrderByFechaDesc(@Param("tipos") List<String> tipos);
 
     List<Venta> findByTurnoIdAndEstado(Integer turnoId, String estado);
 
