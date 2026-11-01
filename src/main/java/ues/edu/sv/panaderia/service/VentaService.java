@@ -420,7 +420,7 @@ public class VentaService {
             }
 
             // HU-55: lo que es por encargo se produce para el pedido; no se valida existencia.
-            if (TIPO_EN_LINEA.equals(tipo) && producto.porEncargo()) {
+            if (TIPO_EN_LINEA.equals(tipo) && producto.porEncargo() || TIPO_ENCARGO.equals(tipo) ) {
                 lineas.put(producto, entrada.getValue());
                 continue;
             }
