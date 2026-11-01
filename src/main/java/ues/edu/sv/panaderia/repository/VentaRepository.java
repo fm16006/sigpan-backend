@@ -14,7 +14,8 @@ public interface VentaRepository extends JpaRepository<Venta, Integer>, JpaSpeci
     List<Venta> findByEstado(String estado);
 
     List<Venta> findByTipo(String tipo);
-
+    @Query("SELECT DISTINCT v.tipo FROM Venta v")
+    List<String> findTipos();
     List<Venta> findByUsuarioIdOrderByFechaDesc(Integer usuarioId);
 
     List<Venta> findByTipoOrderByFechaDesc(String tipo);

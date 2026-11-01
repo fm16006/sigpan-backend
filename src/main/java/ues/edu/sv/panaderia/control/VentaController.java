@@ -102,8 +102,28 @@ public class VentaController {
     }
 
     @Operation(
+            summary = "Listar los tipos de ventas",
+            description = "Obtiene los tipo de venta disponibles"
+    )
+    @ApiResponse(
+            responseCode = "200",
+            description = "Ventas filtradas por tipo obtenidas correctamente"
+    )
+    @GetMapping("/tipo")
+    public ResponseEntity<List<String>> listarPorTipo() {
+
+        return ResponseEntity.ok(
+                ventaService.listarTipos()
+        );
+    }
+    @Operation(
             summary = "Listar ventas por tipo",
-            description = "Obtiene las ventas filtradas según el tipo de venta"
+            description = "Obtiene las ventas filtradas según el tipo de venta" +
+                    "Tipo aceptados:" +
+                    "1. EN_LINEA" +
+                    "2. MOSTRADOR" +
+                    "3. ENCARGO"
+
     )
     @ApiResponse(
             responseCode = "200",
@@ -238,6 +258,25 @@ public class VentaController {
         return ResponseEntity
                 .status(HttpStatus.CREATED)
                 .body(ventaService.registrarMostrador(request, usuarioId(jwt)));
+    }
+
+    @Operation(
+            summary = "Registrar venta POR ENCARGO",
+            description = "Venta del punto de venta, para encargos"
+    )
+    @ApiResponses({
+            @ApiResponse(responseCode = "201", description = "Venta registrada"),
+            @ApiResponse(responseCode = "422", description = "Datos invalidos")
+    })
+    @PostMapping("/encargo")
+    public ResponseEntity<VentaResponse> registrarEncargo(
+            @Valid @RequestBody RegistroVentaRequest request,
+            @AuthenticationPrincipal Jwt jwt
+    ) throws JsonProcessingException {
+
+        return ResponseEntity
+                .status(HttpStatus.CREATED)
+                .body(ventaService.registrarEncargo(request, usuarioId(jwt)));
     }
 
     @Operation(

@@ -59,6 +59,7 @@ public class VentaService {
 
     public static final String TIPO_MOSTRADOR = "MOSTRADOR";
     public static final String TIPO_EN_LINEA = "EN_LINEA";
+    public static final String TIPO_ENCARGO = "ENCARGO";
     public static final String COMPLETADA = "COMPLETADA";
     public static final String PENDIENTE = "PENDIENTE";
     public static final String CANCELADO = "CANCELADO";
@@ -133,6 +134,10 @@ public class VentaService {
                 .stream()
                 .map(ventaMapper::toResponse)
                 .toList();
+    }    @Transactional(readOnly = true)
+    public List<String> listarTipos() {
+
+        return ventaRepository.findTipos();
     }
 
     @Transactional(readOnly = true)
@@ -144,13 +149,19 @@ public class VentaService {
                 .toList();
     }
 
+
     @Transactional
     public VentaResponse registrarPedido(RegistroVentaRequest request, Integer usuarioId)
             throws JsonProcessingException {
 
         return registrar(request, usuarioId, TIPO_EN_LINEA, PENDIENTE);
     }
+    @Transactional
+    public VentaResponse registrarEncargo(RegistroVentaRequest request, Integer usuarioId)
+            throws JsonProcessingException {
 
+        return registrar(request, usuarioId, TIPO_ENCARGO, PENDIENTE);
+    }
     @Transactional
     public VentaResponse registrarMostrador(RegistroVentaRequest request, Integer usuarioId)
             throws JsonProcessingException {
