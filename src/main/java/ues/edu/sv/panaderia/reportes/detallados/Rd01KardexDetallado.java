@@ -109,7 +109,7 @@ public class Rd01KardexDetallado implements Reporte {
                         ParametroReporte.rangoFechas("desde", "hasta", "Período",
                                 hoy.withDayOfMonth(1).toString(), hoy.toString())),
                 COLUMNAS,
-                List.of(Roles.ADMINISTRADOR, Roles.JEFE_PRODUCCION, Roles.BODEGUERO),
+                List.of(Roles.ADMINISTRADOR, Roles.JEFE_PRODUCCION, Roles.BODEGUERO, Roles.AUDITOR),
                 true,
                 null);
     }

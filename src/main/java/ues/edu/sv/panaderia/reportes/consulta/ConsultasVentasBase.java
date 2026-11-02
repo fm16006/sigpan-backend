@@ -13,7 +13,7 @@ import java.util.List;
  * <ul>
  *   <li>Ventas de MOSTRADOR que no estan anuladas ni canceladas (DD-01: conservan su fila y siguen visibles en
  *       la auditoria, RD-03, pero no cuentan en ninguna cifra de venta).</li>
- *   <li>Pedidos EN_LINEA solo cuando estan ENTREGADO (DD-07): mientras estan PENDIENTE, EN_PREPARACION o LISTO
+ *   <li>Pedidos EN_LINEA y ENCARGO solo cuando estan ENTREGADO (DD-07): mientras estan PENDIENTE, EN_PREPARACION o LISTO
  *       son una reserva, no una venta; CANCELADO nunca cuenta.</li>
  * </ul>
  * La fecha que agrupa y filtra es siempre la de la venta ({@code ventas.fecha}, cuando se hizo el pedido),
@@ -25,6 +25,10 @@ public class ConsultasVentasBase {
 
     public static final String TIPO_MOSTRADOR = "MOSTRADOR";
     public static final String TIPO_EN_LINEA = "EN_LINEA";
+    public static final String TIPO_ENCARGO = "ENCARGO";
+
+    /** Tipos del canal en linea: el encargo es un pedido y cuenta en ese canal. */
+    public static final List<String> TIPOS_PEDIDO = List.of(TIPO_EN_LINEA, TIPO_ENCARGO);
 
     /** Estados que sacan una venta de mostrador de las cifras: CANCELADO y ANULADA (DD-01). */
     public static final List<String> ESTADOS_ANULADOS = List.of("CANCELADO", "ANULADA");
@@ -57,7 +61,7 @@ public class ConsultasVentasBase {
         StringBuilder sql = new StringBuilder("""
                 FROM ventas v
                 WHERE ((v.tipo = 'MOSTRADOR' AND v.estado NOT IN (:estadosAnulados))
-                       OR (v.tipo = 'EN_LINEA' AND v.estado = :estadoEntregado))
+                       OR (v.tipo IN ('EN_LINEA', 'ENCARGO') AND v.estado = :estadoEntregado))
                   AND v.fecha >= :desde
                   AND v.fecha < :hastaExclusivo
                 """);
@@ -68,8 +72,8 @@ public class ConsultasVentasBase {
                 .addValue("hastaExclusivo", filtro.hasta().plusDays(1).atStartOfDay());
 
         if (filtro.tipo() != null) {
-            sql.append("  AND v.tipo = :tipo\n");
-            parametros.addValue("tipo", filtro.tipo());
+            sql.append("  AND v.tipo IN (:tipos)\n");
+            parametros.addValue("tipos", TIPO_EN_LINEA.equals(filtro.tipo()) ? TIPOS_PEDIDO : List.of(filtro.tipo()));
         }
         return new ConsultaBase(sql.toString(), parametros);
     }

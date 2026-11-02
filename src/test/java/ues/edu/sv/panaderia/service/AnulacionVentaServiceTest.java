@@ -6,7 +6,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.security.crypto.password.PasswordEncoder;
 import ues.edu.sv.panaderia.excepcion.AccesoDenegadoException;
 import ues.edu.sv.panaderia.excepcion.ConflictoException;
 import ues.edu.sv.panaderia.modelo.dto.request.AnulacionVentaRequest;
@@ -41,7 +40,7 @@ class AnulacionVentaServiceTest {
     @Mock private VentaRepository ventaRepository;
     @Mock private VentaDetalleRepository ventaDetalleRepository;
     @Mock private UsuarioRepository usuarioRepository;
-    @Mock private PasswordEncoder passwordEncoder;
+    @Mock private SesionService sesionService;
     @Mock private MovimientoInventarioService movimientoInventarioService;
     @Mock private InventarioSucursalService inventarioSucursalService;
     @Mock private LogService logService;
@@ -52,12 +51,12 @@ class AnulacionVentaServiceTest {
 
     @BeforeEach
     void preparar() {
-        service = new AnulacionVentaService(ventaRepository, ventaDetalleRepository, usuarioRepository, passwordEncoder,
+        service = new AnulacionVentaService(ventaRepository, ventaDetalleRepository, usuarioRepository, sesionService,
                 movimientoInventarioService, inventarioSucursalService, new VentaMapper(), new VentaDetalleMapper(),
                 logService, reloj);
         venta = Venta.builder().id(5).tipo(VentaService.TIPO_MOSTRADOR).estado(VentaService.COMPLETADA)
                 .usuario(Usuario.builder().id(2).build()).fecha(LocalDateTime.now(reloj)).total(new BigDecimal("3.00")).build();
-        when(ventaRepository.findById(5)).thenReturn(Optional.of(venta));
+        when(ventaRepository.buscarParaActualizar(5)).thenReturn(Optional.of(venta));
     }
 
     @Test
@@ -81,7 +80,7 @@ class AnulacionVentaServiceTest {
     void cajeroSinAutorizacion() {
         when(usuarioRepository.findByEmail("admin@pan.sv")).thenReturn(Optional.of(Usuario.builder().id(1).activo(true)
                 .password("hash").rol(Rol.builder().nombre("ADMINISTRADOR").build()).build()));
-        when(passwordEncoder.matches("mala", "hash")).thenReturn(false);
+        when(sesionService.claveCorrecta(any(), eq("mala"))).thenReturn(false);
 
         assertThrows(AccesoDenegadoException.class, () ->
                 service.anular(5, new AnulacionVentaRequest("error", "admin@pan.sv", "mala"), 2, false));

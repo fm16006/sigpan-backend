@@ -90,7 +90,7 @@ public class Rs01VentasMensualesCategoriaCanal implements Reporte {
                                 hoy.withDayOfMonth(1).minusMonths(5).toString(), hoy.toString())
                         .conAyuda("Se toman los meses completos que abarca el rango. Importes sin IVA.")),
                 COLUMNAS,
-                List.of(Roles.ADMINISTRADOR),
+                List.of(Roles.ADMINISTRADOR, Roles.AUDITOR),
                 false,
                 null);
     }
@@ -111,7 +111,7 @@ public class Rs01VentasMensualesCategoriaCanal implements Reporte {
                 SELECT date_trunc('month', vn.fecha)::date AS mes,
                        COALESCE(c.nombre, :sinCategoria)   AS categoria,
                        COALESCE(SUM(%1$s) FILTER (WHERE vn.tipo = 'MOSTRADOR'), 0) AS mostrador,
-                       COALESCE(SUM(%1$s) FILTER (WHERE vn.tipo = 'EN_LINEA'), 0)  AS en_linea
+                       COALESCE(SUM(%1$s) FILTER (WHERE vn.tipo <> 'MOSTRADOR'), 0) AS en_linea
                 FROM vn
                 JOIN venta_detalle d ON d.venta_id = vn.id
                 JOIN productos p ON p.id = d.producto_id

@@ -132,7 +132,7 @@ public class ConsultasVentaService {
                 .filter(v -> VentaService.TIPO_MOSTRADOR.equals(v.getTipo()) && VentaService.COMPLETADA.equals(v.getEstado()))
                 .toList();
         List<Venta> enLinea = ventas.stream()
-                .filter(v -> VentaService.TIPO_EN_LINEA.equals(v.getTipo()) && !VentaService.CANCELADO.equals(v.getEstado()))
+                .filter(v -> VentaService.esPedido(v.getTipo()) && !VentaService.CANCELADO.equals(v.getEstado()))
                 .toList();
         List<TableroResponse.Canal> canales = List.of(
                 new TableroResponse.Canal("MOSTRADOR", mostrador.size(), sumar(mostrador)),

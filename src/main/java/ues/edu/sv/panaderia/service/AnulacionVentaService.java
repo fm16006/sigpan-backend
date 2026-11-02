@@ -2,13 +2,13 @@ package ues.edu.sv.panaderia.service;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import lombok.RequiredArgsConstructor;
-import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import ues.edu.sv.panaderia.config.Roles;
 import ues.edu.sv.panaderia.config.TipoEvento;
 import ues.edu.sv.panaderia.config.TipoMoviento;
 import ues.edu.sv.panaderia.excepcion.AccesoDenegadoException;
+import ues.edu.sv.panaderia.excepcion.CuentaBloqueadaException;
 import ues.edu.sv.panaderia.excepcion.ConflictoException;
 import ues.edu.sv.panaderia.excepcion.RecursoNoEncontradoException;
 import ues.edu.sv.panaderia.excepcion.SolicitudInvalidaException;
@@ -44,7 +44,7 @@ public class AnulacionVentaService {
     private final VentaRepository ventaRepository;
     private final VentaDetalleRepository ventaDetalleRepository;
     private final UsuarioRepository usuarioRepository;
-    private final PasswordEncoder passwordEncoder;
+    private final SesionService sesionService;
     private final MovimientoInventarioService movimientoInventarioService;
     private final InventarioSucursalService inventarioSucursalService;
     private final VentaMapper ventaMapper;
@@ -52,11 +52,12 @@ public class AnulacionVentaService {
     private final LogService logService;
     private final Clock reloj;
 
-    @Transactional
+    @Transactional(noRollbackFor = {AccesoDenegadoException.class, CuentaBloqueadaException.class})
     public VentaResponse anular(Integer ventaId, AnulacionVentaRequest request, Integer usuarioId, boolean esAdmin)
             throws JsonProcessingException {
 
-        Venta venta = ventaRepository.findById(ventaId)
+        // Con bloqueo: dos anulaciones simultaneas no pueden devolver el inventario dos veces.
+        Venta venta = ventaRepository.buscarParaActualizar(ventaId)
                 .orElseThrow(() -> new RecursoNoEncontradoException("La venta no existe."));
         if (!VentaService.TIPO_MOSTRADOR.equals(venta.getTipo())) {
             throw new ConflictoException("Los pedidos en línea se cancelan desde el panel de pedidos.");
@@ -70,7 +71,7 @@ public class AnulacionVentaService {
 
         Integer autorizador = esAdmin ? usuarioId : autorizar(venta, request, usuarioId);
 
-        for (VentaDetalle detalle : ventaDetalleRepository.findByVentaId(venta.getId())) {
+        for (VentaDetalle detalle : VentaService.enOrdenDeBloqueo(ventaDetalleRepository.findByVentaId(venta.getId()))) {
             devolver(detalle, venta);
         }
 
@@ -108,7 +109,7 @@ public class AnulacionVentaService {
         Usuario admin = usuarioRepository.findByEmail(request.autorizadorEmail().trim().toLowerCase())
                 .filter(u -> Boolean.TRUE.equals(u.getActivo()))
                 .filter(u -> u.getRol() != null && Roles.ADMINISTRADOR.equals(u.getRol().getNombre()))
-                .filter(u -> u.getPassword() != null && passwordEncoder.matches(request.autorizadorPassword(), u.getPassword()))
+                .filter(u -> u.getPassword() != null && sesionService.claveCorrecta(u, request.autorizadorPassword()))
                 .orElseThrow(() -> new AccesoDenegadoException("La autorización no es válida."));
         return admin.getId();
     }

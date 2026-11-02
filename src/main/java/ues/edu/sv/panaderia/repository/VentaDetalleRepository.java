@@ -32,7 +32,7 @@ public interface VentaDetalleRepository extends JpaRepository<VentaDetalle, Inte
     /** HU-44: lineas de los pedidos en linea del dia en los estados indicados. */
     @Query("""
             select d from VentaDetalle d join fetch d.venta v join fetch d.producto p
-            where v.tipo = 'EN_LINEA' and v.estado in :estados
+            where v.tipo in ('EN_LINEA', 'ENCARGO') and v.estado in :estados
               and ((v.fechaProgramada >= :desde and v.fechaProgramada < :hasta)
                    or (v.fechaProgramada is null and v.fecha >= :desde and v.fecha < :hasta))""")
     List<VentaDetalle> lineasDePedidos(@Param("estados") java.util.Collection<String> estados,

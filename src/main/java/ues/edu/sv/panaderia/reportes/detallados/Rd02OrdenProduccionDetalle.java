@@ -87,7 +87,7 @@ public class Rd02OrdenProduccionDetalle implements Reporte {
                 List.of(ParametroReporte.entero("numero", "Número de orden", true, null, 1, null)
                         .conAyuda("El número de la orden de producción (el que figura como «Producción #N» en los movimientos de inventario).")),
                 COLUMNAS,
-                List.of(Roles.ADMINISTRADOR, Roles.JEFE_PRODUCCION),
+                List.of(Roles.ADMINISTRADOR, Roles.JEFE_PRODUCCION, Roles.AUDITOR),
                 true,
                 null);
     }

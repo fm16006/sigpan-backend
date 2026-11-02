@@ -3,12 +3,12 @@ package ues.edu.sv.panaderia.service;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import ues.edu.sv.panaderia.config.EstadosPedido;
+import ues.edu.sv.panaderia.config.Roles;
 import ues.edu.sv.panaderia.config.TipoEvento;
 import ues.edu.sv.panaderia.config.TipoMoviento;
 import ues.edu.sv.panaderia.excepcion.ConflictoException;
@@ -48,6 +48,8 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -56,7 +58,6 @@ import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
-@Slf4j
 public class VentaService {
 
     public static final String TIPO_MOSTRADOR = "MOSTRADOR";
@@ -83,6 +84,18 @@ public class VentaService {
     private final NotificadorPedidos notificador;
     private final PedidoEstadoMapper pedidoEstadoMapper;
     private final Clock reloj;
+
+    /** Pedidos con ciclo de estados: en linea y por encargo. */
+    public static boolean esPedido(String tipo) {
+
+        return TIPO_EN_LINEA.equals(tipo) || TIPO_ENCARGO.equals(tipo);
+    }
+
+    /** Lineas por producto: el inventario siempre se bloquea en el mismo orden para evitar interbloqueos. */
+    static List<VentaDetalle> enOrdenDeBloqueo(List<VentaDetalle> detalles) {
+
+        return detalles.stream().sorted(Comparator.comparing(d -> d.getProducto().getId())).toList();
+    }
 
     /** Cotiza la canasta con el motor de promociones. No registra nada. */
     @Transactional(readOnly = true)
@@ -136,7 +149,9 @@ public class VentaService {
                 .stream()
                 .map(ventaMapper::toResponse)
                 .toList();
-    }    @Transactional(readOnly = true)
+    }
+
+    @Transactional(readOnly = true)
     public List<String> listarTipos() {
 
         return ventaRepository.findTipos();
@@ -151,24 +166,32 @@ public class VentaService {
                 .toList();
     }
 
-
     @Transactional
     public VentaResponse registrarPedido(RegistroVentaRequest request, Integer usuarioId)
             throws JsonProcessingException {
 
-        return registrar(request, usuarioId, TIPO_EN_LINEA, PENDIENTE);
+        return registrar(request, usuarioId, TIPO_EN_LINEA, PENDIENTE, usuarioId);
     }
+
+    /** HU-55: encargo tomado por el personal a nombre de un cliente; el historial guarda quien lo tomo. */
     @Transactional
-    public VentaResponse registrarEncargo(RegistroVentaRequest request, Integer usuarioId)
+    public VentaResponse registrarEncargo(RegistroVentaRequest request, Integer clienteId, Integer empleadoId)
             throws JsonProcessingException {
 
-        return registrar(request, usuarioId, TIPO_ENCARGO, PENDIENTE);
+        Usuario cliente = usuarioRepository.findById(clienteId)
+                .orElseThrow(() -> new RecursoNoEncontradoException("El cliente no existe."));
+        if (!Boolean.TRUE.equals(cliente.getActivo()) || cliente.getRol() == null
+                || !Roles.CLIENTE.equals(cliente.getRol().getNombre())) {
+            throw new SolicitudInvalidaException("El encargo debe ser para un cliente activo.");
+        }
+        return registrar(request, clienteId, TIPO_ENCARGO, PENDIENTE, empleadoId);
     }
+
     @Transactional
     public VentaResponse registrarMostrador(RegistroVentaRequest request, Integer usuarioId)
             throws JsonProcessingException {
 
-        return registrar(request, usuarioId, TIPO_MOSTRADOR, COMPLETADA);
+        return registrar(request, usuarioId, TIPO_MOSTRADOR, COMPLETADA, usuarioId);
     }
 
     @Transactional(readOnly = true)
@@ -194,7 +217,7 @@ public class VentaService {
     public VentaResponse seguimiento(Integer numero, String correo) {
 
         Venta venta = ventaRepository.findById(numero)
-                .filter(v -> TIPO_EN_LINEA.equals(v.getTipo()))
+                .filter(v -> esPedido(v.getTipo()))
                 .filter(v -> v.getUsuario() != null && correo != null
                         && v.getUsuario().getEmail().equalsIgnoreCase(correo.trim()))
                 .orElseThrow(() -> new RecursoNoEncontradoException("No encontramos un pedido con esos datos."));
@@ -243,10 +266,11 @@ public class VentaService {
 
     private Venta pedido(Integer id) {
 
-        Venta venta = ventaRepository.findById(id)
+        // Con bloqueo: dos cambios simultaneos no pueden devolver el inventario dos veces.
+        Venta venta = ventaRepository.buscarParaActualizar(id)
                 .orElseThrow(() -> new RecursoNoEncontradoException("La venta no existe."));
 
-        if (!(TIPO_EN_LINEA.equals(venta.getTipo()) || TIPO_ENCARGO.equals(venta.getTipo()))) {
+        if (!esPedido(venta.getTipo())) {
             throw new ConflictoException("Solo los pedidos en linea o por encargo cambian de estado.");
         }
         return venta;
@@ -379,7 +403,8 @@ public class VentaService {
             RegistroVentaRequest request,
             Integer usuarioId,
             String tipo,
-            String estado
+            String estado,
+            Integer responsableId
     ) throws JsonProcessingException {
 
         Usuario usuario = usuarioRepository.findById(usuarioId)
@@ -410,23 +435,19 @@ public class VentaService {
                         "El producto '" + producto.getNombre() + "' no esta disponible.");
             }
 
-            // Interruptor manual por canal: el mostrador usa el del punto de venta, el pedido el de la tienda.
-            if (TIPO_MOSTRADOR.equals(tipo)) {
-                if (Boolean.FALSE.equals(producto.getDisponiblePos())) {
+            // Interruptor manual por canal: el pedido en linea usa el de la tienda; lo demas, el del punto de venta.
+            if (TIPO_EN_LINEA.equals(tipo)) {
+                if (Boolean.FALSE.equals(producto.getDisponibleTienda())) {
                     throw new SolicitudInvalidaException("El producto '" + producto.getNombre()
-                            + "' no está habilitado en el punto de venta.");
+                            + "' no está habilitado en la tienda en línea.");
                 }
-            } else if (Boolean.FALSE.equals(producto.getDisponibleTienda())) {
+            } else if (Boolean.FALSE.equals(producto.getDisponiblePos())) {
                 throw new SolicitudInvalidaException("El producto '" + producto.getNombre()
-                        + "' no está habilitado en la tienda en línea.");
+                        + "' no está habilitado en el punto de venta.");
             }
 
-            log.info("Tipo venta: {}, Producto: {}, Por encargo: {}",
-                    tipo,
-                    producto.getNombre(),
-                    producto.porEncargo());
             // HU-55: lo que es por encargo se produce para el pedido; no se valida existencia.
-            if ((TIPO_EN_LINEA.equals(tipo) && producto.porEncargo()) || TIPO_ENCARGO.equals(tipo) ) {
+            if (esPorEncargo(tipo, producto)) {
                 lineas.put(producto, entrada.getValue());
                 continue;
             }
@@ -483,11 +504,25 @@ public class VentaService {
             nueva.metodoPago(CalculadoraPago.metodoPedido(request.getMetodoPago()).name());
             datosDeEntrega(nueva, request);
             validarEncargo(nueva, request, lineas.keySet());
+            if (TIPO_ENCARGO.equals(tipo)) {
+                nueva.encargo(true);
+            }
         }
 
         DocumentoDte.completar(nueva, request, sucursal, caja, ventaRepository::siguienteCorrelativo);
 
         Venta venta = ventaRepository.save(nueva.build());
+
+        // DD-09: la linea guarda el costo unitario vigente en este momento (el de la salida de inventario).
+        // El encargo sale del inventario cuando su produccion queda lista (HU-55).
+        Map<Integer, BigDecimal> costos = new HashMap<>();
+        List<Producto> enOrden = lineas.keySet().stream().sorted(Comparator.comparing(Producto::getId)).toList();
+        for (Producto producto : enOrden) {
+            if (!esPorEncargo(tipo, producto)) {
+                costos.put(producto.getId(), moverInventario(producto, TipoMoviento.SALIDA,
+                        lineas.get(producto), "Venta #" + venta.getId()));
+            }
+        }
 
         List<VentaDetalle> detalles = new ArrayList<>();
 
@@ -496,13 +531,6 @@ public class VentaService {
             Producto producto = linea.getKey();
             LineaCotizadaResponse cotizada = cotizadas.get(producto.getId());
 
-            // DD-09: la linea guarda el costo unitario vigente en este momento (el de la salida de inventario).
-            // El encargo sale del inventario cuando su produccion queda lista (HU-55).
-            boolean encargo = TIPO_ENCARGO.equals(tipo)
-                    || (TIPO_EN_LINEA.equals(tipo) && producto.porEncargo());;
-            BigDecimal costoVigente = encargo ? null : moverInventario(producto, TipoMoviento.SALIDA,
-                    linea.getValue(), "Venta #" + venta.getId());
-
             detalles.add(VentaDetalle.builder()
                     .venta(venta)
                     .producto(producto)
@@ -510,7 +538,7 @@ public class VentaService {
                     .precio(producto.getPrecio())
                     .descuento(cotizada.getDescuento())
                     .reglaAplicada(cotizada.getRegla())
-                    .costoUnitario(costoVigente)
+                    .costoUnitario(costos.get(producto.getId()))
                     .subtotal(cotizada.getSubtotal())
                     .exento(Boolean.TRUE.equals(cotizada.getExento()))
                     .build());
@@ -525,19 +553,24 @@ public class VentaService {
         venta.setVentasExentas(cotizacion.getVentasExentas());
         venta.setIva(cotizacion.getIva());
 
-        if (TIPO_EN_LINEA.equals(tipo)) {
-            registrarHistorial(venta, estado, usuarioId);
+        if (esPedido(tipo)) {
+            registrarHistorial(venta, estado, responsableId);
             notificador.pedidoRecibido(venta);
         }
 
         logService.guardar(
-                TIPO_EN_LINEA.equals(tipo) ? TipoEvento.PETICION_PEDIDO.name() : TipoEvento.REGISTRO_INFORMACION.name(),
+                esPedido(tipo) ? TipoEvento.PETICION_PEDIDO.name() : TipoEvento.REGISTRO_INFORMACION.name(),
                 "se ha registrado la venta " + venta.getId(),
                 objectMapper.writeValueAsString(ventaMapper.toResponse(venta)));
 
         return ventaMapper.toResponse(venta, detalles.stream()
                 .map(ventaDetalleMapper::toResponse)
                 .toList());
+    }
+
+    private static boolean esPorEncargo(String tipo, Producto producto) {
+
+        return TIPO_ENCARGO.equals(tipo) || (TIPO_EN_LINEA.equals(tipo) && producto.porEncargo());
     }
 
     /** HU-55: minimo de anticipacion y fecha obligatoria cuando el pedido lleva algo por encargo. */
@@ -562,7 +595,7 @@ public class VentaService {
     /** HU-55: al quedar listo, lo encargado sale del inventario (lo dejo la produccion especial). */
     private void descontarEncargo(Venta venta) throws JsonProcessingException {
 
-        for (VentaDetalle detalle : ventaDetalleRepository.findByVentaId(venta.getId())) {
+        for (VentaDetalle detalle : enOrdenDeBloqueo(ventaDetalleRepository.findByVentaId(venta.getId()))) {
             if (detalle.getCostoUnitario() != null) {
                 continue;
             }
@@ -580,7 +613,7 @@ public class VentaService {
 
     private void devolverInventario(Venta venta) throws JsonProcessingException {
 
-        for (VentaDetalle detalle : ventaDetalleRepository.findByVentaId(venta.getId())) {
+        for (VentaDetalle detalle : enOrdenDeBloqueo(ventaDetalleRepository.findByVentaId(venta.getId()))) {
             if (Boolean.TRUE.equals(venta.getEncargo()) && detalle.getCostoUnitario() == null) {
                 continue;
             }
@@ -651,7 +684,7 @@ public class VentaService {
     private VentaResponse conHistorial(Venta venta) {
 
         VentaResponse response = conDetalles(venta);
-        if (TIPO_EN_LINEA.equals(venta.getTipo())) {
+        if (esPedido(venta.getTipo())) {
             response.setHistorial(pedidoEstadoRepository.findByVentaIdOrderByFechaAscIdAsc(venta.getId())
                     .stream()
                     .map(pedidoEstadoMapper::toResponse)

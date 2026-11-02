@@ -75,7 +75,7 @@ public class Rd03DetalleVenta implements Reporte {
                 List.of(ParametroReporte.entero("numero", "Número de venta o pedido", true, null, 1, null)
                         .conAyuda("El número de la venta de mostrador o del pedido en línea (es el mismo número en ambos casos).")),
                 COLUMNAS,
-                List.of(Roles.ADMINISTRADOR),
+                List.of(Roles.ADMINISTRADOR, Roles.AUDITOR),
                 false,
                 null);
     }
@@ -168,7 +168,7 @@ public class Rd03DetalleVenta implements Reporte {
         if (ConsultasVentasBase.ESTADOS_ANULADOS.contains(estado)) {
             return " (marcada: conserva su fila por auditoría, DD-01, y no cuenta en las cifras de venta)";
         }
-        if (ConsultasVentasBase.TIPO_EN_LINEA.equals(tipo) && !ConsultasVentasBase.ESTADO_ENTREGADO.equals(estado)) {
+        if (ConsultasVentasBase.TIPOS_PEDIDO.contains(tipo) && !ConsultasVentasBase.ESTADO_ENTREGADO.equals(estado)) {
             return " (pedido sin entregar: es una reserva y todavía no cuenta como venta, DD-07)";
         }
         return "";

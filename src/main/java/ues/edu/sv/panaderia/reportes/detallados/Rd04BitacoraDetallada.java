@@ -90,7 +90,7 @@ public class Rd04BitacoraDetallada implements Reporte {
                         ParametroReporte.rangoFechas("desde", "hasta", "Período",
                                 hoy.withDayOfMonth(1).toString(), hoy.toString())),
                 COLUMNAS,
-                List.of(Roles.ADMINISTRADOR),
+                List.of(Roles.ADMINISTRADOR, Roles.AUDITOR),
                 false,
                 null);
     }
