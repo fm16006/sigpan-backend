@@ -3,6 +3,8 @@ package ues.edu.sv.panaderia.service;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import ues.edu.sv.panaderia.config.EstadosPedido;
 import ues.edu.sv.panaderia.config.TipoEvento;
 import ues.edu.sv.panaderia.modelo.entity.Venta;
@@ -39,7 +41,22 @@ public class NotificadorPedidos {
                 plantilla.estadoPedido(venta));
     }
 
+    /** El correo sale al confirmar la transaccion: una venta revertida no avisa de nada. */
     private void enviar(Venta venta, String asunto, String html) {
+
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+            despachar(venta, asunto, html);
+            return;
+        }
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                despachar(venta, asunto, html);
+            }
+        });
+    }
+
+    private void despachar(Venta venta, String asunto, String html) {
 
         if (venta.getUsuario() == null || venta.getUsuario().getEmail() == null) {
             return;
