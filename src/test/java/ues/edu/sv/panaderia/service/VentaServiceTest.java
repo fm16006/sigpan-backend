@@ -836,7 +836,7 @@ class VentaServiceTest {
     void cancelarEncargoNoSuma() throws Exception {
         Venta venta = pedido("PENDIENTE");
         venta.setTipo(VentaService.TIPO_ENCARGO);
-        venta.setEncargo(true);
+        venta.setEncargo(false);
         VentaDetalle linea = VentaDetalle.builder().venta(venta).producto(producto(1, "2.00", true)).cantidad(2)
                 .precio(new BigDecimal("2.00")).subtotal(new BigDecimal("4.00")).build();
         when(ventaRepository.buscarParaActualizar(50)).thenReturn(Optional.of(venta));

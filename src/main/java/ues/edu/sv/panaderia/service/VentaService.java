@@ -614,7 +614,9 @@ public class VentaService {
     private void devolverInventario(Venta venta) throws JsonProcessingException {
 
         for (VentaDetalle detalle : enOrdenDeBloqueo(ventaDetalleRepository.findByVentaId(venta.getId()))) {
-            if (Boolean.TRUE.equals(venta.getEncargo()) && detalle.getCostoUnitario() == null) {
+            // Sin costo, el encargo aun no salio del inventario. Los ENCARGO antiguos pueden no tener la marca.
+            if ((Boolean.TRUE.equals(venta.getEncargo()) || TIPO_ENCARGO.equals(venta.getTipo()))
+                    && detalle.getCostoUnitario() == null) {
                 continue;
             }
             moverInventario(detalle.getProducto(), TipoMoviento.ENTRADA,
