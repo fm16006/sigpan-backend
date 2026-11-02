@@ -1,4 +1,5 @@
-# Entorno completo: docker compose up --build
+# Entorno completo (API, base y frontend): docker compose up -d --build
+# El frontend se construye desde ../sigpan-frontend; solo el backend: docker compose up -d --build api
 # Todas las pruebas con cobertura: docker compose --profile pruebas run --rm pruebas
 # POSTGRES_PASSWORD y JWT_SECRETO son obligatorias.
 # Los limites de memoria mantienen el entorno liviano en equipos de 8 GB.
@@ -39,9 +40,21 @@ services:
       AZURE_EMAIL_HABILITADO: "false"
       COOKIE_SAME_SITE: Lax
       COOKIE_SEGURA: "false"
+      CORS_ORIGENES: http://localhost:4200
+      APP_URL_FRONTEND: http://localhost:4200
       JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=70
     ports:
       - "8080:8080"
+
+  frontend:
+    build: ../sigpan-frontend
+    restart: unless-stopped
+    mem_limit: 64m
+    cpus: 0.5
+    depends_on:
+      - api
+    ports:
+      - "4200:80"
 
   pruebas:
     image: maven:3.9-eclipse-temurin-21

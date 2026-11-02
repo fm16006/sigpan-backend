@@ -36,10 +36,10 @@ cp .env.ejemplo .env      # rellenar los valores
 | Swagger UI | http://localhost:8080/swagger-ui.html |
 | Esquema OpenAPI | http://localhost:8080/v3/api-docs |
 
-Para levantar la base y la API con un solo comando:
+Para levantar la base, la API y el frontend (`http://localhost:4200`, requiere `../sigpan-frontend`) con un solo comando:
 
 ```bash
-POSTGRES_PASSWORD=... JWT_SECRETO=... docker compose up --build
+POSTGRES_PASSWORD=... JWT_SECRETO=... docker compose up -d --build
 ```
 
 Solo la base local, con Docker (puerto 5432):
