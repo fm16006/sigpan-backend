@@ -1,0 +1,40 @@
+# Entorno completo: docker compose up --build
+# POSTGRES_PASSWORD y JWT_SECRETO son obligatorias.
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-panaderia}
+      POSTGRES_USER: ${POSTGRES_USER:-panaderia}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?falta POSTGRES_PASSWORD}
+    volumes:
+      - sigpan_datos:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-panaderia} -d ${POSTGRES_DB:-panaderia}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  api:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DB_HOST: postgres
+      DB_NAME: ${POSTGRES_DB:-panaderia}
+      DB_USER: ${POSTGRES_USER:-panaderia}
+      DB_PASSWORD: ${POSTGRES_PASSWORD}
+      DB_SSLMODE: disable
+      JWT_SECRETO: ${JWT_SECRETO:?falta JWT_SECRETO}
+      AZURE_EMAIL_HABILITADO: "false"
+      COOKIE_SAME_SITE: Lax
+      COOKIE_SEGURA: "false"
+    ports:
+      - "8080:8080"
+
+volumes:
+  sigpan_datos:

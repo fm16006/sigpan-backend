@@ -1,0 +1,57 @@
+# Pruebas e informe de cobertura en cada push y pull request.
+# deploy/azure-dev las corre en su propio workflow antes de publicar.
+
+name: Pruebas
+
+on:
+  push:
+    branches-ignore: [deploy/azure-dev]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  pruebas:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: sigpan
+          POSTGRES_USER: sigpan
+          POSTGRES_PASSWORD: prueba
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U sigpan -d sigpan"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+
+      - name: Pruebas
+        run: ./mvnw -B test
+        env:
+          DB_HOST: localhost
+          DB_PORT: "5432"
+          DB_NAME: sigpan
+          DB_USER: sigpan
+          DB_PASSWORD: prueba
+          DB_SSLMODE: disable
+          JWT_SECRETO: clave-de-pruebas-del-ci-con-mas-de-32-caracteres
+          AZURE_EMAIL_HABILITADO: "false"
+
+      - name: Guardar cobertura
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cobertura
+          path: target/site/jacoco
