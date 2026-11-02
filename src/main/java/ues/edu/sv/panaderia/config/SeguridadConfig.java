@@ -157,6 +157,8 @@ public class SeguridadConfig {
                         .requestMatchers(HttpMethod.GET, "/ventas/seguimiento").permitAll()
                         .requestMatchers(HttpMethod.POST, "/ventas/*/anular")
                         .hasAnyRole(Roles.CAJERO, Roles.ADMINISTRADOR)
+                        .requestMatchers(HttpMethod.GET, "/ventas/cliente/buscar")
+                        .hasAnyRole(Roles.CAJERO, Roles.ADMINISTRADOR)
                         .requestMatchers(HttpMethod.GET, "/ventas/cliente", "/ventas/*/consulta")
                         .hasAnyRole(Roles.CAJERO, Roles.DESPACHADOR, Roles.ADMINISTRADOR)
                         .requestMatchers(HttpMethod.GET, "/ventas/sugerencia-produccion")
@@ -164,7 +166,7 @@ public class SeguridadConfig {
 
                         .requestMatchers(HttpMethod.GET, "/reportes", "/reportes/**")
                         .hasAnyRole(ROLES_REPORTES)
-                        .requestMatchers(HttpMethod.GET, "/logs", "/logs/**")
+                        .requestMatchers(HttpMethod.GET, "/logs", "/logs/**", "/eventos")
                         .hasAnyRole(Roles.ADMINISTRADOR, Roles.AUDITOR)
 
                         .requestMatchers(HttpMethod.GET, "/sucursales/mi-sucursal")

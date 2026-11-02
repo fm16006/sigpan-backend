@@ -18,6 +18,9 @@ import ues.edu.sv.panaderia.modelo.entity.Producto;
 import ues.edu.sv.panaderia.modelo.entity.Venta;
 import ues.edu.sv.panaderia.modelo.entity.VentaDetalle;
 import ues.edu.sv.panaderia.modelo.mapper.VentaDetalleMapper;
+import ues.edu.sv.panaderia.modelo.dto.response.UsuarioResponse;
+import ues.edu.sv.panaderia.config.Roles;
+import ues.edu.sv.panaderia.modelo.mapper.UsuarioMapper;
 import ues.edu.sv.panaderia.modelo.mapper.VentaMapper;
 import ues.edu.sv.panaderia.repository.ComboRepository;
 import ues.edu.sv.panaderia.repository.FormulaRepository;
@@ -56,6 +59,7 @@ public class ConsultasVentaService {
     private final InventarioInsumosService inventarioInsumosService;
     private final VentaMapper ventaMapper;
     private final VentaDetalleMapper ventaDetalleMapper;
+    private final UsuarioMapper usuarioMapper;
     private final Clock reloj;
 
     /** Agrega a la cotizacion lo que le falta a la canasta para el siguiente descuento. */
@@ -88,6 +92,19 @@ public class ConsultasVentaService {
                 .map(v -> ventaMapper.toResponse(v, ventaDetalleRepository.findByVentaId(v.getId()).stream()
                         .map(ventaDetalleMapper::toResponse).toList()))
                 .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public UsuarioResponse clienteActivo(String correo) {
+
+        if (correo == null || correo.isBlank()) {
+            throw new SolicitudInvalidaException("Indicá el correo del cliente.");
+        }
+        return usuarioRepository.findByEmail(correo.trim().toLowerCase())
+                .filter(u -> Boolean.TRUE.equals(u.getActivo()) && u.getRol() != null
+                        && Roles.CLIENTE.equals(u.getRol().getNombre()))
+                .map(usuarioMapper::toResponse)
+                .orElseThrow(() -> new RecursoNoEncontradoException("No hay un cliente activo con ese correo."));
     }
 
     @Transactional(readOnly = true)
