@@ -165,6 +165,14 @@ DB_HOST=localhost DB_NAME=panaderia DB_USER=panaderia DB_PASSWORD=... DB_SSLMODE
 JWT_SECRETO=clave-de-pruebas-con-mas-de-32-caracteres AZURE_EMAIL_HABILITADO=false ./mvnw test
 ```
 
+Con Docker, sin instalar nada más, todas las pruebas con cobertura contra PostgreSQL 17:
+
+```bash
+POSTGRES_PASSWORD=... JWT_SECRETO=... docker compose --profile pruebas run --rm pruebas
+```
+
+El informe queda en `target/docker/site/jacoco/index.html`.
+
 Las pruebas no leen el `.env`: las de integración usan la base indicada en las variables y fallan
 si no se indica. Solo unitarias: `./mvnw test '-Dtest=!PanaderiaApplicationTests,!*IntegracionTest'
 -Dsurefire.failIfNoSpecifiedTests=false`. El informe de cobertura queda en `target/site/jacoco`.
