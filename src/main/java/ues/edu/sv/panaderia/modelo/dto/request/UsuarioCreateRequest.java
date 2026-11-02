@@ -2,6 +2,7 @@ package ues.edu.sv.panaderia.modelo.dto.request;
 
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -27,6 +28,8 @@ public class UsuarioCreateRequest {
 
     @NotBlank(message = "La contrasena es obligatoria.")
     @Size(min = 8, max = 72, message = "La contrasena debe tener al menos 8 caracteres.")
+    @Pattern(regexp = "^(?=.*[a-z])(?=.*[A-Z])(?=.*\\d).+$",
+            message = "La contrasena debe incluir mayuscula, minuscula y numero.")
     private String password;
 
     @Size(max = 30)
