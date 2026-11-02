@@ -1,7 +1,7 @@
 package ues.edu.sv.panaderia.config;
 
 public enum MetodoPago {
-    EFECTIVO,
+        EFECTIVO,
     TARJETA,
     MIXTO
 }

@@ -44,7 +44,7 @@ public final class EstadosPedido {
     /** Siguiente estado natural; nulo si el pedido termino o no es en linea. */
     public static String siguiente(Venta venta) {
 
-        if (venta.getTipo() == null || !"EN_LINEA".equals(venta.getTipo())) {
+        if (venta.getTipo() == null || !("EN_LINEA".equals(venta.getTipo()) || "ENCARGO".equals(venta.getTipo()))) {
             return null;
         }
         if (LISTO.equals(venta.getEstado())) {

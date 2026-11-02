@@ -3,6 +3,7 @@ package ues.edu.sv.panaderia.service;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
@@ -55,6 +56,7 @@ import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class VentaService {
 
     public static final String TIPO_MOSTRADOR = "MOSTRADOR";
@@ -244,8 +246,8 @@ public class VentaService {
         Venta venta = ventaRepository.findById(id)
                 .orElseThrow(() -> new RecursoNoEncontradoException("La venta no existe."));
 
-        if (!TIPO_EN_LINEA.equals(venta.getTipo())) {
-            throw new ConflictoException("Solo los pedidos en linea cambian de estado.");
+        if (!(TIPO_EN_LINEA.equals(venta.getTipo()) || TIPO_ENCARGO.equals(venta.getTipo()))) {
+            throw new ConflictoException("Solo los pedidos en linea o por encargo cambian de estado.");
         }
         return venta;
     }
@@ -419,8 +421,12 @@ public class VentaService {
                         + "' no está habilitado en la tienda en línea.");
             }
 
+            log.info("Tipo venta: {}, Producto: {}, Por encargo: {}",
+                    tipo,
+                    producto.getNombre(),
+                    producto.porEncargo());
             // HU-55: lo que es por encargo se produce para el pedido; no se valida existencia.
-            if (TIPO_EN_LINEA.equals(tipo) && producto.porEncargo() || TIPO_ENCARGO.equals(tipo) ) {
+            if ((TIPO_EN_LINEA.equals(tipo) && producto.porEncargo()) || TIPO_ENCARGO.equals(tipo) ) {
                 lineas.put(producto, entrada.getValue());
                 continue;
             }
@@ -492,7 +498,8 @@ public class VentaService {
 
             // DD-09: la linea guarda el costo unitario vigente en este momento (el de la salida de inventario).
             // El encargo sale del inventario cuando su produccion queda lista (HU-55).
-            boolean encargo = TIPO_EN_LINEA.equals(tipo) && producto.porEncargo();
+            boolean encargo = TIPO_ENCARGO.equals(tipo)
+                    || (TIPO_EN_LINEA.equals(tipo) && producto.porEncargo());;
             BigDecimal costoVigente = encargo ? null : moverInventario(producto, TipoMoviento.SALIDA,
                     linea.getValue(), "Venta #" + venta.getId());
 

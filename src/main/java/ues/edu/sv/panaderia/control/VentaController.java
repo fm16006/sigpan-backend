@@ -268,15 +268,15 @@ public class VentaController {
             @ApiResponse(responseCode = "201", description = "Venta registrada"),
             @ApiResponse(responseCode = "422", description = "Datos invalidos")
     })
-    @PostMapping("/encargo")
+    @PostMapping("/encargo/{UserID}")
     public ResponseEntity<VentaResponse> registrarEncargo(
             @Valid @RequestBody RegistroVentaRequest request,
-            @AuthenticationPrincipal Jwt jwt
+            @PathVariable Integer UserID
     ) throws JsonProcessingException {
 
         return ResponseEntity
                 .status(HttpStatus.CREATED)
-                .body(ventaService.registrarEncargo(request, usuarioId(jwt)));
+                .body(ventaService.registrarEncargo(request, UserID));
     }
 
     @Operation(
