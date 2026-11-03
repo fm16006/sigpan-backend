@@ -92,7 +92,7 @@ public class Rg04DirectorioClientes implements Reporte {
                         .conAyuda("Inactiva: correo sin confirmar o cuenta desactivada. Bloqueada: demasiados "
                                 + "intentos fallidos de inicio de sesión.")),
                 COLUMNAS,
-                List.of(Roles.ADMINISTRADOR),
+                List.of(Roles.ADMINISTRADOR, Roles.AUDITOR),
                 false,
                 null);
     }

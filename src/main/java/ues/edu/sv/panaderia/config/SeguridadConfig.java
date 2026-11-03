@@ -82,7 +82,7 @@ public class SeguridadConfig {
      */
     // Roles que ven al menos un reporte; cada reporte declara los suyos y el motor los verifica (403).
     private static final String[] ROLES_REPORTES = {Roles.ADMINISTRADOR, Roles.JEFE_PRODUCCION, Roles.BODEGUERO,
-            Roles.DESPACHADOR};
+            Roles.DESPACHADOR, Roles.AUDITOR};
 
     private final SeguridadProperties propiedades;
     private final ObjectMapper objectMapper;
@@ -139,6 +139,10 @@ public class SeguridadConfig {
                         .requestMatchers(HttpMethod.GET, "/ventas/mis-pedidos").authenticated()
                         .requestMatchers(HttpMethod.POST, "/ventas/mostrador")
                         .hasAnyRole(Roles.CAJERO, Roles.ADMINISTRADOR)
+                        .requestMatchers(HttpMethod.POST, "/ventas/encargo/*")
+                        .hasAnyRole(Roles.CAJERO, Roles.ADMINISTRADOR)
+                        .requestMatchers(HttpMethod.GET, "/ventas/tipo")
+                        .hasAnyRole(Roles.CAJERO, Roles.DESPACHADOR, Roles.ADMINISTRADOR)
                         .requestMatchers(HttpMethod.POST, "/ventas/cotizar").permitAll()
                         .requestMatchers(HttpMethod.GET, "/ventas/mas-vendidos")
                         .hasAnyRole(Roles.CAJERO, Roles.ADMINISTRADOR)
@@ -153,6 +157,8 @@ public class SeguridadConfig {
                         .requestMatchers(HttpMethod.GET, "/ventas/seguimiento").permitAll()
                         .requestMatchers(HttpMethod.POST, "/ventas/*/anular")
                         .hasAnyRole(Roles.CAJERO, Roles.ADMINISTRADOR)
+                        .requestMatchers(HttpMethod.GET, "/ventas/cliente/buscar")
+                        .hasAnyRole(Roles.CAJERO, Roles.ADMINISTRADOR)
                         .requestMatchers(HttpMethod.GET, "/ventas/cliente", "/ventas/*/consulta")
                         .hasAnyRole(Roles.CAJERO, Roles.DESPACHADOR, Roles.ADMINISTRADOR)
                         .requestMatchers(HttpMethod.GET, "/ventas/sugerencia-produccion")
@@ -160,6 +166,8 @@ public class SeguridadConfig {
 
                         .requestMatchers(HttpMethod.GET, "/reportes", "/reportes/**")
                         .hasAnyRole(ROLES_REPORTES)
+                        .requestMatchers(HttpMethod.GET, "/logs", "/logs/**", "/eventos")
+                        .hasAnyRole(Roles.ADMINISTRADOR, Roles.AUDITOR)
 
                         .requestMatchers(HttpMethod.GET, "/sucursales/mi-sucursal")
                         .hasAnyRole(Roles.ADMINISTRADOR, Roles.JEFE_PRODUCCION, Roles.BODEGUERO,
@@ -176,20 +184,6 @@ public class SeguridadConfig {
 
         return http.build();
     }
-//
-//    @Bean
-//    public SecurityFilterChain cadenaSeguridad(HttpSecurity http) throws Exception {
-//        http
-//                .csrf(AbstractHttpConfigurer::disable)
-//                .cors(cors -> cors.configurationSource(origenesPermitidos()))
-//                .sessionManagement(sesion ->
-//                        sesion.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-//                .authorizeHttpRequests(rutas -> rutas
-//                        .anyRequest().permitAll()
-//                );
-//
-//        return http.build();
-//    }
 
     @Bean
     public PasswordEncoder passwordEncoder() {

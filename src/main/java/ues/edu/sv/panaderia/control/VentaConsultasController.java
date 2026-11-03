@@ -15,6 +15,7 @@ import ues.edu.sv.panaderia.modelo.dto.response.SugerenciaProduccionResponse;
 import ues.edu.sv.panaderia.modelo.dto.response.TableroResponse;
 import ues.edu.sv.panaderia.modelo.dto.response.VentaResponse;
 import ues.edu.sv.panaderia.service.AnulacionVentaService;
+import ues.edu.sv.panaderia.modelo.dto.response.UsuarioResponse;
 import ues.edu.sv.panaderia.service.ConsultasVentaService;
 import ues.edu.sv.panaderia.service.VentaService;
 
@@ -46,6 +47,11 @@ public class VentaConsultasController {
     @GetMapping("/ventas/cliente")
     public ResponseEntity<List<VentaResponse>> historialCliente(@RequestParam String correo) {
         return ResponseEntity.ok(consultasService.historialCliente(correo));
+    }
+
+    @GetMapping("/ventas/cliente/buscar")
+    public ResponseEntity<UsuarioResponse> buscarCliente(@RequestParam String correo) {
+        return ResponseEntity.ok(consultasService.clienteActivo(correo));
     }
 
     @GetMapping("/ventas/sugerencia-produccion")

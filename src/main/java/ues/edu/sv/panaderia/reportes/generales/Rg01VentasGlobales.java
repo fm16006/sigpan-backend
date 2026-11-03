@@ -91,7 +91,7 @@ public class Rg01VentasGlobales implements Reporte {
                                 new OpcionParametro(ConsultasVentasBase.TIPO_MOSTRADOR, "Mostrador"),
                                 new OpcionParametro(ConsultasVentasBase.TIPO_EN_LINEA, "En línea")))),
                 COLUMNAS,
-                List.of(Roles.ADMINISTRADOR, Roles.JEFE_PRODUCCION),
+                List.of(Roles.ADMINISTRADOR, Roles.JEFE_PRODUCCION, Roles.AUDITOR),
                 false,
                 null);
     }
@@ -118,7 +118,7 @@ public class Rg01VentasGlobales implements Reporte {
                 SELECT date_trunc('%s', v.fecha)::date                 AS inicio,
                        COUNT(*)                                         AS ventas,
                        COUNT(*) FILTER (WHERE v.tipo = 'MOSTRADOR')     AS ventas_mostrador,
-                       COUNT(*) FILTER (WHERE v.tipo = 'EN_LINEA')      AS ventas_en_linea,
+                       COUNT(*) FILTER (WHERE v.tipo <> 'MOSTRADOR')     AS ventas_en_linea,
                        COALESCE(SUM(v.subtotal), 0)                     AS subtotal,
                        COALESCE(SUM(v.descuento), 0)                    AS descuentos,
                        COALESCE(SUM(v.ventas_gravadas), 0)              AS ventas_gravadas,

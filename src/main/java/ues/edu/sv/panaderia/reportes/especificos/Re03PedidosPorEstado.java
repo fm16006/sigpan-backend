@@ -122,7 +122,7 @@ public class Re03PedidosPorEstado implements Reporte {
                         WHERE pe.venta_id = v.id AND pe.estado = 'ENTREGADO') AS entregado_en
                 FROM ventas v
                 LEFT JOIN usuarios u ON u.id = v.usuario_id
-                WHERE v.tipo = 'EN_LINEA'
+                WHERE v.tipo IN ('EN_LINEA', 'ENCARGO')
                   AND v.fecha >= :desde
                   AND v.fecha < :hastaExclusivo
                   AND (CAST(:estado AS VARCHAR) IS NULL OR v.estado = CAST(:estado AS VARCHAR))

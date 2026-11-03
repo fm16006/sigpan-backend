@@ -101,7 +101,7 @@ public class Rs04DescuentosFrenteAlMargen implements Reporte {
                                 new OpcionParametro(REGLA_ESCALA, "Mayoreo")))
                                 .conAyuda("Importes sin IVA. El costo es el que tenía cada producto al venderse.")),
                 COLUMNAS,
-                List.of(Roles.ADMINISTRADOR),
+                List.of(Roles.ADMINISTRADOR, Roles.AUDITOR),
                 true,
                 null);
     }

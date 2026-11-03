@@ -177,7 +177,7 @@ class VentaServiceTest {
     void anularRegistraBitacora() throws Exception {
         Venta venta = pedido("EN_PREPARACION");
         venta.setTotal(new BigDecimal("4.00"));
-        when(ventaRepository.findById(50)).thenReturn(Optional.of(venta));
+        when(ventaRepository.buscarParaActualizar(50)).thenReturn(Optional.of(venta));
         when(ventaDetalleRepository.findByVentaId(50)).thenReturn(List.of());
 
         service.cambiarEstadoPedido(50, "CANCELADO");
@@ -430,7 +430,7 @@ class VentaServiceTest {
     void cancelarDevuelveAlInventario() throws Exception {
         Venta venta = pedido("EN_PREPARACION");
         Producto pan = producto(1, "1.00", true);
-        when(ventaRepository.findById(50)).thenReturn(Optional.of(venta));
+        when(ventaRepository.buscarParaActualizar(50)).thenReturn(Optional.of(venta));
         when(ventaDetalleRepository.findByVentaId(50)).thenReturn(List.of(
                 VentaDetalle.builder().id(1).venta(venta).producto(pan)
                         .cantidad(4).precio(BigDecimal.ONE).subtotal(new BigDecimal("4.00")).build()));
@@ -444,7 +444,7 @@ class VentaServiceTest {
     @Test
     @DisplayName("un pedido no salta estados ni vuelve atras")
     void transicionInvalida() {
-        when(ventaRepository.findById(50)).thenReturn(Optional.of(pedido("ENTREGADO")));
+        when(ventaRepository.buscarParaActualizar(50)).thenReturn(Optional.of(pedido("ENTREGADO")));
 
         assertThrows(ConflictoException.class, () -> service.cambiarEstadoPedido(50, "PENDIENTE"));
     }
@@ -454,7 +454,7 @@ class VentaServiceTest {
     void mostradorNoCambiaEstado() {
         Venta venta = pedido("COMPLETADA");
         venta.setTipo(VentaService.TIPO_MOSTRADOR);
-        when(ventaRepository.findById(50)).thenReturn(Optional.of(venta));
+        when(ventaRepository.buscarParaActualizar(50)).thenReturn(Optional.of(venta));
 
         assertThrows(ConflictoException.class, () -> service.cambiarEstadoPedido(50, "CANCELADO"));
     }
@@ -463,7 +463,7 @@ class VentaServiceTest {
     @DisplayName("cancelar un pedido devuelve el producto al inventario y queda en el historial")
     void cancelarDevuelveInventario() throws Exception {
         Venta venta = pedido("EN_PREPARACION");
-        when(ventaRepository.findById(50)).thenReturn(Optional.of(venta));
+        when(ventaRepository.buscarParaActualizar(50)).thenReturn(Optional.of(venta));
         when(ventaDetalleRepository.findByVentaId(50)).thenReturn(List.of(
                 VentaDetalle.builder().id(1).venta(venta).producto(producto(1, "1.00", true))
                         .cantidad(4).precio(BigDecimal.ONE).subtotal(new BigDecimal("4.00")).build()));
@@ -780,7 +780,7 @@ class VentaServiceTest {
     void avanzarRetiro() throws Exception {
         Venta venta = pedido("PENDIENTE");
         venta.setModalidad("RETIRO");
-        when(ventaRepository.findById(50)).thenReturn(Optional.of(venta));
+        when(ventaRepository.buscarParaActualizar(50)).thenReturn(Optional.of(venta));
 
         assertEquals("CONFIRMADO", service.avanzarPedido(50, 3).getEstado());
         assertEquals("EN_PREPARACION", service.avanzarPedido(50, 3).getEstado());
@@ -802,11 +802,72 @@ class VentaServiceTest {
     void listoEnRuta() throws Exception {
         Venta venta = pedido("LISTO");
         venta.setModalidad("ENTREGA");
-        when(ventaRepository.findById(50)).thenReturn(Optional.of(venta));
+        when(ventaRepository.buscarParaActualizar(50)).thenReturn(Optional.of(venta));
 
         assertThrows(ConflictoException.class, () -> service.cambiarEstadoPedido(50, "EN_ESPERA_RETIRO", 3));
         assertThrows(ConflictoException.class, () -> service.cambiarEstadoPedido(50, "ENTREGADO", 3));
         assertEquals("EN_RUTA", service.cambiarEstadoPedido(50, "EN_RUTA", 3).getEstado());
+    }
+
+    private ues.edu.sv.panaderia.modelo.entity.Rol rol(String nombre) {
+        return ues.edu.sv.panaderia.modelo.entity.Rol.builder().nombre(nombre).build();
+    }
+
+    @Test
+    @DisplayName("HU-55: el encargo de un producto normal queda marcado y no descuenta hasta estar listo")
+    void encargoProductoNormal() throws Exception {
+        cliente.setActivo(true);
+        cliente.setRol(rol("CLIENTE"));
+        when(productoRepository.findById(1)).thenReturn(Optional.of(producto(1, "2.00", true)));
+        ArgumentCaptor<Venta> guardada = ArgumentCaptor.forClass(Venta.class);
+
+        service.registrarEncargo(lineas(1, 2), 7, 3);
+
+        verify(ventaRepository).save(guardada.capture());
+        assertEquals(VentaService.TIPO_ENCARGO, guardada.getValue().getTipo());
+        assertEquals(Boolean.TRUE, guardada.getValue().getEncargo());
+        verify(movimientoInventarioService, never()).crear(any(MovimientoProductoRequest.class));
+        verify(usuarioRepository).getReferenceById(3);
+        verify(notificador).pedidoRecibido(any(Venta.class));
+    }
+
+    @Test
+    @DisplayName("HU-55: cancelar un encargo sin producir no suma inventario")
+    void cancelarEncargoNoSuma() throws Exception {
+        Venta venta = pedido("PENDIENTE");
+        venta.setTipo(VentaService.TIPO_ENCARGO);
+        venta.setEncargo(false);
+        VentaDetalle linea = VentaDetalle.builder().venta(venta).producto(producto(1, "2.00", true)).cantidad(2)
+                .precio(new BigDecimal("2.00")).subtotal(new BigDecimal("4.00")).build();
+        when(ventaRepository.buscarParaActualizar(50)).thenReturn(Optional.of(venta));
+        when(ventaDetalleRepository.findByVentaId(50)).thenReturn(List.of(linea));
+
+        service.cambiarEstadoPedido(50, "CANCELADO", 3);
+
+        verify(movimientoInventarioService, never()).crear(any(MovimientoProductoRequest.class));
+    }
+
+    @Test
+    @DisplayName("HU-55: el encargo solo se registra a nombre de un cliente activo")
+    void encargoSoloParaClientes() {
+        cliente.setActivo(true);
+        cliente.setRol(rol("CAJERO"));
+
+        assertThrows(SolicitudInvalidaException.class, () -> service.registrarEncargo(lineas(1, 2), 7, 3));
+    }
+
+    @Test
+    @DisplayName("Las salidas de inventario de una venta van en orden de producto")
+    void salidasEnOrden() throws Exception {
+        when(productoRepository.findById(1)).thenReturn(Optional.of(producto(1, "2.00", true)));
+        when(productoRepository.findById(2)).thenReturn(Optional.of(producto(2, "3.00", true)));
+        ArgumentCaptor<MovimientoProductoRequest> salidas = ArgumentCaptor.forClass(MovimientoProductoRequest.class);
+
+        service.registrarPedido(lineas(2, 1, 1, 1), 7);
+
+        verify(movimientoInventarioService, times(2)).crear(salidas.capture());
+        assertEquals(10, salidas.getAllValues().get(0).getInventarioId());
+        assertEquals(20, salidas.getAllValues().get(1).getInventarioId());
     }
 
     @Test

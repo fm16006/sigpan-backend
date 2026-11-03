@@ -81,7 +81,7 @@ public class Rg03InventarioMateriaPrima implements Reporte {
                         ParametroReporte.entero("diasSinMovimiento", "Días para considerar sin movimiento", false,
                                 String.valueOf(DIAS_SIN_MOVIMIENTO_POR_DEFECTO), 1, 3650)),
                 COLUMNAS,
-                List.of(Roles.ADMINISTRADOR, Roles.JEFE_PRODUCCION, Roles.BODEGUERO),
+                List.of(Roles.ADMINISTRADOR, Roles.JEFE_PRODUCCION, Roles.BODEGUERO, Roles.AUDITOR),
                 true,
                 null);
     }

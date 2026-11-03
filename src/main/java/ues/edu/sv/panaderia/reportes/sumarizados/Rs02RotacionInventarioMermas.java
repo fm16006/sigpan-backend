@@ -117,7 +117,7 @@ public class Rs02RotacionInventarioMermas implements Reporte {
                                 .conAyuda("Se marca como baja rotación lo que no se consumió o tiene más días de "
                                         + "inventario que este valor.")),
                 COLUMNAS,
-                List.of(Roles.ADMINISTRADOR, Roles.JEFE_PRODUCCION, Roles.BODEGUERO),
+                List.of(Roles.ADMINISTRADOR, Roles.JEFE_PRODUCCION, Roles.BODEGUERO, Roles.AUDITOR),
                 false,
                 null);
     }

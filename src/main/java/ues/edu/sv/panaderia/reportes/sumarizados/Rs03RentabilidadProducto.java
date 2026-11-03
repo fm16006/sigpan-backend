@@ -94,7 +94,7 @@ public class Rs03RentabilidadProducto implements Reporte {
                                 .sinFiltro("Todas")
                                 .conAyuda("Importes sin IVA. El costo es el que tenía cada producto al venderse.")),
                 COLUMNAS,
-                List.of(Roles.ADMINISTRADOR),
+                List.of(Roles.ADMINISTRADOR, Roles.AUDITOR),
                 true,
                 null);
     }

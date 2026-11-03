@@ -56,8 +56,7 @@ az postgres flexible-server firewall-rule create \
   -g $RG -n $DB_SERVER --rule-name mi-ip --start-ip-address <tu-ip> --end-ip-address <tu-ip>
 ```
 
-El esquema lo crea Hibernate al arrancar (`JPA_DDL_AUTO=update`), y `RolSeeder` inserta
-los roles.
+El esquema lo crea Flyway al arrancar, y `RolSeeder` inserta los roles.
 
 ## 3. App Service
 
@@ -86,7 +85,7 @@ az webapp config appsettings set -g $RG -n $APP --settings \
   DB_USER="$DB_ADMIN" \
   DB_PASSWORD="$DB_PASSWORD" \
   DB_SCHEMA=public \
-  JPA_DDL_AUTO=update \
+  JPA_DDL_AUTO=validate \
   APP_URL_PUBLICA="https://$APP.azurewebsites.net" \
   APP_URL_FRONTEND="http://localhost:4200" \
   AZURE_EMAIL_CONNECTION_STRING="<la del .env>" \
@@ -100,11 +99,10 @@ az webapp config appsettings set -g $RG -n $APP --settings \
   COOKIE_SEGURA=true
 ```
 
-`AZURE_EMAIL_HABILITADO=false` es intencional: mientras no haya autenticación, cualquiera
-podría usar `/auth/registro` para mandar correos desde el dominio. Con `false` el correo se
-escribe en el log (`az webapp log tail -g $RG -n $APP`). Se activa cuando exista login.
+Con `AZURE_EMAIL_HABILITADO=false` el correo se escribe en el log
+(`az webapp log tail -g $RG -n $APP`).
 
-Por la misma razón, `/productos/{id}/imagen` queda abierto a subidas de cualquiera.
+La aplicación fija la zona `America/El_Salvador` al arrancar, aunque el servidor corra en UTC.
 
 ## 5. Conectar GitHub
 

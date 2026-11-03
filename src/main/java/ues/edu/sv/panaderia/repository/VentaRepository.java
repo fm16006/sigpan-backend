@@ -1,13 +1,21 @@
 package ues.edu.sv.panaderia.repository;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.repository.query.Param;
 import ues.edu.sv.panaderia.modelo.entity.Venta;
 
 import java.util.List;
+import java.util.Optional;
 
 public interface VentaRepository extends JpaRepository<Venta, Integer>, JpaSpecificationExecutor<Venta> {
+
+    /** La venta con su fila bloqueada, para cambiarle el estado sin carreras. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT v FROM Venta v WHERE v.id = :id")
+    Optional<Venta> buscarParaActualizar(@Param("id") Integer id);
 
     List<Venta> findByUsuarioId(Integer usuarioId);
 
@@ -37,6 +45,6 @@ public interface VentaRepository extends JpaRepository<Venta, Integer>, JpaSpeci
     List<Venta> findByFechaGreaterThanEqual(java.time.LocalDateTime desde);
 
     @org.springframework.data.jpa.repository.Query("""
-            select v.estado, count(v) from Venta v where v.tipo = 'EN_LINEA' and v.estado in :estados group by v.estado""")
+            select v.estado, count(v) from Venta v where v.tipo in ('EN_LINEA', 'ENCARGO') and v.estado in :estados group by v.estado""")
     List<Object[]> contarPedidosPorEstado(@Param("estados") java.util.Collection<String> estados);
 }

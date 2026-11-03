@@ -10,8 +10,8 @@ API REST del Sistema Integral de Gestión de Panadería en Línea.
 |---|---|
 | Lenguaje | Java 21 |
 | Framework | Spring Boot 3.5 |
-| Base de datos | PostgreSQL 16+ |
-| Persistencia | Spring Data JPA |
+| Base de datos | PostgreSQL 17 |
+| Persistencia | Spring Data JPA y Flyway |
 | Documentación de API | springdoc-openapi (Swagger UI) |
 | Correo | Azure Communication Services |
 | Imágenes | Azure Blob Storage |
@@ -36,14 +36,19 @@ cp .env.ejemplo .env      # rellenar los valores
 | Swagger UI | http://localhost:8080/swagger-ui.html |
 | Esquema OpenAPI | http://localhost:8080/v3/api-docs |
 
-Para una base de pruebas con Docker (puerto 5433):
+Para levantar la base, la API y el frontend (`http://localhost:4200`, requiere `../sigpan-frontend`) con un solo comando:
+
+```bash
+POSTGRES_PASSWORD=... JWT_SECRETO=... docker compose up -d --build
+```
+
+Solo la base local, con Docker (puerto 5432):
 
 ```bash
 docker compose -f docker-compose.dev.yml up -d
 ```
 
-Al arrancar, `RolSeeder` crea los roles `ADMIN`, `CAJERO`, `PRODUCCION` y `CLIENTE` si no
-existen.
+Al arrancar, Flyway aplica las migraciones y `RolSeeder` crea los roles que falten.
 
 ## Variables de entorno
 
@@ -63,7 +68,7 @@ sobre el archivo.
 | `AZURE_STORAGE_CONNECTION_STRING`, `AZURE_STORAGE_CONTENEDOR` | Almacenamiento de imágenes |
 | `APP_ROL_POR_DEFECTO`, `APP_HORAS_VIGENCIA_TOKEN` | Rol y vigencia del enlace de registro |
 | `JWT_SECRETO` | Firma de los tokens; mínimo 32 caracteres, distinto en cada ambiente |
-| `JWT_MINUTOS`, `REFRESCO_DIAS` | Vigencia del token de acceso (30) y de la sesión (7) |
+| `JWT_MINUTOS`, `REFRESCO_DIAS` | Vigencia del token de acceso (15, menor que la inactividad de 30) y de la sesión (7) |
 | `CORS_ORIGENES` | Orígenes del frontend permitidos, separados por coma |
 | `COOKIE_SAME_SITE`, `COOKIE_SEGURA` | Atributos de la cookie de sesión (`None` y `true` por defecto) |
 
@@ -90,7 +95,8 @@ src/main/java/ues/edu/sv/panaderia/
 | Promociones | `/promociones`, `/promociones-productos` |
 | Inventario | `/materias-primas`, `/inventarios`, `/movimientos-inventario` |
 | Producción | `/formulas`, `/formula-detalles`, `/producciones`, `/produccion-detalle` |
-| Ventas | `/ventas`, `/ventas-detalle`, `/pedido-estados` |
+| Ventas | `/ventas`, `/ventas-detalle`, `/pedido-estados`, `/turnos` |
+| Reportes y bitácora | `/reportes`, `/logs` |
 | Usuarios | `/usuarios`, `/roles` |
 
 El detalle de cada endpoint está en Swagger UI.
@@ -120,6 +126,7 @@ usa el botón **Authorize**.
 | `CAJERO` | Ventas de mostrador, corte de caja y pedidos en línea |
 | `DESPACHADOR` | Pedidos en línea |
 | `CLIENTE` | Pedidos propios |
+| `AUDITOR` | Solo lectura: bitácora y reportes generales, detallados y sumarizados |
 
 Sin sesión se consulta el catálogo (`GET` de productos, categorías, promociones y combos).
 Cualquier ruta que no tenga regla explícita queda reservada al administrador.
@@ -131,9 +138,10 @@ Cualquier ruta que no tenga regla explícita queda reservada al administrador.
 | `POST /ventas/pedido` | `CLIENTE` | Pedido en línea con sus líneas, a nombre del usuario de la sesión |
 | `GET /ventas/mis-pedidos` | con sesión | Pedidos propios |
 | `POST /ventas/mostrador` | `CAJERO` | Venta del punto de venta |
+| `POST /ventas/encargo/{clienteId}` | `CAJERO` | Encargo a nombre de un cliente; sale del inventario cuando queda listo |
 | `GET /ventas/corte?fecha=` | `CAJERO` | Corte del día; el cajero ve sus ventas y el administrador todas |
 | `GET /ventas/pedidos` | `CAJERO`, `DESPACHADOR` | Cola de pedidos en línea |
-| `PATCH /ventas/{id}/estado?estado=` | `CAJERO`, `DESPACHADOR` | `PENDIENTE`, `EN_PREPARACION`, `LISTO`, `ENTREGADO`, `CANCELADO` |
+| `PATCH /ventas/{id}/estado?estado=` | `CAJERO`, `DESPACHADOR` | `PENDIENTE`, `CONFIRMADO`, `EN_PREPARACION`, `LISTO`, `EN_RUTA`, `EN_ESPERA_RETIRO`, `ENTREGADO`, `CANCELADO` |
 
 El precio de cada línea se copia del producto al momento de la venta.
 
@@ -153,10 +161,21 @@ where email = 'correo@dominio.com';
 ## Pruebas
 
 ```bash
-./mvnw test
+DB_HOST=localhost DB_NAME=panaderia DB_USER=panaderia DB_PASSWORD=... DB_SSLMODE=disable \
+JWT_SECRETO=clave-de-pruebas-con-mas-de-32-caracteres AZURE_EMAIL_HABILITADO=false ./mvnw test
 ```
 
-`PanaderiaApplicationTests` levanta el contexto completo y necesita una base disponible.
+Con Docker, sin instalar nada más, todas las pruebas con cobertura contra PostgreSQL 17:
+
+```bash
+POSTGRES_PASSWORD=... JWT_SECRETO=... docker compose --profile pruebas run --rm pruebas
+```
+
+El informe queda en `target/docker/site/jacoco/index.html`.
+
+Las pruebas no leen el `.env`: las de integración usan la base indicada en las variables y fallan
+si no se indica. Solo unitarias: `./mvnw test '-Dtest=!PanaderiaApplicationTests,!*IntegracionTest'
+-Dsurefire.failIfNoSpecifiedTests=false`. El informe de cobertura queda en `target/site/jacoco`.
 
 ## Despliegue
 
@@ -164,9 +183,3 @@ Cada push a `deploy/azure-dev` ejecuta las pruebas y publica en Azure App Servic
 (`.github/workflows/deploy-azure-dev.yml`). La creación de los recursos y la configuración
 están en [`docs/despliegue-azure.md`](docs/despliegue-azure.md).
 
-## Pendiente
-
-- Bitácora de operaciones sensibles.
-- Movimiento de existencias al confirmar producción y al vender.
-- Migraciones con Flyway.
-- Reportes.

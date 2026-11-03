@@ -85,7 +85,7 @@ public class Rg02CatalogoPrecios implements Reporte {
                         ParametroReporte.lista("categoriaId", "Categoría", false, null, categorias).sinFiltro("Todas"),
                         ParametroReporte.booleano("incluirInactivos", "Incluir productos inactivos", "false")),
                 COLUMNAS,
-                List.of(Roles.ADMINISTRADOR, Roles.JEFE_PRODUCCION),
+                List.of(Roles.ADMINISTRADOR, Roles.JEFE_PRODUCCION, Roles.AUDITOR),
                 false,
                 null);
     }

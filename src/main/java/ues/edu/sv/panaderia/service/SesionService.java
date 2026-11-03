@@ -151,6 +151,23 @@ public class SesionService {
         return cookie("", Duration.ZERO);
     }
 
+    /** Comprueba la clave de un autorizador con el mismo contador y bloqueo del inicio de sesion. */
+    @Transactional(noRollbackFor = CuentaBloqueadaException.class)
+    public boolean claveCorrecta(Usuario usuario, String clave) {
+
+        Instant ahora = reloj.instant();
+        if (usuario.getBloqueadoHasta() != null && usuario.getBloqueadoHasta().isAfter(ahora)) {
+            throw cuentaBloqueada(usuario.getBloqueadoHasta());
+        }
+        if (!passwordEncoder.matches(clave, usuario.getPassword())) {
+            registrarIntentoFallido(usuario, ahora);
+            return false;
+        }
+        usuario.setIntentosFallidos(0);
+        usuario.setBloqueadoHasta(null);
+        return true;
+    }
+
     private void registrarIntentoFallido(Usuario usuario, Instant ahora) {
 
         int intentos = usuario.getIntentosFallidos() + 1;
