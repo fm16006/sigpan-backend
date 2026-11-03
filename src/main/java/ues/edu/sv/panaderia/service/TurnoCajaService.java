@@ -5,20 +5,27 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import ues.edu.sv.panaderia.config.Roles;
 import ues.edu.sv.panaderia.config.TipoEvento;
 import ues.edu.sv.panaderia.excepcion.AccesoDenegadoException;
 import ues.edu.sv.panaderia.excepcion.ConflictoException;
 import ues.edu.sv.panaderia.excepcion.RecursoNoEncontradoException;
 import ues.edu.sv.panaderia.excepcion.SolicitudInvalidaException;
 import ues.edu.sv.panaderia.modelo.dto.request.AperturaTurnoRequest;
+import ues.edu.sv.panaderia.modelo.dto.request.CambioCajeroRequest;
 import ues.edu.sv.panaderia.modelo.dto.request.CierreTurnoRequest;
+import ues.edu.sv.panaderia.modelo.dto.response.CajeroDisponibleResponse;
+import ues.edu.sv.panaderia.modelo.dto.response.CambioCajeroResponse;
+import ues.edu.sv.panaderia.modelo.dto.response.EstadoCajaResponse;
 import ues.edu.sv.panaderia.modelo.dto.response.TurnoCajaResponse;
 import ues.edu.sv.panaderia.modelo.entity.Caja;
 import ues.edu.sv.panaderia.modelo.entity.Sucursal;
 import ues.edu.sv.panaderia.modelo.entity.TurnoCaja;
+import ues.edu.sv.panaderia.modelo.entity.TurnoCajaCambio;
 import ues.edu.sv.panaderia.modelo.entity.Usuario;
 import ues.edu.sv.panaderia.modelo.entity.Venta;
 import ues.edu.sv.panaderia.repository.CajaRepository;
+import ues.edu.sv.panaderia.repository.TurnoCajaCambioRepository;
 import ues.edu.sv.panaderia.repository.TurnoCajaRepository;
 import ues.edu.sv.panaderia.repository.UsuarioRepository;
 import ues.edu.sv.panaderia.repository.VentaRepository;
@@ -45,6 +52,10 @@ public class TurnoCajaService {
     private final LogService logService;
     private final ObjectMapper objectMapper;
     private final Clock reloj;
+    private final TurnoCajaCambioRepository cambioRepository;
+
+    /** Roles que pueden tener una caja: los mismos que abren turno en el punto de venta. */
+    private static final List<String> ROLES_CAJA = List.of(Roles.CAJERO, Roles.ADMINISTRADOR);
 
     @Transactional
     public TurnoCajaResponse abrir(AperturaTurnoRequest request, Integer usuarioId) throws JsonProcessingException {
@@ -104,12 +115,110 @@ public class TurnoCajaService {
         turno.setEfectivoContado(contado);
         turno.setDiferencia(contado.subtract(esperado));
         turno.setObservacion(request.getObservacion());
+        Usuario cierra = usuarioRepository.findById(usuarioId)
+                .orElseThrow(() -> new RecursoNoEncontradoException("El usuario no existe."));
+        turno.setCerradoPor(cierra);
+
+        TurnoCajaResponse response = resumen(turno);
+        String deOtro = Objects.equals(turno.getUsuario().getId(), usuarioId) ? ""
+                : " de " + turno.getUsuario().getNombre() + " (lo cerro " + cierra.getNombre() + ")";
+        logService.guardar(TipoEvento.ACTUALIZACION_INFORMACION.name(),
+                "se cerro el turno de caja " + turno.getId() + deOtro + " con diferencia " + turno.getDiferencia(),
+                objectMapper.writeValueAsString(response));
+        return response;
+    }
+
+    /**
+     * HU-68: cambio de cajero sin cerrar el turno. El turno pasa al que recibe; el cambio queda registrado y en la
+     * bitacora. Las ventas ya hechas siguen a nombre de quien las cobro. El cajero solo entrega su propio turno; el
+     * administrador, cualquiera.
+     */
+    @Transactional
+    public TurnoCajaResponse cambiarCajero(Integer id, CambioCajeroRequest request, Integer usuarioId, boolean esAdmin)
+            throws JsonProcessingException {
+
+        TurnoCaja turno = propio(id, usuarioId, esAdmin);
+        if (!TurnoCaja.ABIERTO.equals(turno.getEstado())) {
+            throw new ConflictoException("El turno #" + id + " ya está cerrado.");
+        }
+        Usuario anterior = turno.getUsuario();
+        Usuario nuevo = usuarioRepository.findById(request.getNuevoCajeroId())
+                .orElseThrow(() -> new RecursoNoEncontradoException("El cajero que recibe no existe."));
+        if (Objects.equals(nuevo.getId(), anterior.getId())) {
+            throw new SolicitudInvalidaException(nuevo.getNombre() + " ya tiene esta caja.");
+        }
+        if (!Boolean.TRUE.equals(nuevo.getActivo()) || nuevo.getRol() == null
+                || !ROLES_CAJA.contains(nuevo.getRol().getNombre())) {
+            throw new SolicitudInvalidaException("La caja solo se puede pasar a un cajero activo.");
+        }
+        turnoRepository.findFirstByUsuarioIdAndEstado(nuevo.getId(), TurnoCaja.ABIERTO).ifPresent(t -> {
+            throw new ConflictoException(nuevo.getNombre() + " ya tiene el turno #" + t.getId()
+                    + " abierto en " + t.getCaja().getNombre() + ". Tiene que cerrarlo antes de recibir otra caja.");
+        });
+        Usuario realiza = usuarioRepository.findById(usuarioId)
+                .orElseThrow(() -> new RecursoNoEncontradoException("El usuario no existe."));
+
+        String nota = request.getNota() == null || request.getNota().isBlank() ? null : request.getNota().trim();
+        cambioRepository.save(TurnoCajaCambio.builder()
+                .turno(turno)
+                .anterior(anterior)
+                .nuevo(nuevo)
+                .realizadoPor(realiza)
+                .fecha(LocalDateTime.now(reloj))
+                .nota(nota)
+                .build());
+        turno.setUsuario(nuevo);
 
         TurnoCajaResponse response = resumen(turno);
         logService.guardar(TipoEvento.ACTUALIZACION_INFORMACION.name(),
-                "se cerro el turno de caja " + turno.getId() + " con diferencia " + turno.getDiferencia(),
+                "se cambio el cajero del turno de caja " + turno.getId() + " de " + anterior.getNombre() + " a "
+                        + nuevo.getNombre() + " (lo hizo " + realiza.getNombre() + ")",
                 objectMapper.writeValueAsString(response));
         return response;
+    }
+
+    /** HU-68: a quien se le puede pasar una caja: personal de caja activo, sin otro turno abierto. */
+    @Transactional(readOnly = true)
+    public List<CajeroDisponibleResponse> cajerosDisponibles() {
+
+        return usuarioRepository.findByActivoTrueAndRolNombreInOrderByNombreAsc(ROLES_CAJA).stream()
+                .filter(u -> turnoRepository.findFirstByUsuarioIdAndEstado(u.getId(), TurnoCaja.ABIERTO).isEmpty())
+                .map(u -> CajeroDisponibleResponse.builder()
+                        .id(u.getId()).nombre(u.getNombre()).rol(u.getRol().getNombre()).build())
+                .toList();
+    }
+
+    /**
+     * HU-68: cada caja activa, libre u ocupada, con quien tiene el turno abierto aunque lo haya abierto otro
+     * dia. Los montos del turno solo van completos para administracion y auditoria.
+     */
+    @Transactional(readOnly = true)
+    public List<EstadoCajaResponse> estadoCajas(boolean conMontos) {
+
+        Sucursal sucursal = inventarioSucursalService.principal();
+        return cajaRepository.findBySucursalIdAndActivoTrueOrderByIdAsc(sucursal.getId()).stream()
+                .map(caja -> estado(caja, turnoRepository.findFirstByCajaIdAndEstado(caja.getId(), TurnoCaja.ABIERTO)
+                        .orElse(null), conMontos))
+                .toList();
+    }
+
+    private EstadoCajaResponse estado(Caja caja, TurnoCaja abierto, boolean conMontos) {
+
+        EstadoCajaResponse.EstadoCajaResponseBuilder estado = EstadoCajaResponse.builder()
+                .cajaId(caja.getId())
+                .caja(caja.getNombre())
+                .codigo(caja.getCodigo())
+                .ocupada(abierto != null);
+        if (abierto == null) {
+            return estado.build();
+        }
+        return estado
+                .turnoId(abierto.getId())
+                .usuarioId(abierto.getUsuario().getId())
+                .usuario(abierto.getUsuario().getNombre())
+                .apertura(abierto.getApertura())
+                .turno(conMontos ? resumen(abierto) : null)
+                .build();
     }
 
     /** Turnos abiertos en la fecha. El cajero solo ve los suyos. */
@@ -183,6 +292,23 @@ public class TurnoCajaService {
                 .efectivoContado(turno.getEfectivoContado())
                 .diferencia(turno.getDiferencia())
                 .observacion(turno.getObservacion())
+                .cerradoPorId(turno.getCerradoPor() != null ? turno.getCerradoPor().getId() : null)
+                .cerradoPor(turno.getCerradoPor() != null ? turno.getCerradoPor().getNombre() : null)
+                .cambios(cambios(turno))
                 .build();
+    }
+
+    private List<CambioCajeroResponse> cambios(TurnoCaja turno) {
+
+        return turno.getId() == null ? List.of()
+                : cambioRepository.findByTurnoIdOrderByFechaAsc(turno.getId()).stream()
+                        .map(c -> CambioCajeroResponse.builder()
+                                .anterior(c.getAnterior().getNombre())
+                                .nuevo(c.getNuevo().getNombre())
+                                .realizadoPor(c.getRealizadoPor().getNombre())
+                                .fecha(c.getFecha())
+                                .nota(c.getNota())
+                                .build())
+                        .toList();
     }
 }

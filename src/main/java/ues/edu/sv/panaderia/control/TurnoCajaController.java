@@ -16,7 +16,10 @@ import org.springframework.web.bind.annotation.*;
 import ues.edu.sv.panaderia.config.Roles;
 import ues.edu.sv.panaderia.config.SeguridadConfig;
 import ues.edu.sv.panaderia.modelo.dto.request.AperturaTurnoRequest;
+import ues.edu.sv.panaderia.modelo.dto.request.CambioCajeroRequest;
 import ues.edu.sv.panaderia.modelo.dto.request.CierreTurnoRequest;
+import ues.edu.sv.panaderia.modelo.dto.response.CajeroDisponibleResponse;
+import ues.edu.sv.panaderia.modelo.dto.response.EstadoCajaResponse;
 import ues.edu.sv.panaderia.modelo.dto.response.TurnoCajaResponse;
 import ues.edu.sv.panaderia.service.TurnoCajaService;
 
@@ -56,6 +59,41 @@ public class TurnoCajaController {
         return turnoService.actual(usuarioId(jwt))
                 .map(ResponseEntity::ok)
                 .orElseGet(() -> ResponseEntity.noContent().build());
+    }
+
+    @Operation(summary = "Estado de las cajas",
+            description = "HU-68: cada caja activa, libre u ocupada y por quien. Los montos del turno solo para "
+                    + "administracion y auditoria")
+    @GetMapping("/cajas")
+    public ResponseEntity<List<EstadoCajaResponse>> cajas(@AuthenticationPrincipal Jwt jwt) {
+
+        String rol = jwt.getClaimAsString(SeguridadConfig.CLAIM_ROL);
+        return ResponseEntity.ok(turnoService.estadoCajas(
+                Roles.ADMINISTRADOR.equals(rol) || Roles.AUDITOR.equals(rol)));
+    }
+
+    @Operation(summary = "Cajeros disponibles",
+            description = "HU-68: personal de caja activo y sin otro turno abierto, para pasarle una caja")
+    @GetMapping("/cajeros")
+    public ResponseEntity<List<CajeroDisponibleResponse>> cajeros() {
+
+        return ResponseEntity.ok(turnoService.cajerosDisponibles());
+    }
+
+    @Operation(summary = "Cambiar cajero",
+            description = "HU-68: pasa el turno abierto a otro cajero sin cerrarlo. El cajero solo entrega el suyo")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Turno entregado"),
+            @ApiResponse(responseCode = "409", description = "El turno está cerrado o el que recibe ya tiene otro")
+    })
+    @PostMapping("/{id}/cambiar-cajero")
+    public ResponseEntity<TurnoCajaResponse> cambiarCajero(
+            @PathVariable Integer id,
+            @Valid @RequestBody CambioCajeroRequest request,
+            @AuthenticationPrincipal Jwt jwt
+    ) throws JsonProcessingException {
+
+        return ResponseEntity.ok(turnoService.cambiarCajero(id, request, usuarioId(jwt), esAdmin(jwt)));
     }
 
     @Operation(summary = "Cerrar turno", description = "Compara el efectivo contado con el esperado y guarda la diferencia")

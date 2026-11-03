@@ -151,6 +151,9 @@ public class SeguridadConfig {
                         .hasAnyRole(Roles.CAJERO, Roles.ADMINISTRADOR)
                         .requestMatchers(HttpMethod.GET, "/ventas/corte")
                         .hasAnyRole(Roles.CAJERO, Roles.ADMINISTRADOR)
+                        // HU-68: el auditor consulta el estado de las cajas sin poder abrir ni cerrar turnos.
+                        .requestMatchers(HttpMethod.GET, "/turnos/cajas")
+                        .hasAnyRole(Roles.CAJERO, Roles.ADMINISTRADOR, Roles.AUDITOR)
                         .requestMatchers("/turnos", "/turnos/**")
                         .hasAnyRole(Roles.CAJERO, Roles.ADMINISTRADOR)
                         .requestMatchers(HttpMethod.GET, "/ventas/pedidos")

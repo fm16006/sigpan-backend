@@ -53,4 +53,9 @@ public class TurnoCaja {
 
     @Column(length = 255)
     private String observacion;
+
+    /** HU-68: quien cerro el turno; distinto del cajero cuando lo cerro el administrador. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "cerrado_por")
+    private Usuario cerradoPor;
 }
