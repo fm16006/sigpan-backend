@@ -4,6 +4,7 @@ import lombok.*;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.List;
 
 @Getter
 @Setter
@@ -48,4 +49,13 @@ public class TurnoCajaResponse {
     private BigDecimal diferencia;
 
     private String observacion;
+
+    /** Quien cerro el turno; nulo si sigue abierto o si se cerro antes de HU-68. */
+    private Integer cerradoPorId;
+
+    private String cerradoPor;
+
+    /** HU-68: cambios de cajero del turno, del mas antiguo al mas reciente. */
+    @Builder.Default
+    private List<CambioCajeroResponse> cambios = List.of();
 }
