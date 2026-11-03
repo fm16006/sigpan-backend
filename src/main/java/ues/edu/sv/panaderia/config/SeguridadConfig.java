@@ -109,6 +109,9 @@ public class SeguridadConfig {
 
                         .requestMatchers(HttpMethod.GET, "/combos/pos")
                         .hasAnyRole(Roles.ADMINISTRADOR, Roles.CAJERO)
+                        // HU-06: la linea de tiempo dice quien cambio cada precio; no es parte del catalogo publico.
+                        .requestMatchers(HttpMethod.GET, "/productos/*/precios")
+                        .hasAnyRole(Roles.ADMINISTRADOR, Roles.JEFE_PRODUCCION)
                         .requestMatchers(HttpMethod.GET, RUTAS_CATALOGO).permitAll()
                         .requestMatchers(HttpMethod.GET, "/empresa").permitAll()
                         .requestMatchers("/empresa", "/empresa/**").hasRole(Roles.ADMINISTRADOR)
