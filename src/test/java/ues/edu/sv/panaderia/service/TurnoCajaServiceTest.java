@@ -131,6 +131,10 @@ class TurnoCajaServiceTest {
         assertEquals(new BigDecimal("-0.50"), cerrado.getDiferencia());
         assertEquals(new BigDecimal("5.00"), cerrado.getTarjetaVentas());
         assertEquals(2, cerrado.getCantidadVentas());
+        // DEF-17: los totales quedan en el turno para que el corte no cambie despues.
+        assertEquals(2, turno.getCantidadVentas());
+        assertEquals(new BigDecimal("15.00"), turno.getTotalVentas());
+        assertEquals(new BigDecimal("10.00"), turno.getEfectivoVentas());
     }
 
     @Test
@@ -249,11 +253,13 @@ class TurnoCajaServiceTest {
         when(turnoRepository.findFirstByUsuarioIdAndEstado(7, TurnoCaja.ABIERTO)).thenReturn(Optional.of(turno()));
         when(turnoRepository.findFirstByUsuarioIdAndEstado(9, TurnoCaja.ABIERTO)).thenReturn(Optional.empty());
 
-        List<CajeroDisponibleResponse> disponibles = service.cajerosDisponibles();
+        List<CajeroDisponibleResponse> disponibles = service.cajerosDisponibles(true);
 
         assertEquals(1, disponibles.size());
         assertEquals("Beto", disponibles.get(0).getNombre());
         assertEquals(Roles.CAJERO, disponibles.get(0).getRol());
+        // Para filtrar los cortes sirven todos, tengan o no un turno abierto.
+        assertEquals(2, service.cajerosDisponibles(false).size());
     }
 
     private static Usuario cajero(int id, String nombre, String rol, boolean activo) {

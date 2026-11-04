@@ -20,8 +20,11 @@ import ues.edu.sv.panaderia.modelo.dto.request.CambioCajeroRequest;
 import ues.edu.sv.panaderia.modelo.dto.request.CierreTurnoRequest;
 import ues.edu.sv.panaderia.modelo.dto.response.CajeroDisponibleResponse;
 import ues.edu.sv.panaderia.modelo.dto.response.EstadoCajaResponse;
+import ues.edu.sv.panaderia.modelo.dto.response.PaginaResponse;
 import ues.edu.sv.panaderia.modelo.dto.response.TurnoCajaResponse;
+import ues.edu.sv.panaderia.modelo.dto.response.VentaResponse;
 import ues.edu.sv.panaderia.service.TurnoCajaService;
+import ues.edu.sv.panaderia.service.VentaService;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -33,6 +36,7 @@ import java.util.List;
 public class TurnoCajaController {
 
     private final TurnoCajaService turnoService;
+    private final VentaService ventaService;
 
     @Operation(summary = "Abrir turno", description = "Registra el fondo inicial. cajaId es opcional")
     @ApiResponses({
@@ -67,17 +71,46 @@ public class TurnoCajaController {
     @GetMapping("/cajas")
     public ResponseEntity<List<EstadoCajaResponse>> cajas(@AuthenticationPrincipal Jwt jwt) {
 
-        String rol = jwt.getClaimAsString(SeguridadConfig.CLAIM_ROL);
-        return ResponseEntity.ok(turnoService.estadoCajas(
-                Roles.ADMINISTRADOR.equals(rol) || Roles.AUDITOR.equals(rol)));
+        return ResponseEntity.ok(turnoService.estadoCajas(verTodos(jwt)));
     }
 
-    @Operation(summary = "Cajeros disponibles",
-            description = "HU-68: personal de caja activo y sin otro turno abierto, para pasarle una caja")
+    @Operation(summary = "Cajeros",
+            description = "HU-68: personal de caja activo. Con soloLibres (por defecto), solo quien no tiene otro "
+                    + "turno abierto, para pasarle una caja; sin el, todos, para filtrar los cortes")
     @GetMapping("/cajeros")
-    public ResponseEntity<List<CajeroDisponibleResponse>> cajeros() {
+    public ResponseEntity<List<CajeroDisponibleResponse>> cajeros(
+            @RequestParam(defaultValue = "true") boolean soloLibres
+    ) {
 
-        return ResponseEntity.ok(turnoService.cajerosDisponibles());
+        return ResponseEntity.ok(turnoService.cajerosDisponibles(soloLibres));
+    }
+
+    @Operation(summary = "Cortes anteriores",
+            description = "HU-68: turnos cerrados del mas reciente al mas antiguo, por fecha de apertura, caja, cajero "
+                    + "y solo los que no cuadraron. El cajero ve solo los suyos")
+    @GetMapping("/historial")
+    public ResponseEntity<PaginaResponse<TurnoCajaResponse>> historial(
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate desde,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate hasta,
+            @RequestParam(required = false) Integer cajaId,
+            @RequestParam(required = false) Integer cajeroId,
+            @RequestParam(defaultValue = "false") boolean soloConDiferencia,
+            @RequestParam(defaultValue = "0") int pagina,
+            @RequestParam(defaultValue = "20") int tamano,
+            @AuthenticationPrincipal Jwt jwt
+    ) {
+
+        return ResponseEntity.ok(turnoService.historial(desde, hasta, cajaId, cajeroId, soloConDiferencia,
+                pagina, tamano, usuarioId(jwt), verTodos(jwt)));
+    }
+
+    @Operation(summary = "Ventas del turno", description = "HU-68: ventas del corte con sus lineas, tambien las anuladas")
+    @GetMapping("/{id}/ventas")
+    public ResponseEntity<List<VentaResponse>> ventas(@PathVariable Integer id, @AuthenticationPrincipal Jwt jwt) {
+
+        // Primero el permiso: el cajero solo consulta sus turnos.
+        turnoService.buscar(id, usuarioId(jwt), verTodos(jwt));
+        return ResponseEntity.ok(ventaService.ventasDeTurno(id));
     }
 
     @Operation(summary = "Cambiar cajero",
@@ -126,11 +159,17 @@ public class TurnoCajaController {
     @GetMapping("/{id}")
     public ResponseEntity<TurnoCajaResponse> buscar(@PathVariable Integer id, @AuthenticationPrincipal Jwt jwt) {
 
-        return ResponseEntity.ok(turnoService.buscar(id, usuarioId(jwt), esAdmin(jwt)));
+        return ResponseEntity.ok(turnoService.buscar(id, usuarioId(jwt), verTodos(jwt)));
     }
 
     private Integer usuarioId(Jwt jwt) {
         return Integer.valueOf(jwt.getSubject());
+    }
+
+    /** HU-68: administracion y auditoria consultan los turnos de todos; el cajero, solo los suyos. */
+    private boolean verTodos(Jwt jwt) {
+        String rol = jwt.getClaimAsString(SeguridadConfig.CLAIM_ROL);
+        return Roles.ADMINISTRADOR.equals(rol) || Roles.AUDITOR.equals(rol);
     }
 
     private boolean esAdmin(Jwt jwt) {

@@ -194,6 +194,13 @@ public class VentaService {
         return registrar(request, usuarioId, TIPO_MOSTRADOR, COMPLETADA, usuarioId);
     }
 
+    /** HU-68: ventas de un turno de caja con sus lineas, tambien las anuladas, de la mas reciente a la mas antigua. */
+    @Transactional(readOnly = true)
+    public List<VentaResponse> ventasDeTurno(Integer turnoId) {
+
+        return ventaRepository.findByTurnoIdOrderByFechaDesc(turnoId).stream().map(this::conDetalles).toList();
+    }
+
     @Transactional(readOnly = true)
     public List<VentaResponse> misPedidos(Integer usuarioId) {
 

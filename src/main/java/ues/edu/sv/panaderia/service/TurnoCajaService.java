@@ -2,7 +2,11 @@ package ues.edu.sv.panaderia.service;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import jakarta.persistence.criteria.Predicate;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import ues.edu.sv.panaderia.config.Roles;
@@ -17,6 +21,7 @@ import ues.edu.sv.panaderia.modelo.dto.request.CierreTurnoRequest;
 import ues.edu.sv.panaderia.modelo.dto.response.CajeroDisponibleResponse;
 import ues.edu.sv.panaderia.modelo.dto.response.CambioCajeroResponse;
 import ues.edu.sv.panaderia.modelo.dto.response.EstadoCajaResponse;
+import ues.edu.sv.panaderia.modelo.dto.response.PaginaResponse;
 import ues.edu.sv.panaderia.modelo.dto.response.TurnoCajaResponse;
 import ues.edu.sv.panaderia.modelo.entity.Caja;
 import ues.edu.sv.panaderia.modelo.entity.Sucursal;
@@ -32,6 +37,7 @@ import ues.edu.sv.panaderia.repository.VentaRepository;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.util.ArrayList;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -106,9 +112,15 @@ public class TurnoCajaService {
             throw new ConflictoException("El turno #" + id + " ya está cerrado.");
         }
 
-        BigDecimal esperado = turno.getFondoInicial().add(VentaService.efectivoNeto(ventas(turno)));
+        // DEF-17: los totales quedan congelados; anular despues una venta del turno no cambia su corte.
+        Totales totales = totales(ventas(turno));
+        BigDecimal esperado = turno.getFondoInicial().add(totales.efectivo());
         BigDecimal contado = request.getEfectivoContado().setScale(2, RoundingMode.HALF_UP);
 
+        turno.setCantidadVentas(totales.cantidad());
+        turno.setTotalVentas(totales.total());
+        turno.setEfectivoVentas(totales.efectivo());
+        turno.setTarjetaVentas(totales.tarjeta());
         turno.setEstado(TurnoCaja.CERRADO);
         turno.setCierre(LocalDateTime.now(reloj));
         turno.setEfectivoEsperado(esperado);
@@ -177,12 +189,16 @@ public class TurnoCajaService {
         return response;
     }
 
-    /** HU-68: a quien se le puede pasar una caja: personal de caja activo, sin otro turno abierto. */
+    /**
+     * HU-68: personal de caja activo. Con {@code soloLibres}, solo quien no tiene otro turno abierto (a quien se le
+     * puede pasar una caja); sin el, todos (para filtrar los cortes por cajero).
+     */
     @Transactional(readOnly = true)
-    public List<CajeroDisponibleResponse> cajerosDisponibles() {
+    public List<CajeroDisponibleResponse> cajerosDisponibles(boolean soloLibres) {
 
         return usuarioRepository.findByActivoTrueAndRolNombreInOrderByNombreAsc(ROLES_CAJA).stream()
-                .filter(u -> turnoRepository.findFirstByUsuarioIdAndEstado(u.getId(), TurnoCaja.ABIERTO).isEmpty())
+                .filter(u -> !soloLibres
+                        || turnoRepository.findFirstByUsuarioIdAndEstado(u.getId(), TurnoCaja.ABIERTO).isEmpty())
                 .map(u -> CajeroDisponibleResponse.builder()
                         .id(u.getId()).nombre(u.getNombre()).rol(u.getRol().getNombre()).build())
                 .toList();
@@ -234,6 +250,44 @@ public class TurnoCajaService {
         return turnos.stream().map(this::resumen).toList();
     }
 
+    /**
+     * HU-68: cortes anteriores (turnos cerrados) del mas reciente al mas antiguo, filtrados por fecha de apertura,
+     * caja, cajero y, si se pide, solo los que no cuadraron. Quien no ve todo (el cajero) solo ve los suyos.
+     */
+    @Transactional(readOnly = true)
+    public PaginaResponse<TurnoCajaResponse> historial(LocalDate desde, LocalDate hasta, Integer cajaId,
+                                                       Integer cajeroId, boolean soloConDiferencia, int pagina,
+                                                       int tamano, Integer sesionUsuarioId, boolean verTodos) {
+
+        if (desde != null && hasta != null && hasta.isBefore(desde)) {
+            throw new SolicitudInvalidaException("La fecha final no puede ser anterior a la inicial.");
+        }
+        Integer usuario = verTodos ? cajeroId : sesionUsuarioId;
+        Specification<TurnoCaja> filtro = (turno, consulta, cb) -> {
+            List<Predicate> condiciones = new ArrayList<>();
+            condiciones.add(cb.equal(turno.get("estado"), TurnoCaja.CERRADO));
+            if (desde != null) {
+                condiciones.add(cb.greaterThanOrEqualTo(turno.<LocalDateTime>get("apertura"), desde.atStartOfDay()));
+            }
+            if (hasta != null) {
+                condiciones.add(cb.lessThan(turno.<LocalDateTime>get("apertura"), hasta.plusDays(1).atStartOfDay()));
+            }
+            if (cajaId != null) {
+                condiciones.add(cb.equal(turno.get("caja").get("id"), cajaId));
+            }
+            if (usuario != null) {
+                condiciones.add(cb.equal(turno.get("usuario").get("id"), usuario));
+            }
+            if (soloConDiferencia) {
+                condiciones.add(cb.notEqual(turno.get("diferencia"), BigDecimal.ZERO));
+            }
+            return cb.and(condiciones.toArray(new Predicate[0]));
+        };
+        PageRequest pedido = PageRequest.of(Math.max(0, pagina), Math.min(Math.max(1, tamano), 100),
+                Sort.by(Sort.Direction.DESC, "apertura"));
+        return PaginaResponse.de(turnoRepository.findAll(filtro, pedido), this::resumen);
+    }
+
     private TurnoCaja propio(Integer id, Integer usuarioId, boolean esAdmin) {
 
         TurnoCaja turno = turnoRepository.findById(id)
@@ -265,13 +319,26 @@ public class TurnoCajaService {
                 : ventaRepository.findByTurnoIdAndEstado(turno.getId(), VentaService.COMPLETADA);
     }
 
-    private TurnoCajaResponse resumen(TurnoCaja turno) {
+    /** Totales de las ventas completadas de un turno. */
+    private record Totales(int cantidad, BigDecimal total, BigDecimal efectivo, BigDecimal tarjeta) {
+    }
 
-        List<Venta> ventas = ventas(turno);
-        BigDecimal efectivo = VentaService.efectivoNeto(ventas);
+    private static Totales totales(List<Venta> ventas) {
+
         BigDecimal tarjeta = ventas.stream().map(Venta::getMontoTarjeta).filter(Objects::nonNull)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
         BigDecimal total = ventas.stream().map(Venta::getTotal).reduce(BigDecimal.ZERO, BigDecimal::add);
+        return new Totales(ventas.size(), total, VentaService.efectivoNeto(ventas), tarjeta);
+    }
+
+    private TurnoCajaResponse resumen(TurnoCaja turno) {
+
+        // Cerrado: los totales congelados al cerrar (DEF-17). Abierto: en vivo.
+        Totales vivos = turno.getCantidadVentas() != null ? null : totales(ventas(turno));
+        int cantidad = vivos != null ? vivos.cantidad() : turno.getCantidadVentas();
+        BigDecimal total = vivos != null ? vivos.total() : turno.getTotalVentas();
+        BigDecimal efectivo = vivos != null ? vivos.efectivo() : turno.getEfectivoVentas();
+        BigDecimal tarjeta = vivos != null ? vivos.tarjeta() : turno.getTarjetaVentas();
 
         return TurnoCajaResponse.builder()
                 .id(turno.getId())
@@ -283,7 +350,7 @@ public class TurnoCajaService {
                 .apertura(turno.getApertura())
                 .fondoInicial(turno.getFondoInicial())
                 .cierre(turno.getCierre())
-                .cantidadVentas(ventas.size())
+                .cantidadVentas(cantidad)
                 .totalVentas(total)
                 .efectivoVentas(efectivo)
                 .tarjetaVentas(tarjeta)

@@ -16,6 +16,7 @@ import org.springframework.transaction.annotation.Transactional;
 import ues.edu.sv.panaderia.config.Especialidad;
 import ues.edu.sv.panaderia.excepcion.ConflictoException;
 import ues.edu.sv.panaderia.modelo.dto.request.AperturaTurnoRequest;
+import ues.edu.sv.panaderia.modelo.dto.request.CambioCajeroRequest;
 import ues.edu.sv.panaderia.modelo.dto.request.CierreTurnoRequest;
 import ues.edu.sv.panaderia.modelo.dto.request.LineaVentaRequest;
 import ues.edu.sv.panaderia.modelo.dto.request.RegistroVentaRequest;
@@ -33,6 +34,7 @@ import ues.edu.sv.panaderia.repository.UsuarioRepository;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 
@@ -104,6 +106,64 @@ class FlujoVentasIntegracionTest {
         assertEquals(0, new BigDecimal("22.00").compareTo(cerrado.getEfectivoEsperado()));
         assertEquals(0, new BigDecimal("-0.50").compareTo(cerrado.getDiferencia()));
         assertEquals(0, new BigDecimal("1.00").compareTo(cerrado.getTarjetaVentas()));
+    }
+
+    @Test
+    @DisplayName("HU-68: el corte cerrado no cambia si despues se anula una venta y se consulta por filtros")
+    void cortesAnteriores() throws Exception {
+        TurnoCajaResponse turno = turnoService.abrir(new AperturaTurnoRequest(null, new BigDecimal("10.00")),
+                cajero.getId());
+        RegistroVentaRequest efectivo = canasta(2);
+        efectivo.setMetodoPago("EFECTIVO");
+        efectivo.setEfectivoRecibido(new BigDecimal("1.00"));
+        VentaResponse venta = ventaService.registrarMostrador(efectivo, cajero.getId());
+        turnoService.cerrar(turno.getId(), new CierreTurnoRequest(new BigDecimal("10.50"), null), cajero.getId(), false);
+
+        // Anular despues del cierre no mueve el corte (DEF-17).
+        jdbc.update("UPDATE ventas SET estado = 'ANULADA' WHERE id = ?", venta.getId());
+        TurnoCajaResponse corte = turnoService.buscar(turno.getId(), cajero.getId(), false);
+        assertEquals(1, corte.getCantidadVentas());
+        assertEquals(0, new BigDecimal("1.00").compareTo(corte.getEfectivoVentas()));
+        assertEquals(0, new BigDecimal("-0.50").compareTo(corte.getDiferencia()));
+
+        LocalDate hoy = corte.getApertura().toLocalDate();
+        Usuario otro = usuario("Otro cajero IT", "otro-flujo@sigpan.test", "CAJERO");
+        assertEquals(1, turnoService.historial(hoy, hoy, null, null, false, 0, 20, cajero.getId(), false)
+                .totalElements());
+        // El cajero solo ve los suyos aunque pida los de otro.
+        assertEquals(0, turnoService.historial(hoy, hoy, null, cajero.getId(), false, 0, 20, otro.getId(), false)
+                .totalElements());
+        assertEquals(1, turnoService.historial(hoy, hoy, corte.getCajaId(), cajero.getId(), true, 0, 20, null, true)
+                .totalElements());
+        assertEquals(0, turnoService.historial(hoy.plusDays(1), null, null, null, false, 0, 20, null, true)
+                .totalElements());
+        assertEquals(1, ventaService.ventasDeTurno(turno.getId()).size());
+    }
+
+    @Test
+    @DisplayName("HU-68: el turno pasa a otro cajero sin cerrarse y las ventas siguen a nombre de quien cobro")
+    void cambioDeCajero() throws Exception {
+        TurnoCajaResponse turno = turnoService.abrir(new AperturaTurnoRequest(null, new BigDecimal("10.00")),
+                cajero.getId());
+        VentaResponse primera = ventaService.registrarMostrador(canasta(1), cajero.getId());
+        Usuario relevo = usuario("Relevo IT", "relevo-flujo@sigpan.test", "CAJERO");
+
+        TurnoCajaResponse entregado = turnoService.cambiarCajero(turno.getId(),
+                new CambioCajeroRequest(relevo.getId(), "cambio de turno"), cajero.getId(), false);
+        assertEquals("ABIERTO", entregado.getEstado());
+        assertEquals("Relevo IT", entregado.getUsuario());
+        assertEquals(1, entregado.getCambios().size());
+        assertEquals("Cajero IT", entregado.getCambios().get(0).getAnterior());
+
+        sesion(relevo, "CAJERO");
+        VentaResponse segunda = ventaService.registrarMostrador(canasta(1), relevo.getId());
+        assertEquals(cajero.getId(), jdbc.queryForObject(
+                "SELECT usuario_id FROM ventas WHERE id = ?", Integer.class, primera.getId()));
+        assertEquals(relevo.getId(), jdbc.queryForObject(
+                "SELECT usuario_id FROM ventas WHERE id = ?", Integer.class, segunda.getId()));
+        assertEquals(turno.getId(), jdbc.queryForObject(
+                "SELECT turno_id FROM ventas WHERE id = ?", Integer.class, segunda.getId()));
+        assertEquals(2, turnoService.actual(relevo.getId()).orElseThrow().getCantidadVentas());
     }
 
     @Test
