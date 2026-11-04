@@ -657,7 +657,7 @@ class ReportesDetalladosIntegracionTest {
     }
 
     @Test
-    @DisplayName("RD-02: lo consumido y su costo son los registrados al terminar; cambiar la fórmula o el costo después no los altera (DD-03)")
+    @DisplayName("RD-02: lo consumido, su costo y la explosión son los de la orden; cambiar la fórmula o el costo después no los altera (DD-03, DEF-23)")
     void ordenNoSeRecalcula() throws Exception {
         produccion();
         // Después de terminar: la harina sube de precio (nueva compra a $3.000) y la fórmula pasa a 5 kg de harina.
@@ -676,9 +676,9 @@ class ReportesDetalladosIntegracionTest {
         assertDinero("6.600", harinaFila.get("consumida"));
         assertDinero("1.000", harinaFila.get("costoUnitario"));
         assertDinero("6.60", harinaFila.get("costo"));
-        // la explosión sí es la de la fórmula de ahora: la diferencia delata el cambio
-        assertDinero("16.500", harinaFila.get("teorica"));
-        assertDinero("-9.900", harinaFila.get("diferencia"));
+        // DEF-23: la explosión es la de la versión con que se confirmó la orden, no la de la fórmula de ahora
+        assertDinero("6.600", harinaFila.get("teorica"));
+        assertDinero("0.000", harinaFila.get("diferencia"));
     }
 
     @Test

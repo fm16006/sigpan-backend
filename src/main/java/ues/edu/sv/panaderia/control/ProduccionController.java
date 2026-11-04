@@ -179,6 +179,31 @@ public class ProduccionController {
         );
     }
 
+    /** DEF-23: insumos que descargara la orden, con la version de la formula con que se confirmo. */
+    @Operation(
+            summary = "Vista previa de insumos de una orden",
+            description = "Explosión de materiales de la orden con la versión de la fórmula con que se confirmó, "
+                    + "contra la existencia de hoy"
+    )
+    @GetMapping("/{id}/explosion")
+    public ResponseEntity<ues.edu.sv.panaderia.modelo.dto.response.ExplosionMaterialesResponse> explosion(
+            @PathVariable Integer id) {
+
+        return ResponseEntity.ok(produccionService.explosion(id));
+    }
+
+    /** DEF-23: costo de la orden con la version de su formula y el costo vigente de los insumos. */
+    @Operation(
+            summary = "Costo de una orden",
+            description = "Costo total y unitario con la versión de la fórmula con que se confirmó la orden"
+    )
+    @GetMapping("/{id}/costo")
+    public ResponseEntity<ues.edu.sv.panaderia.modelo.dto.response.CostoUnitarioResponse> costo(
+            @PathVariable Integer id) {
+
+        return ResponseEntity.ok(produccionService.costo(id));
+    }
+
     /** HU-22: faltantes para producir esa cantidad de lotes. */
     @GetMapping("/factibilidad")
     public ResponseEntity<java.util.List<ues.edu.sv.panaderia.excepcion.InsumosInsuficientesException.Faltante>> factibilidad(

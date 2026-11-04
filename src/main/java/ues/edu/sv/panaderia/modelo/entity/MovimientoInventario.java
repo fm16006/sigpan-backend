@@ -57,7 +57,7 @@ public class MovimientoInventario {
     @Column(name = "usuario_id")
     private Integer usuarioId;
 
-    /** HU-14: MERMA, AJUSTE o TOMA_FISICA; nulo en compras y produccion. */
+    /** HU-14: MERMA, AJUSTE o TOMA_FISICA; PRODUCCION en lo que descarga una orden; nulo en compras. */
     @Column(length = 20)
     private String clase;
 

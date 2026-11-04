@@ -77,6 +77,30 @@ public class ExplosionMaterialesService {
     }
 
     /**
+     * DEF-23: vista previa de una orden ya confirmada: su formula (la de la version con que se confirmo) por sus
+     * lotes, contra la existencia de hoy. Las cantidades son las mismas que descargara al terminar.
+     */
+    @Transactional(readOnly = true)
+    public ExplosionMaterialesResponse explosionarOrden(Formula formula, BigDecimal lotes) {
+
+        List<InsumoExplosion> insumos = calcular(formula, lotes).stream()
+                .map(this::insumoConExistencia)
+                .toList();
+
+        return ExplosionMaterialesResponse.builder()
+                .formulaId(formula.getId())
+                .productoId(formula.getProducto().getId())
+                .producto(formula.getProducto().getNombre())
+                .cantidadAProducir(formula.getCantidadProduccion() == null ? null
+                        : formula.getCantidadProduccion().multiply(lotes))
+                .cantidadProduccion(formula.getCantidadProduccion())
+                .porcentajeMerma(porcentajeMermaDe(formula))
+                .insumos(insumos)
+                .alcanza(insumos.stream().allMatch(InsumoExplosion::isSuficiente))
+                .build();
+    }
+
+    /**
      * Insumos requeridos para escalar la formula por el factor indicado.
      * Lo usa tambien la produccion: factor = numero de lotes.
      */
