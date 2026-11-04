@@ -77,6 +77,7 @@ public class MovimientoInventarioMapper {
                 .motivo(request.getMotivo())
                 .documento(limpiar(request.getDocumento()))
                 .costoInicial(request.getCostoInicial())
+                .clase(request.getClase())
                 .build();
     }
 
@@ -106,6 +107,7 @@ public class MovimientoInventarioMapper {
                 .documento(movimiento.getDocumento())
                 .costoInicial(movimiento.getCostoInicial())
                 .costoFinal(movimiento.getCostoFinal())
+                .clase(movimiento.getClase())
                 .build();
     }
 

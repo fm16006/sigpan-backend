@@ -93,6 +93,26 @@ class EmpresaServiceTest {
     }
 
     @Test
+    @DisplayName("HU-36: los datos DTE del emisor se conservan si no vienen y se borran si vienen vacios")
+    void actualizar_datosDteDelEmisor() throws Exception {
+        empresa.setCodActividad("10711");
+        empresa.setDepartamento("05");
+        empresa.setMunicipio("11");
+        when(repository.findById(1)).thenReturn(Optional.of(empresa));
+        when(repository.save(any(Empresa.class))).thenAnswer(i -> i.getArgument(0));
+
+        EmpresaRequest request = request();
+        request.setMunicipio(" ");
+        request.setTipoEstablecimiento(" 02 ");
+        EmpresaResponse respuesta = service.actualizar(request);
+
+        assertEquals("10711", respuesta.getCodActividad());
+        assertEquals("05", respuesta.getDepartamento());
+        assertNull(respuesta.getMunicipio());
+        assertEquals("02", respuesta.getTipoEstablecimiento());
+    }
+
+    @Test
     @DisplayName("subir logo guarda el nuevo, borra el blob anterior y registra el cambio")
     void subirLogo() throws Exception {
         when(repository.findById(1)).thenReturn(Optional.of(empresa));

@@ -114,6 +114,9 @@ class ProduccionServiceTest {
                 .materiaPrima(harina).cantidad(new BigDecimal("2")).build());
 
         lenient().when(produccionRepository.save(any())).thenAnswer(i -> i.getArgument(0));
+        // Sin version guardada la orden usa la formula actual.
+        lenient().when(versionService.formulaConfirmada(any())).thenAnswer(i ->
+                ((Produccion) i.getArgument(0)).getFormula());
     }
 
     @Test
@@ -256,11 +259,71 @@ class ProduccionServiceTest {
 
         service.cambiarEstado(7, "TERMINADO", new BigDecimal("35"));
 
-        ArgumentCaptor<MovimientoProductoRequest> entrada = ArgumentCaptor.forClass(MovimientoProductoRequest.class);
-        verify(movimientoInventarioService).crear(entrada.capture());
-        assertEquals(0, new BigDecimal("35").compareTo(entrada.getValue().getCantidad()));
+        // Entra lo planificado (2 lotes x 20) y sale la diferencia como merma de proceso: el kardex la muestra.
+        ArgumentCaptor<MovimientoProductoRequest> producto = ArgumentCaptor.forClass(MovimientoProductoRequest.class);
+        verify(movimientoInventarioService, times(2)).crear(producto.capture());
+        MovimientoProductoRequest entrada = producto.getAllValues().get(0);
+        MovimientoProductoRequest merma = producto.getAllValues().get(1);
+        assertEquals("ENTRADA", entrada.getTipo());
+        assertEquals(MovimientoInventarioService.PRODUCCION, entrada.getClase());
+        assertEquals(0, new BigDecimal("40").compareTo(entrada.getCantidad()));
+        assertEquals("SALIDA", merma.getTipo());
+        assertEquals(MovimientoInventarioService.MERMA_PROCESO, merma.getClase());
+        assertEquals(0, new BigDecimal("5").compareTo(merma.getCantidad()));
+        // Salio algo: la merma no saca valor, lo absorben las 35 que quedaron.
+        assertEquals(0, BigDecimal.ZERO.compareTo(merma.getCostoInicial()));
         assertEquals(0, new BigDecimal("5").compareTo(orden.getMermaProceso()));
         assertEquals(0, new BigDecimal("35").compareTo(orden.getCantidadObtenida()));
+    }
+
+    @Test
+    @DisplayName("HU-21: si sale de mas entra lo obtenido, sin merma, con el costo repartido")
+    void salioDeMas() throws Exception {
+        Produccion orden = orden("PRODUCION", 2);
+        when(produccionRepository.findById(7)).thenReturn(Optional.of(orden));
+
+        service.cambiarEstado(7, "TERMINADO", new BigDecimal("50"));
+
+        ArgumentCaptor<MovimientoProductoRequest> entrada = ArgumentCaptor.forClass(MovimientoProductoRequest.class);
+        verify(movimientoInventarioService).crear(entrada.capture());
+        assertEquals(0, new BigDecimal("50").compareTo(entrada.getValue().getCantidad()));
+        assertEquals(MovimientoInventarioService.PRODUCCION, entrada.getValue().getClase());
+        assertEquals(0, new BigDecimal("-10").compareTo(orden.getMermaProceso()));
+    }
+
+    @Test
+    @DisplayName("HU-21: las salidas de insumos de la orden llevan la clase PRODUCCION")
+    void salidasDeInsumosConClase() throws Exception {
+        when(produccionRepository.findById(7)).thenReturn(Optional.of(orden("PRODUCION", 2)));
+
+        service.cambiarEstado(7, "TERMINADO");
+
+        ArgumentCaptor<MovimientoInventarioRequest> salida =
+                ArgumentCaptor.forClass(MovimientoInventarioRequest.class);
+        verify(movimientoInventarioService).crear(salida.capture());
+        assertEquals(MovimientoInventarioService.PRODUCCION, salida.getValue().getClase());
+    }
+
+    @Test
+    @DisplayName("DEF-23: al terminar se descarga la version con que se confirmo, no la formula de hoy")
+    void descargaLaVersionConfirmada() throws Exception {
+        Produccion orden = orden("PRODUCION", 2);
+        orden.setFormulaVersion(2);
+        // La version 2 llevaba 1.5 kg de harina por lote; hoy la formula lleva 2 kg.
+        Formula version2 = Formula.builder().id(2).nombre("Pan frances base").producto(producto)
+                .cantidadProduccion(new BigDecimal("20")).build();
+        version2.getDetalles().add(FormulaDetalle.builder().formula(version2)
+                .materiaPrima(harina).cantidad(new BigDecimal("1.5")).build());
+        when(versionService.formulaConfirmada(orden)).thenReturn(version2);
+        when(produccionRepository.findById(7)).thenReturn(Optional.of(orden));
+
+        service.cambiarEstado(7, "TERMINADO");
+
+        ArgumentCaptor<MovimientoInventarioRequest> salida =
+                ArgumentCaptor.forClass(MovimientoInventarioRequest.class);
+        verify(movimientoInventarioService).crear(salida.capture());
+        assertEquals(0, new BigDecimal("3").compareTo(salida.getValue().getCantidad()));
+        assertEquals(0, new BigDecimal("3").compareTo(orden.getDetalles().get(0).getCantidad()));
     }
 
     @Test

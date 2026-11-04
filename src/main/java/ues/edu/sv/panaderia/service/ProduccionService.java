@@ -18,6 +18,8 @@ import ues.edu.sv.panaderia.excepcion.ConflictoException;
 import ues.edu.sv.panaderia.modelo.dto.request.MovimientoInventarioRequest;
 import ues.edu.sv.panaderia.modelo.dto.request.MovimientoProductoRequest;
 import ues.edu.sv.panaderia.modelo.dto.request.ProduccionRequest;
+import ues.edu.sv.panaderia.modelo.dto.response.CostoUnitarioResponse;
+import ues.edu.sv.panaderia.modelo.dto.response.ExplosionMaterialesResponse;
 import ues.edu.sv.panaderia.modelo.dto.response.ProduccionResponse;
 import ues.edu.sv.panaderia.modelo.entity.*;
 import ues.edu.sv.panaderia.modelo.mapper.ProduccionMapper;
@@ -26,6 +28,7 @@ import ues.edu.sv.panaderia.repository.*;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.EnumSet;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -115,24 +118,37 @@ public class ProduccionService {
         logService.guardar(
                 TipoEvento.REGISTRO_INFORMACION.name(),
                 "se ha registrado una producion para "+producto.getNombre() + " con la formula "+formula.getNombre(),
-                objectMapper.writeValueAsString(produccionMapper.toResponse(produccion))
+                objectMapper.writeValueAsString(respuesta(produccion))
                 );
-        return produccionMapper.toResponse(produccion);
+        return respuesta(produccion);
     }
 
     @Transactional(readOnly = true)
     public List<ProduccionResponse> listar() {
 
-        return produccionRepository.findAll()
-                .stream()
-                .map(produccionMapper::toResponse)
-                .toList();
+        return respuestas(produccionRepository.findAll());
     }
 
     @Transactional(readOnly = true)
     public ProduccionResponse buscarPorId(Integer id) {
 
-        return produccionMapper.toResponse(buscar(id));
+        return respuesta(buscar(id));
+    }
+
+    /** DEF-23: vista previa de los insumos de la orden con la version de la formula con que se confirmo. */
+    @Transactional(readOnly = true)
+    public ExplosionMaterialesResponse explosion(Integer id) {
+
+        Produccion produccion = buscar(id);
+        return explosionMaterialesService.explosionarOrden(
+                versionService.formulaConfirmada(produccion), BigDecimal.valueOf(produccion.getCantidad()));
+    }
+
+    /** DEF-23: costo de la orden con su version de la formula y el costo vigente de cada insumo. */
+    @Transactional(readOnly = true)
+    public CostoUnitarioResponse costo(Integer id) {
+
+        return costoFormulaService.calcular(versionService.formulaConfirmada(buscar(id)));
     }
 
     @Transactional(readOnly = true)
@@ -140,11 +156,7 @@ public class ProduccionService {
             Integer productoId
     ) {
 
-        return produccionRepository
-                .findByProductoId(productoId)
-                .stream()
-                .map(produccionMapper::toResponse)
-                .toList();
+        return respuestas(produccionRepository.findByProductoId(productoId));
     }
 
     @Transactional(readOnly = true)
@@ -152,11 +164,7 @@ public class ProduccionService {
             String estado
     ) {
 
-        return produccionRepository
-                .findByEstado(estado)
-                .stream()
-                .map(produccionMapper::toResponse)
-                .toList();
+        return respuestas(produccionRepository.findByEstado(estado));
     }
 
     /** HU-22: lo que faltaria para producir esa cantidad de lotes, sin guardar nada. */
@@ -207,9 +215,9 @@ public class ProduccionService {
         logService.guardar(
                 TipoEvento.ACTUALIZACION_INFORMACION.name(),
                 "se ha cambiado el estado de la producion de " + actual + " a " + destino,
-                objectMapper.writeValueAsString(produccionMapper.toResponse(produccion))
+                objectMapper.writeValueAsString(respuesta(produccion))
         );
-        return produccionMapper.toResponse(produccion);
+        return respuesta(produccion);
     }
 
     @Transactional
@@ -227,8 +235,15 @@ public class ProduccionService {
 
     private void registrarInventario(Produccion produccion, BigDecimal obtenida) throws JsonProcessingException {
 
-        Formula formula = produccion.getFormula();
+        // DEF-23: la orden descarga, se verifica y se costea con la version con que se confirmo.
+        Formula formula = versionService.formulaConfirmada(produccion);
         BigDecimal lotes = BigDecimal.valueOf(produccion.getCantidad());
+
+        BigDecimal planificada = lotes.multiply(formula.getCantidadProduccion());
+        BigDecimal real = obtenida == null ? planificada : obtenida;
+        if (real.signum() < 0) {
+            throw new SolicitudInvalidaException("La cantidad obtenida no puede ser negativa");
+        }
 
         InventarioProducto inventarioProducto =
                 inventarioSucursalService.productoEn(produccion.getProducto());
@@ -246,6 +261,7 @@ public class ProduccionService {
             salida.setTipo(TipoMoviento.SALIDA.name());
             salida.setCantidad(requerido.cantidadRequerida());
             salida.setMotivo("Produccion #" + produccion.getId() + " de " + produccion.getProducto().getNombre());
+            salida.setClase(MovimientoInventarioService.PRODUCCION);
             movimientoInventarioService.crear(salida);
 
             produccion.getDetalles().add(ProduccionDetalle.builder()
@@ -255,25 +271,26 @@ public class ProduccionService {
                     .build());
         }
 
-        BigDecimal planificada = lotes.multiply(formula.getCantidadProduccion());
-        BigDecimal real = obtenida == null ? planificada : obtenida;
-        if (real.signum() < 0) {
-            throw new SolicitudInvalidaException("La cantidad obtenida no puede ser negativa");
-        }
         BigDecimal merma = planificada.subtract(real);
         produccion.setCantidadObtenida(real);
         produccion.setMermaProceso(merma);
 
-        if (real.signum() > 0) {
-            // El costo de lo que se perdio lo absorbe lo que si salio.
+        if (merma.signum() > 0) {
+            // HU-21 (DD-06): entra lo planificado y sale la diferencia como merma de proceso, asi queda en el
+            // kardex del producto. Su costo lo absorbe lo que si salio; si no salio nada, se pierde con la merma.
+            entradaProducto(produccion, inventarioProducto, planificada, costoUnitario);
+            MovimientoProductoRequest perdida = new MovimientoProductoRequest();
+            perdida.setInventarioId(inventarioProducto.getId());
+            perdida.setTipo(TipoMoviento.SALIDA.name());
+            perdida.setClase(MovimientoInventarioService.MERMA_PROCESO);
+            perdida.setCantidad(merma);
+            perdida.setMotivo("Produccion #" + produccion.getId() + ": merma de proceso");
+            perdida.setCostoInicial(real.signum() > 0 ? BigDecimal.ZERO : costoUnitario);
+            movimientoInventarioService.crear(perdida);
+        } else if (real.signum() > 0) {
+            // Si salio de mas, el mismo costo se reparte entre mas unidades.
             BigDecimal costoReal = costoUnitario.multiply(planificada).divide(real, 4, RoundingMode.HALF_UP);
-            MovimientoProductoRequest entrada = new MovimientoProductoRequest();
-            entrada.setInventarioId(inventarioProducto.getId());
-            entrada.setTipo(TipoMoviento.ENTRADA.name());
-            entrada.setCantidad(real);
-            entrada.setMotivo("Produccion #" + produccion.getId());
-            entrada.setCostoInicial(costoReal);
-            movimientoInventarioService.crear(entrada);
+            entradaProducto(produccion, inventarioProducto, real, costoReal);
         }
         if (merma.signum() != 0) {
             logService.registrarCambio(TipoEvento.AJUSTE_INVENTARIO.name(),
@@ -281,6 +298,47 @@ public class ProduccionService {
                             + produccion.getProducto().getNombre(),
                     Map.of("planificada", planificada), Map.of("obtenida", real, "merma", merma));
         }
+    }
+
+    private void entradaProducto(Produccion produccion, InventarioProducto inventario, BigDecimal cantidad,
+                                 BigDecimal costo) throws JsonProcessingException {
+
+        MovimientoProductoRequest entrada = new MovimientoProductoRequest();
+        entrada.setInventarioId(inventario.getId());
+        entrada.setTipo(TipoMoviento.ENTRADA.name());
+        entrada.setClase(MovimientoInventarioService.PRODUCCION);
+        entrada.setCantidad(cantidad);
+        entrada.setMotivo("Produccion #" + produccion.getId());
+        entrada.setCostoInicial(costo);
+        movimientoInventarioService.crear(entrada);
+    }
+
+    /** La respuesta con lo planificado segun la version con que se confirmo la orden (DEF-23). */
+    private ProduccionResponse respuesta(Produccion produccion) {
+
+        return respuesta(produccion, new HashMap<>());
+    }
+
+    private List<ProduccionResponse> respuestas(List<Produccion> producciones) {
+
+        Map<String, BigDecimal> rendimientos = new HashMap<>();
+        return producciones.stream().map(p -> respuesta(p, rendimientos)).toList();
+    }
+
+    private ProduccionResponse respuesta(Produccion produccion, Map<String, BigDecimal> rendimientos) {
+
+        ProduccionResponse respuesta = produccionMapper.toResponse(produccion);
+        if (produccion.getCantidadObtenida() != null && produccion.getMermaProceso() != null) {
+            // Terminada: lo que se planifico al cerrarla.
+            respuesta.setCantidadPlanificada(produccion.getCantidadObtenida().add(produccion.getMermaProceso()));
+        } else if (produccion.getFormulaVersion() != null && produccion.getCantidad() != null) {
+            BigDecimal porLote = rendimientos.computeIfAbsent(
+                    produccion.getFormula().getId() + "/" + produccion.getFormulaVersion(),
+                    clave -> versionService.rendimientoEnVersion(produccion.getFormula(), produccion.getFormulaVersion()));
+            respuesta.setCantidadPlanificada(porLote == null ? null
+                    : porLote.multiply(BigDecimal.valueOf(produccion.getCantidad())));
+        }
+        return respuesta;
     }
 
     private void verificarFactibilidad(

@@ -17,6 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
 import ues.edu.sv.panaderia.config.Especialidad;
 import ues.edu.sv.panaderia.excepcion.ConflictoException;
 import ues.edu.sv.panaderia.excepcion.SolicitudInvalidaException;
+import ues.edu.sv.panaderia.modelo.dto.request.AnulacionVentaRequest;
 import ues.edu.sv.panaderia.modelo.dto.request.AperturaTurnoRequest;
 import ues.edu.sv.panaderia.modelo.dto.request.CambioCajeroRequest;
 import ues.edu.sv.panaderia.modelo.dto.request.CierreTurnoRequest;
@@ -42,6 +43,7 @@ import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -53,6 +55,7 @@ class FlujoVentasIntegracionTest {
     @Autowired private VentaService ventaService;
     @Autowired private TurnoCajaService turnoService;
     @Autowired private HistorialVentasService historialService;
+    @Autowired private AnulacionVentaService anulacionService;
     @Autowired private InventarioSucursalService inventarioSucursalService;
     @Autowired private ProductoRepository productoRepository;
     @Autowired private CategoriaRepository categoriaRepository;
@@ -256,6 +259,111 @@ class FlujoVentasIntegracionTest {
 
         assertThrows(DataAccessException.class,
                 () -> jdbc.update("UPDATE venta_detalle SET descuento = 0.10 WHERE id = ?", linea));
+    }
+
+    @Test
+    @DisplayName("HU-31: los montos de la venta no cambian, pero la anulación sí se registra")
+    void montosDeLaVentaInmutables() throws Exception {
+        turnoService.abrir(new AperturaTurnoRequest(null, new BigDecimal("10.00")), cajero.getId());
+        RegistroVentaRequest efectivo = canasta(4);
+        efectivo.setMetodoPago("EFECTIVO");
+        efectivo.setEfectivoRecibido(new BigDecimal("5.00"));
+        VentaResponse venta = ventaService.registrarMostrador(efectivo, cajero.getId());
+        entityManager.flush();
+        // Los montos quedaron guardados desde el INSERT (no hay un UPDATE posterior que los complete).
+        assertEquals(0, new BigDecimal("2.00").compareTo(jdbc.queryForObject(
+                "SELECT total FROM ventas WHERE id = ?", BigDecimal.class, venta.getId())));
+
+        // La anulacion cambia estado, motivo, fecha y responsables: el trigger la deja pasar.
+        Usuario admin = usuario("Admin IT", "admin-flujo@sigpan.test", "ADMINISTRADOR");
+        sesion(admin, "ADMINISTRADOR");
+        anulacionService.anular(venta.getId(), new AnulacionVentaRequest("error de cobro", null, null),
+                admin.getId(), true);
+        entityManager.flush();
+        Map<String, Object> anulada = jdbc.queryForMap(
+                "SELECT estado, motivo_anulacion, anulada_por, total FROM ventas WHERE id = ?", venta.getId());
+        assertEquals("ANULADA", anulada.get("estado"));
+        assertEquals("error de cobro", anulada.get("motivo_anulacion"));
+        assertEquals(admin.getId(), anulada.get("anulada_por"));
+        assertEquals(0, new BigDecimal("2.00").compareTo((BigDecimal) anulada.get("total")));
+
+        // Cambiar los montos falla aunque la venta ya este anulada (va al final: aborta la transaccion).
+        DataAccessException error = assertThrows(DataAccessException.class,
+                () -> jdbc.update("UPDATE ventas SET total = 0, iva = 0 WHERE id = ?", venta.getId()));
+        assertTrue(error.getMostSpecificCause().getMessage().contains("son inmutables"));
+    }
+
+    @Test
+    @DisplayName("HU-31: el pedido cambia de estado, pero su cobro y su descuento no")
+    void cobroDelPedidoInmutable() throws Exception {
+        VentaResponse pedido = ventaService.registrarPedido(canasta(2), cliente.getId());
+        entityManager.flush();
+
+        // Los cambios de estado del pedido siguen permitidos.
+        assertEquals(1, jdbc.update("UPDATE ventas SET estado = 'CONFIRMADO' WHERE id = ?", pedido.getId()));
+        DataAccessException error = assertThrows(DataAccessException.class,
+                () -> jdbc.update("UPDATE ventas SET metodo_pago = 'TARJETA', descuento = 0.50 WHERE id = ?",
+                        pedido.getId()));
+        assertTrue(error.getMostSpecificCause().getMessage().contains("son inmutables"));
+    }
+
+    @Test
+    @DisplayName("HU-31: la cabecera de la venta no se borra")
+    void ventaNoSeBorra() throws Exception {
+        VentaResponse pedido = ventaService.registrarPedido(canasta(1), cliente.getId());
+        entityManager.flush();
+
+        // Lo detiene el trigger (antes que la llave foranea de sus lineas).
+        DataAccessException error = assertThrows(DataAccessException.class,
+                () -> jdbc.update("DELETE FROM ventas WHERE id = ?", pedido.getId()));
+        assertTrue(error.getMostSpecificCause().getMessage().contains("es inmutable"));
+    }
+
+    @Test
+    @DisplayName("HU-36: el credito fiscal guarda los campos DTE de V43 y la linea no deja cambiar su unidad")
+    void creditoFiscalConCamposDte() throws Exception {
+        turnoService.abrir(new AperturaTurnoRequest(null, new BigDecimal("10.00")), cajero.getId());
+        RegistroVentaRequest ccf = canasta(3);
+        ccf.setTipoDte("03");
+        ccf.setReceptorNombre("Distribuidora IT, S.A. de C.V.");
+        ccf.setReceptorNumDocumento("06141234567890");
+        ccf.setReceptorNrc("1234567");
+        ccf.setReceptorCodActividad("46302");
+        ccf.setReceptorDescActividad("Venta al por mayor de alimentos");
+        ccf.setReceptorDepartamento("06");
+        ccf.setReceptorMunicipio("14");
+        ccf.setReceptorDireccion("Calle Arce 123, San Salvador");
+        ccf.setReceptorTelefono("2222-3333");
+        ccf.setMetodoPago("EFECTIVO");
+        ccf.setEfectivoRecibido(new BigDecimal("5.00"));
+
+        VentaResponse venta = ventaService.registrarMostrador(ccf, cajero.getId());
+        entityManager.flush();
+
+        Map<String, Object> fila = jdbc.queryForMap("""
+                SELECT version_dte, ambiente, tipo_modelo, tipo_operacion, receptor_cod_actividad,
+                       receptor_departamento, receptor_municipio, receptor_direccion, receptor_telefono,
+                       total_letras, sello_recepcion
+                FROM ventas WHERE id = ?""", venta.getId());
+        assertEquals(3, ((Number) fila.get("version_dte")).intValue());
+        assertEquals("00", fila.get("ambiente"));
+        assertEquals(1, ((Number) fila.get("tipo_modelo")).intValue());
+        assertEquals(1, ((Number) fila.get("tipo_operacion")).intValue());
+        assertEquals("46302", fila.get("receptor_cod_actividad"));
+        assertEquals("06", fila.get("receptor_departamento"));
+        assertEquals("14", fila.get("receptor_municipio"));
+        assertEquals("Calle Arce 123, San Salvador", fila.get("receptor_direccion"));
+        assertEquals("2222-3333", fila.get("receptor_telefono"));
+        assertEquals(TotalEnLetras.de(venta.getTotal()), fila.get("total_letras"));
+        assertNull(fila.get("sello_recepcion"));
+
+        Integer linea = venta.getDetalles().get(0).getId();
+        Map<String, Object> detalle = jdbc.queryForMap(
+                "SELECT tipo_item, uni_medida FROM venta_detalle WHERE id = ?", linea);
+        assertEquals(1, ((Number) detalle.get("tipo_item")).intValue());
+        assertEquals(59, ((Number) detalle.get("uni_medida")).intValue());
+        assertThrows(DataAccessException.class,
+                () -> jdbc.update("UPDATE venta_detalle SET uni_medida = 99 WHERE id = ?", linea));
     }
 
     private RegistroVentaRequest canasta(int cantidad) {

@@ -82,16 +82,30 @@ public class MotorPromocionesService {
     @Transactional(readOnly = true)
     public CotizacionResponse cotizar(List<LineaVentaRequest> lineas) {
 
+        return cotizar(lineas, reglasVigentes());
+    }
+
+    /**
+     * Igual, con las reglas ya cargadas: quien ademas arma las sugerencias de la canasta las consulta una
+     * sola vez (HU-32: la cotizacion de 20 lineas responde en menos de 500 ms).
+     */
+    @Transactional(readOnly = true)
+    public CotizacionResponse cotizar(List<LineaVentaRequest> lineas, Reglas reglas) {
+
         Map<Integer, Integer> cantidades = new LinkedHashMap<>();
         for (LineaVentaRequest linea : lineas) {
             cantidades.merge(linea.getProductoId(), linea.getCantidad(), Integer::sum);
         }
 
+        // Toda la canasta en una sola consulta, no una por producto.
+        Map<Integer, Producto> productos = productoRepository.findAllById(cantidades.keySet()).stream()
+                .collect(Collectors.toMap(Producto::getId, p -> p, (a, b) -> a));
+
         Map<Integer, BigDecimal> precios = new LinkedHashMap<>();
         Map<Integer, Integer> categorias = new LinkedHashMap<>();
         Set<Integer> exentos = new HashSet<>();
         for (Integer productoId : cantidades.keySet()) {
-            Producto producto = productoRepository.findById(productoId)
+            Producto producto = Optional.ofNullable(productos.get(productoId))
                     .orElseThrow(() -> new RecursoNoEncontradoException("El producto " + productoId + " no existe."));
             if (!Boolean.TRUE.equals(producto.getActivo())) {
                 throw new SolicitudInvalidaException(
@@ -106,7 +120,7 @@ public class MotorPromocionesService {
             }
         }
 
-        CotizacionResponse cotizacion = calcular(cantidades, precios, categorias, reglasVigentes(), LocalDate.now(reloj));
+        CotizacionResponse cotizacion = calcular(cantidades, precios, categorias, reglas, LocalDate.now(reloj));
         // El motor no sabe de impuestos; solo marca las lineas exentas para que el IVA se calcule aparte.
         cotizacion.getLineas().forEach(l -> l.setExento(exentos.contains(l.getProductoId())));
         return cotizacion;
@@ -168,10 +182,14 @@ public class MotorPromocionesService {
                 .toList();
 
         LocalTime ahora = LocalTime.now(reloj);
-        List<ReglaLiquidacion> liquidaciones = liquidacionRepository.findByActivoTrue().stream()
+        List<Liquidacion> activasLiquidacion = liquidacionRepository.findByActivoTrue();
+        // Las existencias de todas las liquidaciones en una consulta; sin liquidaciones ni se consultan.
+        Map<Integer, BigDecimal> existencias = activasLiquidacion.isEmpty() ? Map.of()
+                : inventarioSucursalService.existenciasProductos();
+        List<ReglaLiquidacion> liquidaciones = activasLiquidacion.stream()
                 .map(l -> {
                     int sobrante = unidadesSobrantes(l, ahora,
-                            inventarioSucursalService.existenciaProducto(l.getProducto().getId()));
+                            existencias.getOrDefault(l.getProducto().getId(), BigDecimal.ZERO));
                     return sobrante <= 0 ? null : new ReglaLiquidacion(l.getId(), l.getProducto().getId(),
                             l.getPorcentaje(), l.getPrioridad() == null ? 0 : l.getPrioridad(), sobrante);
                 })

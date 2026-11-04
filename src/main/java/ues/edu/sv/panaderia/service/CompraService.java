@@ -43,8 +43,10 @@ import java.math.RoundingMode;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 /**
  * HU-57: compras a proveedores. Cada línea genera una ENTRADA de inventario reutilizando
@@ -123,9 +125,18 @@ public class CompraService {
         }
 
         CompraResponse respuesta = mapper.toResponse(compra, true);
+        // DEF-22: la bitacora guarda un resumen; el detalle de las lineas queda en la compra y en sus movimientos.
+        Map<String, Object> resumen = new LinkedHashMap<>();
+        resumen.put("id", compra.getId());
+        resumen.put("documento", documento);
+        resumen.put("proveedorId", proveedor.getId());
+        resumen.put("proveedor", proveedor.getNombre());
+        resumen.put("fecha", compra.getFecha().toString());
+        resumen.put("total", compra.getTotal());
+        resumen.put("lineas", compra.getLineas().size());
         logService.guardar(TipoEvento.REGISTRO_INFORMACION.name(),
                 "Se registró la compra " + documento + " a " + proveedor.getNombre(),
-                objectMapper.writeValueAsString(respuesta));
+                objectMapper.writeValueAsString(resumen));
         return respuesta;
     }
 

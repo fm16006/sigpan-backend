@@ -71,6 +71,21 @@ class EmpresaRequestValidacionTest {
     }
 
     @Test
+    @DisplayName("HU-36: los codigos DTE del emisor son opcionales, vacios se aceptan y mal formados se rechazan")
+    void codigosDteDelEmisor() {
+        EmpresaRequest r = valido();
+        r.setCodActividad("10711");
+        r.setDepartamento("06");
+        r.setMunicipio("");
+        r.setTipoEstablecimiento("02");
+        assertTrue(validador.validate(r).isEmpty());
+
+        r.setCodActividad("panaderia");
+        r.setDepartamento("6");
+        assertEquals(Set.of("codActividad", "departamento"), camposInvalidos(r));
+    }
+
+    @Test
     @DisplayName("NIT mal formado se rechaza con mensaje claro")
     void nitInvalido_rechaza() {
         EmpresaRequest r = valido();

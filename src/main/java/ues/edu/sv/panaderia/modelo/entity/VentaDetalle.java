@@ -56,4 +56,14 @@ public class VentaDetalle {
     /** Regla del motor que originó el descuento, formato TIPO:ID (PROMOCION:5, COMBO:2, ESCALA:9). */
     @Column(name = "regla_aplicada", updatable = false, length = 60)
     private String reglaAplicada;
+
+    /** HU-36: tipo de item del DTE (CAT-011, 1 bien). Se fija al insertar: el trigger no deja cambiarlo. */
+    @Column(name = "tipo_item", updatable = false)
+    @org.hibernate.annotations.JdbcTypeCode(org.hibernate.type.SqlTypes.SMALLINT)
+    private Integer tipoItem;
+
+    /** HU-36: unidad de medida del DTE (CAT-014, 59 unidad), segun la unidad de venta del producto. */
+    @Column(name = "uni_medida", updatable = false)
+    @org.hibernate.annotations.JdbcTypeCode(org.hibernate.type.SqlTypes.SMALLINT)
+    private Integer uniMedida;
 }

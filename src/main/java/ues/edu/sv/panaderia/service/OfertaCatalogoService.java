@@ -13,12 +13,14 @@ import ues.edu.sv.panaderia.repository.ComboDetalleRepository;
 import ues.edu.sv.panaderia.repository.EscalaPrecioRepository;
 import ues.edu.sv.panaderia.repository.ProductoRepository;
 
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 /** HU-30: que oferta tiene cada producto del catalogo, con la misma regla que cobra el motor. */
@@ -30,6 +32,7 @@ public class OfertaCatalogoService {
     private final ComboDetalleRepository comboDetalleRepository;
     private final EscalaPrecioRepository escalaPrecioRepository;
     private final MotorPromocionesService motor;
+    private final InventarioSucursalService inventarioSucursalService;
     private final Clock reloj;
 
     @Transactional(readOnly = true)
@@ -38,7 +41,10 @@ public class OfertaCatalogoService {
         MotorPromocionesService.Reglas reglas = motor.reglasVigentes();
         LocalDate hoy = LocalDate.now(reloj);
 
-        Map<Integer, List<ComboDetalle>> combos = comboDetalleRepository.findByComboActivoTrue().stream()
+        List<ComboDetalle> detalles = comboDetalleRepository.findByComboActivoTrue();
+        Set<Integer> combosAgotados = combosAgotados(detalles);
+        Map<Integer, List<ComboDetalle>> combos = detalles.stream()
+                .filter(d -> !combosAgotados.contains(d.getCombo().getId()))
                 .collect(Collectors.groupingBy(d -> d.getProducto().getId()));
         Map<Integer, List<EscalaPrecio>> escalas = escalaPrecioRepository.findByActivoTrue().stream()
                 .collect(Collectors.groupingBy(e -> e.getProducto().getId()));
@@ -95,5 +101,22 @@ public class OfertaCatalogoService {
             }
         }
         return resultado;
+    }
+
+    /**
+     * Combos que no alcanzan ni una vez con la existencia, con la misma cuenta que el punto de venta
+     * ({@link ComboService#alcanzan}): no se anuncia en sus productos un combo que no se puede vender.
+     */
+    private Set<Integer> combosAgotados(List<ComboDetalle> detalles) {
+
+        if (detalles.isEmpty()) {
+            return Set.of();
+        }
+        Map<Integer, BigDecimal> existencias = inventarioSucursalService.existenciasProductos();
+        return detalles.stream()
+                .filter(d -> d.getCantidad() != null && d.getCantidad() > 0
+                        && ComboService.alcanzan(existencias.get(d.getProducto().getId()), d.getCantidad()) <= 0)
+                .map(d -> d.getCombo().getId())
+                .collect(Collectors.toSet());
     }
 }

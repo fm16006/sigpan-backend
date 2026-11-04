@@ -329,7 +329,7 @@ public class VentaService {
 
         logService.guardar(TipoEvento.PEDIDO_ACTUALIZADO.name(),
                 "se ha actualizado el estado del pedido " + venta.getId() + " a " + estado,
-                objectMapper.writeValueAsString(ventaMapper.toResponse(venta)));
+                objectMapper.writeValueAsString(ventaMapper.paraBitacora(venta)));
         notificador.cambioDeEstado(venta);
         return conHistorial(venta);
     }
@@ -521,7 +521,14 @@ public class VentaService {
                 .estado(estado)
                 .aplicaIva(cotizacion.getAplicaIva())
                 .ivaIncluido(cotizacion.getIvaIncluido())
-                .tasaIvaAplicada(cotizacion.getTasaIva());
+                .tasaIvaAplicada(cotizacion.getTasaIva())
+                // HU-31: los montos se guardan al insertar; despues la base no deja cambiarlos (V42).
+                .subtotal(cotizacion.getSubtotal())
+                .descuento(cotizacion.getDescuento())
+                .total(cotizacion.getTotal())
+                .ventasGravadas(cotizacion.getVentasGravadas())
+                .ventasExentas(cotizacion.getVentasExentas())
+                .iva(cotizacion.getIva());
 
         if (TIPO_MOSTRADOR.equals(tipo)) {
             CalculadoraPago.Pago pago = CalculadoraPago.cobrar(request.getMetodoPago(), cotizacion.getTotal(),
@@ -540,6 +547,7 @@ public class VentaService {
         }
 
         DocumentoDte.completar(nueva, request, sucursal, caja, ventaRepository::siguienteCorrelativo);
+        nueva.totalLetras(TotalEnLetras.de(cotizacion.getTotal()));
 
         Venta venta = ventaRepository.save(nueva.build());
 
@@ -571,17 +579,13 @@ public class VentaService {
                     .costoUnitario(costos.get(producto.getId()))
                     .subtotal(cotizada.getSubtotal())
                     .exento(Boolean.TRUE.equals(cotizada.getExento()))
+                    // HU-36: campos DTE de la linea; van en el INSERT porque el trigger de V33/V43 no deja cambiarlos.
+                    .tipoItem(DocumentoDte.TIPO_ITEM_BIEN)
+                    .uniMedida(DocumentoDte.unidadDeMedida(producto.getUnidadVenta()))
                     .build());
         }
 
         ventaDetalleRepository.saveAll(detalles);
-
-        venta.setSubtotal(cotizacion.getSubtotal());
-        venta.setDescuento(cotizacion.getDescuento());
-        venta.setTotal(cotizacion.getTotal());
-        venta.setVentasGravadas(cotizacion.getVentasGravadas());
-        venta.setVentasExentas(cotizacion.getVentasExentas());
-        venta.setIva(cotizacion.getIva());
 
         if (esPedido(tipo)) {
             registrarHistorial(venta, estado, responsableId);
@@ -591,7 +595,7 @@ public class VentaService {
         logService.guardar(
                 esPedido(tipo) ? TipoEvento.PETICION_PEDIDO.name() : TipoEvento.REGISTRO_INFORMACION.name(),
                 "se ha registrado la venta " + venta.getId(),
-                objectMapper.writeValueAsString(ventaMapper.toResponse(venta)));
+                objectMapper.writeValueAsString(ventaMapper.paraBitacora(venta)));
 
         return ventaMapper.toResponse(venta, detalles.stream()
                 .map(ventaDetalleMapper::toResponse)

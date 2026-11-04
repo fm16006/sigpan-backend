@@ -5,13 +5,20 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
+import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 import ues.edu.sv.panaderia.config.Especialidad;
+import ues.edu.sv.panaderia.config.SeguridadConfig;
 import ues.edu.sv.panaderia.config.TipoDocumentoCompra;
 import ues.edu.sv.panaderia.config.TipoProducto;
 import ues.edu.sv.panaderia.excepcion.ConflictoException;
@@ -35,17 +42,30 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.Clock;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /** Compra contra PostgreSQL real: movimientos, costo promedio, unicidad por proveedor y consultas. */
 @SpringBootTest
+@AutoConfigureMockMvc
 @Transactional
 class CompraIntegracionTest {
+
+    @Autowired
+    private MockMvc mvc;
+    @Autowired
+    private ObjectMapper json;
+    @Autowired
+    private JdbcTemplate jdbc;
 
     /** Reloj del negocio (El Salvador): el mismo con el que el servicio decide si una fecha es futura. */
     @Autowired
@@ -66,6 +86,7 @@ class CompraIntegracionTest {
     @Autowired
     private RolRepository rolRepository;
 
+    private Usuario administrador;
     private ProveedorResponse proveedor;
     private ProductoResponse gaseosa;
     private MateriaPrimaResponse harina;
@@ -75,6 +96,7 @@ class CompraIntegracionTest {
         Usuario usuario = usuarioRepository.save(Usuario.builder().nombre("Admin prueba")
                 .email("compras-it@sigpan.test").password("x")
                 .rol(rolRepository.findByNombre("ADMINISTRADOR").orElseThrow()).build());
+        administrador = usuario;
         Jwt jwt = new Jwt("t", Instant.now(), Instant.now().plusSeconds(600),
                 Map.of("alg", "HS256"), Map.of("sub", String.valueOf(usuario.getId())));
         SecurityContextHolder.getContext().setAuthentication(new JwtAuthenticationToken(jwt,
@@ -149,6 +171,46 @@ class CompraIntegracionTest {
                 compra("B-1", LocalDate.now(reloj), linea(null, gaseosa.getId(), "5", "0.50"))));
 
         assertEquals(5, productoService.buscarPorId(gaseosa.getId()).getDisponible());
+    }
+
+    @Test
+    @DisplayName("DEF-22: una compra de seis líneas responde 201 y queda en la bitácora con su resumen")
+    void compraDeVariasLineas() throws Exception {
+        List<CompraLineaRequest> lineas = new ArrayList<>();
+        lineas.add(linea(null, gaseosa.getId(), "24", "0.40"));
+        lineas.add(linea(harina.getId(), null, "10", "1.20"));
+        for (String nombre : List.of("Azúcar IT", "Levadura IT", "Mantequilla IT", "Sal IT")) {
+            MateriaPrimaResponse insumo = materiaPrimaService.crear(MateriaPrimaRequest.builder().nombre(nombre)
+                    .descripcion("d").unidadMedida("kg").precio(BigDecimal.ONE).build());
+            lineas.add(linea(insumo.getId(), null, "3", "2.50"));
+        }
+        CompraRequest request = CompraRequest.builder().proveedorId(proveedor.getId())
+                .tipoDocumento(TipoDocumentoCompra.CCF).numeroDocumento("D-6").fecha(LocalDate.now(reloj))
+                .lineas(lineas).build();
+
+        String cuerpo = mvc.perform(post("/compras").contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(request))
+                        .with(jwt().jwt(t -> t.subject(String.valueOf(administrador.getId()))
+                                        .claim(SeguridadConfig.CLAIM_ROL, "ADMINISTRADOR"))
+                                .authorities(new SimpleGrantedAuthority("ROLE_ADMINISTRADOR"))))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.lineas.length()").value(6))
+                .andReturn().getResponse().getContentAsString();
+        Integer compraId = json.readTree(cuerpo).get("id").asInt();
+
+        String valor = jdbc.queryForObject("SELECT valor FROM logs WHERE mensaje = ?", String.class,
+                "Se registró la compra CCF D-6 a Proveedor IT");
+        JsonNode resumen = json.readTree(valor);
+        assertEquals(compraId, resumen.get("id").asInt());
+        assertEquals("CCF D-6", resumen.get("documento").asText());
+        assertEquals("Proveedor IT", resumen.get("proveedor").asText());
+        assertEquals(6, resumen.get("lineas").asInt());
+        assertEquals(0, new BigDecimal("51.60").compareTo(resumen.get("total").decimalValue()));
+
+        // La columna ya no tiene tope: un valor largo de otro flujo tambien cabe (V42).
+        assertEquals("text", jdbc.queryForObject("""
+                SELECT data_type FROM information_schema.columns
+                WHERE table_name = 'logs' AND column_name = 'valor'""", String.class));
     }
 
     @Test
