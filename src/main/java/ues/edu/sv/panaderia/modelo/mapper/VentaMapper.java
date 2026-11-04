@@ -5,6 +5,7 @@ import ues.edu.sv.panaderia.config.EstadosPedido;
 import ues.edu.sv.panaderia.modelo.dto.response.VentaDetalleResponse;
 import ues.edu.sv.panaderia.modelo.dto.response.VentaResponse;
 import ues.edu.sv.panaderia.modelo.entity.Venta;
+import ues.edu.sv.panaderia.service.TotalEnLetras;
 
 import java.util.List;
 
@@ -61,7 +62,37 @@ public class VentaMapper {
                 .receptorNumDocumento(venta.getReceptorNumDocumento())
                 .receptorNrc(venta.getReceptorNrc())
                 .receptorCorreo(venta.getReceptorCorreo())
+                .receptorCodActividad(venta.getReceptorCodActividad())
+                .receptorDescActividad(venta.getReceptorDescActividad())
+                .receptorNombreComercial(venta.getReceptorNombreComercial())
+                .receptorDepartamento(venta.getReceptorDepartamento())
+                .receptorMunicipio(venta.getReceptorMunicipio())
+                .receptorDireccion(venta.getReceptorDireccion())
+                .receptorTelefono(venta.getReceptorTelefono())
+                // Las ventas anteriores a V43 no lo guardaron: se calcula con su total.
+                .totalLetras(venta.getTotalLetras() != null ? venta.getTotalLetras()
+                        : TotalEnLetras.de(venta.getTotal()))
+                .selloRecepcion(venta.getSelloRecepcion())
                 .build();
+    }
+
+    /**
+     * La venta tal como se guarda en la bitacora: sin los datos DTE de V43 (direccion, actividad y telefono
+     * del receptor, total en letras), que no hacen falta para auditar y no caben en logs.valor (1000).
+     */
+    public VentaResponse paraBitacora(Venta venta) {
+
+        VentaResponse response = toResponse(venta);
+        response.setReceptorCodActividad(null);
+        response.setReceptorDescActividad(null);
+        response.setReceptorNombreComercial(null);
+        response.setReceptorDepartamento(null);
+        response.setReceptorMunicipio(null);
+        response.setReceptorDireccion(null);
+        response.setReceptorTelefono(null);
+        response.setTotalLetras(null);
+        response.setSelloRecepcion(null);
+        return response;
     }
 
     public VentaResponse toResponse(

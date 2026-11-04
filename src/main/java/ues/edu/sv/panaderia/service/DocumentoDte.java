@@ -6,6 +6,8 @@ import ues.edu.sv.panaderia.modelo.entity.Caja;
 import ues.edu.sv.panaderia.modelo.entity.Sucursal;
 import ues.edu.sv.panaderia.modelo.entity.Venta;
 
+import java.util.Locale;
+import java.util.Map;
 import java.util.UUID;
 import java.util.function.Function;
 
@@ -14,6 +16,25 @@ final class DocumentoDte {
 
     static final String CONSUMIDOR_FINAL = "01";
     static final String CREDITO_FISCAL = "03";
+
+    /** CAT-011: todo lo que vende la panaderia son bienes. */
+    static final int TIPO_ITEM_BIEN = 1;
+
+    /** CAT-014: 59 unidad, 99 otra. */
+    static final int UNIDAD = 59;
+    static final int OTRA_UNIDAD = 99;
+
+    /** Unidad de venta del producto (texto libre) a su codigo de CAT-014; lo que no se reconoce es "otra". */
+    private static final Map<String, Integer> UNIDADES_DE_MEDIDA = Map.ofEntries(
+            Map.entry("unidad", UNIDAD), Map.entry("unidades", UNIDAD),
+            Map.entry("pieza", UNIDAD), Map.entry("piezas", UNIDAD),
+            Map.entry("docena", 58), Map.entry("docenas", 58), Map.entry("ciento", 57),
+            Map.entry("libra", 36), Map.entry("libras", 36), Map.entry("lb", 36),
+            Map.entry("kilogramo", 34), Map.entry("kilogramos", 34), Map.entry("kg", 34),
+            Map.entry("gramo", 39), Map.entry("gramos", 39), Map.entry("g", 39),
+            Map.entry("onza", 38), Map.entry("onzas", 38), Map.entry("oz", 38),
+            Map.entry("litro", 23), Map.entry("litros", 23),
+            Map.entry("botella", 24), Map.entry("botellas", 24));
 
     private DocumentoDte() {
     }
@@ -44,7 +65,27 @@ final class DocumentoDte {
                         : CREDITO_FISCAL.equals(tipo) ? "36" : valorODefecto(request.getReceptorTipoDocumento(), "13"))
                 .receptorNumDocumento(documento)
                 .receptorNrc(nrc)
-                .receptorCorreo(limpio(request.getReceptorCorreo()));
+                .receptorCorreo(limpio(request.getReceptorCorreo()))
+                .receptorCodActividad(limpio(request.getReceptorCodActividad()))
+                .receptorDescActividad(limpio(request.getReceptorDescActividad()))
+                .receptorNombreComercial(limpio(request.getReceptorNombreComercial()))
+                .receptorDepartamento(limpio(request.getReceptorDepartamento()))
+                .receptorMunicipio(limpio(request.getReceptorMunicipio()))
+                .receptorDireccion(limpio(request.getReceptorDireccion()))
+                .receptorTelefono(limpio(request.getReceptorTelefono()))
+                // No se transmite a Hacienda: ambiente de pruebas, transmision previa, operacion normal y sin sello.
+                .versionDte(CREDITO_FISCAL.equals(tipo) ? 3 : 1)
+                .ambiente("00")
+                .tipoModelo(1)
+                .tipoOperacion(1)
+                .selloRecepcion(null);
+    }
+
+    /** Codigo CAT-014 de la unidad de venta del producto; sin unidad se vende por unidad. */
+    static int unidadDeMedida(String unidadVenta) {
+
+        String unidad = limpio(unidadVenta);
+        return unidad == null ? UNIDAD : UNIDADES_DE_MEDIDA.getOrDefault(unidad.toLowerCase(Locale.ROOT), OTRA_UNIDAD);
     }
 
     /** DTE-01-M001P001-000000000000001 */

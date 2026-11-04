@@ -35,4 +35,9 @@ public class VentaDetalleResponse {
 
     /** Precio unitario sin IVA (4 decimales), segun la configuracion guardada en la venta. */
     private BigDecimal precioUnitarioSinIva;
+
+    /** HU-36: tipo de item (CAT-011) y unidad de medida (CAT-014) del DTE. */
+    private Integer tipoItem;
+
+    private Integer uniMedida;
 }

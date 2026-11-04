@@ -67,6 +67,21 @@ public class Empresa {
     @Builder.Default
     private BigDecimal tasaIva = new BigDecimal("13.00");
 
+    /** HU-36: datos del emisor en el DTE. Actividad economica (CAT-019); su descripcion es el giro. */
+    @Column(name = "cod_actividad", length = 6)
+    private String codActividad;
+
+    /** Departamento (CAT-012) y municipio (CAT-013); la direccion es el complemento. */
+    @Column(length = 2)
+    private String departamento;
+
+    @Column(length = 2)
+    private String municipio;
+
+    /** CAT-009: 01 sucursal, 02 casa matriz, 04 bodega, 07 predio, 20 otro. */
+    @Column(name = "tipo_establecimiento", length = 2)
+    private String tipoEstablecimiento;
+
     @Column(name = "actualizado_en", nullable = false)
     private LocalDateTime actualizadoEn;
 

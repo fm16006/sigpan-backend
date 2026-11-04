@@ -32,10 +32,12 @@ public class EmpresaService {
      * no pasar el limite de la columna "valor".
      */
     record DatosEmpresa(String razonSocial, String nombreComercial, String nit, String nrc,
-                        String giro, String direccion, String telefono, String correo) {
+                        String giro, String direccion, String telefono, String correo,
+                        String codActividad, String departamento, String municipio, String tipoEstablecimiento) {
         static DatosEmpresa de(Empresa e) {
             return new DatosEmpresa(e.getRazonSocial(), e.getNombreComercial(), e.getNit(), e.getNrc(),
-                    e.getGiro(), e.getDireccion(), e.getTelefono(), e.getCorreo());
+                    e.getGiro(), e.getDireccion(), e.getTelefono(), e.getCorreo(),
+                    e.getCodActividad(), e.getDepartamento(), e.getMunicipio(), e.getTipoEstablecimiento());
         }
     }
 

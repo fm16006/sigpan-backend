@@ -69,4 +69,20 @@ public class EmpresaRequest {
     @DecimalMax(value = "100.00", message = "La tasa de IVA no puede pasar de 100 %")
     @Digits(integer = 3, fraction = 2, message = "La tasa de IVA admite hasta dos decimales")
     private BigDecimal tasaIva;
+
+    /** HU-36: actividad economica del emisor (CAT-019). Opcional: si falta se conserva; vacia se borra. */
+    @Pattern(regexp = "^(\\d{2,6})?$", message = "La actividad económica es un código de 2 a 6 dígitos")
+    private String codActividad;
+
+    /** Departamento (CAT-012). Opcional como el anterior. */
+    @Pattern(regexp = "^(\\d{2})?$", message = "El departamento es un código de 2 dígitos")
+    private String departamento;
+
+    /** Municipio (CAT-013). Opcional como el anterior. */
+    @Pattern(regexp = "^(\\d{2})?$", message = "El municipio es un código de 2 dígitos")
+    private String municipio;
+
+    /** Tipo de establecimiento (CAT-009). Opcional como el anterior. */
+    @Pattern(regexp = "^(\\d{2})?$", message = "El tipo de establecimiento es un código de 2 dígitos")
+    private String tipoEstablecimiento;
 }
