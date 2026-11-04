@@ -50,6 +50,7 @@ public class VentaMapper {
                 .encargo(Boolean.TRUE.equals(venta.getEncargo()))
                 .motivoAnulacion(venta.getMotivoAnulacion())
                 .fechaAnulacion(venta.getFechaAnulacion())
+                .turnoId(venta.getTurno() != null ? venta.getTurno().getId() : null)
                 .siguienteEstado(EstadosPedido.siguiente(venta))
                 .tipoDte(venta.getTipoDte())
                 .numeroControl(venta.getNumeroControl())

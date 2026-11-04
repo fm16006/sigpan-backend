@@ -213,7 +213,20 @@ public class VentaService {
     @Transactional(readOnly = true)
     public List<VentaResponse> pedidosEnLinea() {
 
-        return ventaRepository.findByTiposOrderByFechaDesc(List.of(TIPO_EN_LINEA,TIPO_ENCARGO))
+        return pedidosEnLinea(false);
+    }
+
+    /**
+     * Cola de despacho. Con {@code enCurso} deja fuera los entregados y cancelados (DEF-19): la cola no carga toda la
+     * historia; el historico se consulta en HU-69.
+     */
+    @Transactional(readOnly = true)
+    public List<VentaResponse> pedidosEnLinea(boolean enCurso) {
+
+        List<String> tipos = List.of(TIPO_EN_LINEA, TIPO_ENCARGO);
+        return (enCurso
+                ? ventaRepository.findByTipoInAndEstadoNotInOrderByFechaDesc(tipos, List.of(EstadosPedido.ENTREGADO, CANCELADO))
+                : ventaRepository.findByTiposOrderByFechaDesc(tipos))
                 .stream()
                 .map(this::conHistorial)
                 .toList();
@@ -245,8 +258,18 @@ public class VentaService {
     @Transactional(readOnly = true)
     public VentaResponse consultar(Integer id) {
 
-        return conHistorial(ventaRepository.findById(id)
-                .orElseThrow(() -> new RecursoNoEncontradoException("No hay una venta con el número " + id + ".")));
+        Venta venta = ventaRepository.findById(id)
+                .orElseThrow(() -> new RecursoNoEncontradoException("No hay una venta con el número " + id + "."));
+        VentaResponse response = conHistorial(venta);
+        // HU-69: quien anulo y quien autorizo, por nombre.
+        response.setAnuladaPor(nombreDe(venta.getAnuladaPor()));
+        response.setAutorizadaPor(nombreDe(venta.getAutorizadaPor()));
+        return response;
+    }
+
+    private String nombreDe(Integer usuarioId) {
+
+        return usuarioId == null ? null : usuarioRepository.findById(usuarioId).map(Usuario::getNombre).orElse(null);
     }
 
     /** HU-41: un gesto lleva el pedido a su siguiente estado. */

@@ -1,5 +1,6 @@
 package ues.edu.sv.panaderia.service;
 
+import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -15,6 +16,7 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtAut
 import org.springframework.transaction.annotation.Transactional;
 import ues.edu.sv.panaderia.config.Especialidad;
 import ues.edu.sv.panaderia.excepcion.ConflictoException;
+import ues.edu.sv.panaderia.excepcion.SolicitudInvalidaException;
 import ues.edu.sv.panaderia.modelo.dto.request.AperturaTurnoRequest;
 import ues.edu.sv.panaderia.modelo.dto.request.CambioCajeroRequest;
 import ues.edu.sv.panaderia.modelo.dto.request.CierreTurnoRequest;
@@ -39,7 +41,9 @@ import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** Flujo basico de venta contra PostgreSQL: turno, cobro, pedido, estados y linea inmutable. */
 @SpringBootTest
@@ -48,6 +52,7 @@ class FlujoVentasIntegracionTest {
 
     @Autowired private VentaService ventaService;
     @Autowired private TurnoCajaService turnoService;
+    @Autowired private HistorialVentasService historialService;
     @Autowired private InventarioSucursalService inventarioSucursalService;
     @Autowired private ProductoRepository productoRepository;
     @Autowired private CategoriaRepository categoriaRepository;
@@ -55,6 +60,7 @@ class FlujoVentasIntegracionTest {
     @Autowired private UsuarioRepository usuarioRepository;
     @Autowired private RolRepository rolRepository;
     @Autowired private JdbcTemplate jdbc;
+    @Autowired private EntityManager entityManager;
 
     private Usuario cajero;
     private Usuario cliente;
@@ -164,6 +170,61 @@ class FlujoVentasIntegracionTest {
         assertEquals(turno.getId(), jdbc.queryForObject(
                 "SELECT turno_id FROM ventas WHERE id = ?", Integer.class, segunda.getId()));
         assertEquals(2, turnoService.actual(relevo.getId()).orElseThrow().getCantidadVentas());
+    }
+
+    @Test
+    @DisplayName("HU-69: el historial filtra por canal, cliente y cajero, y cada rol ve solo lo suyo")
+    void historialDeVentas() throws Exception {
+        turnoService.abrir(new AperturaTurnoRequest(null, new BigDecimal("10.00")), cajero.getId());
+        VentaResponse mostrador = ventaService.registrarMostrador(canasta(1), cajero.getId());
+        VentaResponse pedido = ventaService.registrarPedido(canasta(2), cliente.getId());
+        Usuario otroCajero = usuario("Otro IT", "otro-historial@sigpan.test", "CAJERO");
+        LocalDate hoy = mostrador.getFecha().toLocalDate();
+
+        HistorialVentasService.Filtros deHoy = filtros(hoy, null, null, null);
+        var todo = historialService.historial(deHoy, 0, 100, null, "ADMINISTRADOR").content();
+        assertTrue(todo.stream().anyMatch(v -> v.getId().equals(mostrador.getId()) && "Cajero IT".equals(v.getCajero())));
+        assertTrue(todo.stream().anyMatch(v -> v.getId().equals(pedido.getId()) && "Cliente IT".equals(v.getCliente())));
+
+        // Por cliente (nombre o correo) solo salen pedidos; por cajero, solo ventas de mostrador.
+        assertEquals(List.of(pedido.getId()), ids(filtros(hoy, null, "cliente-flujo", null), null, "AUDITOR"));
+        assertEquals(List.of(mostrador.getId()), ids(filtros(hoy, null, null, cajero.getId()), null, "AUDITOR"));
+        assertEquals(List.of(pedido.getId()), ids(new HistorialVentasService.Filtros(hoy, hoy, "EN_LINEA", null, null,
+                null, null, pedido.getId()), null, "ADMINISTRADOR"));
+
+        // Alcance por rol: el cajero ve sus ventas de mostrador; el despachador, los pedidos.
+        assertEquals(List.of(mostrador.getId()), ids(deHoy, cajero.getId(), "CAJERO"));
+        assertTrue(ids(deHoy, otroCajero.getId(), "CAJERO").isEmpty());
+        List<Integer> despacho = ids(deHoy, null, "DESPACHADOR");
+        assertTrue(despacho.contains(pedido.getId()));
+        assertTrue(!despacho.contains(mostrador.getId()));
+
+        assertThrows(SolicitudInvalidaException.class, () -> historialService.historial(
+                new HistorialVentasService.Filtros(null, null, "OTRO", null, null, null, null, null),
+                0, 10, null, "ADMINISTRADOR"));
+
+        // La anulacion dice quien anulo y quien autorizo; la cola en curso deja fuera los cancelados (DEF-19).
+        entityManager.flush();
+        jdbc.update("UPDATE ventas SET estado = 'ANULADA', anulada_por = ?, autorizada_por = ? WHERE id = ?",
+                cajero.getId(), otroCajero.getId(), mostrador.getId());
+        // El UPDATE va por JDBC: se vacia el contexto para leer lo que quedo en la base.
+        entityManager.clear();
+        VentaResponse anulada = ventaService.consultar(mostrador.getId());
+        assertEquals("Cajero IT", anulada.getAnuladaPor());
+        assertEquals("Otro IT", anulada.getAutorizadaPor());
+        assertNotNull(anulada.getTurnoId());
+        jdbc.update("UPDATE ventas SET estado = 'CANCELADO' WHERE id = ?", pedido.getId());
+        assertTrue(ventaService.pedidosEnLinea(true).stream().noneMatch(v -> v.getId().equals(pedido.getId())));
+        assertTrue(ventaService.pedidosEnLinea(false).stream().anyMatch(v -> v.getId().equals(pedido.getId())));
+    }
+
+    private static HistorialVentasService.Filtros filtros(LocalDate dia, String tipo, String cliente, Integer cajeroId) {
+        return new HistorialVentasService.Filtros(dia, dia, tipo, null, cajeroId, null, cliente, null);
+    }
+
+    private List<Integer> ids(HistorialVentasService.Filtros filtros, Integer sesion, String rol) {
+        return historialService.historial(filtros, 0, 100, sesion, rol).content().stream()
+                .map(v -> v.getId()).filter(id -> id != null).toList();
     }
 
     @Test

@@ -166,8 +166,11 @@ public class SeguridadConfig {
                         .hasAnyRole(Roles.CAJERO, Roles.ADMINISTRADOR)
                         .requestMatchers(HttpMethod.GET, "/ventas/cliente/buscar")
                         .hasAnyRole(Roles.CAJERO, Roles.ADMINISTRADOR)
-                        .requestMatchers(HttpMethod.GET, "/ventas/cliente", "/ventas/*/consulta")
+                        .requestMatchers(HttpMethod.GET, "/ventas/cliente")
                         .hasAnyRole(Roles.CAJERO, Roles.DESPACHADOR, Roles.ADMINISTRADOR)
+                        // HU-69: el historial filtra por rol en el servidor; el auditor lo consulta todo.
+                        .requestMatchers(HttpMethod.GET, "/ventas/historial", "/ventas/*/consulta")
+                        .hasAnyRole(Roles.CAJERO, Roles.DESPACHADOR, Roles.ADMINISTRADOR, Roles.AUDITOR)
                         .requestMatchers(HttpMethod.GET, "/ventas/sugerencia-produccion")
                         .hasAnyRole(Roles.DESPACHADOR, Roles.JEFE_PRODUCCION, Roles.ADMINISTRADOR)
 

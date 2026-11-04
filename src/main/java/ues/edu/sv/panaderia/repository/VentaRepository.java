@@ -35,6 +35,9 @@ public interface VentaRepository extends JpaRepository<Venta, Integer>, JpaSpeci
 """)
     List<Venta> findByTiposOrderByFechaDesc(@Param("tipos") List<String> tipos);
 
+    /** DEF-19: pedidos de la cola de despacho que siguen en curso. */
+    List<Venta> findByTipoInAndEstadoNotInOrderByFechaDesc(List<String> tipos, List<String> estados);
+
     List<Venta> findByTurnoIdAndEstado(Integer turnoId, String estado);
 
     /** HU-68: todas las ventas de un turno (tambien las anuladas), de la mas reciente a la mas antigua. */
