@@ -170,4 +170,52 @@ public class Venta {
 
     @Column(name = "receptor_correo", length = 100)
     private String receptorCorreo;
+
+    /** HU-36 (V43): version del esquema (1 factura, 3 credito fiscal), ambiente 00 pruebas, modelo 1 previo. */
+    @Column(name = "version_dte", updatable = false)
+    @org.hibernate.annotations.JdbcTypeCode(org.hibernate.type.SqlTypes.SMALLINT)
+    private Integer versionDte;
+
+    @Column(length = 2, updatable = false)
+    private String ambiente;
+
+    @Column(name = "tipo_modelo", updatable = false)
+    @org.hibernate.annotations.JdbcTypeCode(org.hibernate.type.SqlTypes.SMALLINT)
+    private Integer tipoModelo;
+
+    /** 1 normal, 2 contingencia. */
+    @Column(name = "tipo_operacion", updatable = false)
+    @org.hibernate.annotations.JdbcTypeCode(org.hibernate.type.SqlTypes.SMALLINT)
+    private Integer tipoOperacion;
+
+    /** Actividad economica del receptor (CAT-019). */
+    @Column(name = "receptor_cod_actividad", length = 6)
+    private String receptorCodActividad;
+
+    @Column(name = "receptor_desc_actividad", length = 150)
+    private String receptorDescActividad;
+
+    @Column(name = "receptor_nombre_comercial", length = 150)
+    private String receptorNombreComercial;
+
+    /** Departamento (CAT-012) y municipio (CAT-013) del receptor; la direccion es el complemento. */
+    @Column(name = "receptor_departamento", length = 2)
+    private String receptorDepartamento;
+
+    @Column(name = "receptor_municipio", length = 2)
+    private String receptorMunicipio;
+
+    @Column(name = "receptor_direccion", length = 200)
+    private String receptorDireccion;
+
+    @Column(name = "receptor_telefono", length = 30)
+    private String receptorTelefono;
+
+    /** "DOCE 50/100 DÓLARES"; se calcula en el servidor con el total. */
+    @Column(name = "total_letras", length = 200)
+    private String totalLetras;
+
+    /** Sello que devolveria Hacienda al recibir el DTE. Nulo: no se transmite. */
+    @Column(name = "sello_recepcion", length = 40)
+    private String selloRecepcion;
 }

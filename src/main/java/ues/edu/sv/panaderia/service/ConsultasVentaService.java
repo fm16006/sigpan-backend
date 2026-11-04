@@ -55,6 +55,7 @@ public class ConsultasVentaService {
     private final ComboRepository comboRepository;
     private final FormulaRepository formulaRepository;
     private final MotorPromocionesService motorPromociones;
+    private final CalculadoraIva calculadoraIva;
     private final InventarioSucursalService inventarioSucursalService;
     private final InventarioInsumosService inventarioInsumosService;
     private final VentaMapper ventaMapper;
@@ -62,10 +63,16 @@ public class ConsultasVentaService {
     private final UsuarioMapper usuarioMapper;
     private final Clock reloj;
 
-    /** Agrega a la cotizacion lo que le falta a la canasta para el siguiente descuento. */
+    /**
+     * Cotizacion de la canasta con lo que le falta para el siguiente descuento (HU-32, HU-33). Todo en una
+     * transaccion: las reglas vigentes se cargan una sola vez para cotizar y para sugerir, y los nombres de
+     * las sugerencias salen de los productos y combos que la cotizacion ya trajo.
+     */
     @Transactional(readOnly = true)
-    public CotizacionResponse conSugerencias(CotizacionResponse cotizacion, List<LineaVentaRequest> lineas) {
+    public CotizacionResponse cotizarConSugerencias(List<LineaVentaRequest> lineas) {
 
+        MotorPromocionesService.Reglas reglas = motorPromociones.reglasVigentes();
+        CotizacionResponse cotizacion = calculadoraIva.aplicar(motorPromociones.cotizar(lineas, reglas));
         if (lineas == null || lineas.isEmpty()) {
             return cotizacion;
         }
@@ -73,9 +80,11 @@ public class ConsultasVentaService {
         lineas.forEach(l -> canasta.merge(l.getProductoId(), l.getCantidad(), Integer::sum));
         Map<Integer, String> productos = new java.util.HashMap<>();
         Map<Integer, String> combos = new java.util.HashMap<>();
-        cotizacion.setSugerencias(SugerenciasCanasta.calcular(canasta, motorPromociones.reglasVigentes(),
+        Map<Integer, BigDecimal> existencias = new java.util.HashMap<>();
+        cotizacion.setSugerencias(SugerenciasCanasta.calcular(canasta, reglas,
                 id -> productos.computeIfAbsent(id, k -> productoRepository.findById(k).map(Producto::getNombre).orElse("producto")),
-                id -> combos.computeIfAbsent(id, k -> comboRepository.findById(k).map(Combo::getNombre).orElse("del día"))));
+                id -> combos.computeIfAbsent(id, k -> comboRepository.findById(k).map(Combo::getNombre).orElse("del día")),
+                id -> existencias.computeIfAbsent(id, inventarioSucursalService::existenciaProducto)));
         return cotizacion;
     }
 

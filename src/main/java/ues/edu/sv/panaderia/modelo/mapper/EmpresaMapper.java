@@ -29,6 +29,23 @@ public class EmpresaMapper {
         if (request.getTasaIva() != null) {
             empresa.setTasaIva(request.getTasaIva().setScale(2, RoundingMode.HALF_UP));
         }
+        // HU-36: datos del emisor en el DTE. Si faltan se conservan; vacios se borran.
+        if (request.getCodActividad() != null) {
+            empresa.setCodActividad(vacioANulo(request.getCodActividad()));
+        }
+        if (request.getDepartamento() != null) {
+            empresa.setDepartamento(vacioANulo(request.getDepartamento()));
+        }
+        if (request.getMunicipio() != null) {
+            empresa.setMunicipio(vacioANulo(request.getMunicipio()));
+        }
+        if (request.getTipoEstablecimiento() != null) {
+            empresa.setTipoEstablecimiento(vacioANulo(request.getTipoEstablecimiento()));
+        }
+    }
+
+    private static String vacioANulo(String valor) {
+        return valor.isBlank() ? null : valor.trim();
     }
 
     public EmpresaResponse toResponse(Empresa empresa) {
@@ -44,6 +61,10 @@ public class EmpresaMapper {
                 .aplicaIva(empresa.getAplicaIva())
                 .ivaIncluido(empresa.getIvaIncluido())
                 .tasaIva(empresa.getTasaIva())
+                .codActividad(empresa.getCodActividad())
+                .departamento(empresa.getDepartamento())
+                .municipio(empresa.getMunicipio())
+                .tipoEstablecimiento(empresa.getTipoEstablecimiento())
                 .logoUrl(empresa.getLogoUrl())
                 .actualizadoEn(empresa.getActualizadoEn())
                 .build();

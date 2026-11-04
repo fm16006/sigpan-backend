@@ -30,7 +30,7 @@ import java.util.Objects;
 
 /**
  * RS-04 Resumen de descuentos otorgados frente al margen: cuanto margen cedio el negocio en descuentos, por periodo
- * y por tipo de regla (promocion, combo, mayoreo). Usa lo que guardo cada linea de venta (DD-09): el importe
+ * y por tipo de regla (promocion, combo, mayoreo, liquidacion por sobreproduccion). Usa lo que guardo cada linea de venta (DD-09): el importe
  * antes del descuento, el descuento y la regla que lo origino ({@code regla_aplicada}, DD-04), mas el costo
  * unitario del momento. Las lineas sin descuento aparecen como "Sin descuento" para que el margen de cada periodo
  * se lea completo y la parte cedida tenga contra que compararse.
@@ -47,13 +47,15 @@ public class Rs04DescuentosFrenteAlMargen implements Reporte {
     static final String REGLA_PROMOCION = "PROMOCION";
     static final String REGLA_COMBO = "COMBO";
     static final String REGLA_ESCALA = "ESCALA";
+    /** HU-28: descuento automatico sobre lo que sobro de la produccion del dia. */
+    static final String REGLA_LIQUIDACION = "LIQUIDACION";
     /** Linea con descuento pero sin regla guardada (ventas anteriores al motor de promociones). */
     static final String REGLA_SIN_REGISTRO = "SIN_REGLA";
     static final String REGLA_NINGUNA = "NINGUNA";
 
     /** Orden en que se listan los tipos de regla dentro de cada periodo. */
     private static final List<String> ORDEN_REGLAS =
-            List.of(REGLA_PROMOCION, REGLA_COMBO, REGLA_ESCALA, REGLA_SIN_REGISTRO, REGLA_NINGUNA);
+            List.of(REGLA_PROMOCION, REGLA_COMBO, REGLA_ESCALA, REGLA_LIQUIDACION, REGLA_SIN_REGISTRO, REGLA_NINGUNA);
 
     private static final List<ColumnaReporte> COLUMNAS = List.of(
             ColumnaReporte.de("periodo", "Período", TipoColumna.TEXTO, 5),
@@ -98,7 +100,8 @@ public class Rs04DescuentosFrenteAlMargen implements Reporte {
                         ParametroReporte.lista("tipoRegla", "Tipo de regla", false, null, List.of(
                                 new OpcionParametro(REGLA_PROMOCION, "Promoción"),
                                 new OpcionParametro(REGLA_COMBO, "Combo"),
-                                new OpcionParametro(REGLA_ESCALA, "Mayoreo")))
+                                new OpcionParametro(REGLA_ESCALA, "Mayoreo"),
+                                new OpcionParametro(REGLA_LIQUIDACION, "Liquidación por sobreproducción")))
                                 .conAyuda("Importes sin IVA. El costo es el que tenía cada producto al venderse.")),
                 COLUMNAS,
                 List.of(Roles.ADMINISTRADOR, Roles.AUDITOR),
@@ -184,6 +187,7 @@ public class Rs04DescuentosFrenteAlMargen implements Reporte {
             case REGLA_PROMOCION -> "Promoción";
             case REGLA_COMBO -> "Combo";
             case REGLA_ESCALA -> "Mayoreo";
+            case REGLA_LIQUIDACION -> "Liquidación por sobreproducción";
             case REGLA_SIN_REGISTRO -> "Sin regla registrada";
             case REGLA_NINGUNA -> "Sin descuento";
             default -> regla;

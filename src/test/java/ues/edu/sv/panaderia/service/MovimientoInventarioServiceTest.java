@@ -337,6 +337,69 @@ class MovimientoInventarioServiceTest {
         assertEquals("Se quemo", respuesta.getMotivo());
     }
 
+    @Test
+    @DisplayName("HU-21: la merma de proceso que no saca valor deja su costo en lo que queda")
+    void mermaDeProcesoAbsorbida() {
+        // 200 a $0.05 = $10; salen 10 sin valor: $10 entre 190.
+        assertEquals(0, new BigDecimal("0.0526").compareTo(MovimientoInventarioService.costoTrasMerma(
+                new BigDecimal("200"), new BigDecimal("0.05"), new BigDecimal("10"), BigDecimal.ZERO)));
+        // Si sale con su costo, lo que queda conserva el suyo.
+        assertEquals(0, new BigDecimal("0.0500").compareTo(MovimientoInventarioService.costoTrasMerma(
+                new BigDecimal("200"), new BigDecimal("0.05"), new BigDecimal("10"), new BigDecimal("0.05"))));
+        // Si no queda nada sigue el costo vigente.
+        assertEquals(0, new BigDecimal("0.05").compareTo(MovimientoInventarioService.costoTrasMerma(
+                new BigDecimal("10"), new BigDecimal("0.05"), new BigDecimal("10"), BigDecimal.ZERO)));
+    }
+
+    @Test
+    @DisplayName("HU-21: la salida MERMA_PROCESO de producto guarda su clase y el costo que absorbe lo que queda")
+    void salidaMermaDeProcesoDeProducto() throws Exception {
+        InventarioProducto inventario = InventarioProducto.builder()
+                .id(3).cantidad(new BigDecimal("200"))
+                .producto(Producto.builder().id(9).nombre("Pan frances").build())
+                .build();
+        MovimientoProducto entrada = MovimientoProducto.builder()
+                .tipo("ENTRADA").cantidad(new BigDecimal("200"))
+                .costoInicial(new BigDecimal("0.05")).costoFinal(new BigDecimal("0.05")).build();
+        when(inventarioProductoRepository.findById(3)).thenReturn(Optional.of(inventario));
+        when(movimientoProductoRepository.findLastMovimientoByInventarioId(eq(3), any()))
+                .thenReturn(List.of(entrada));
+
+        var respuesta = service.crear(MovimientoProductoRequest.builder()
+                .inventarioId(3).tipo("SALIDA").clase(MovimientoInventarioService.MERMA_PROCESO)
+                .cantidad(new BigDecimal("10")).costoInicial(BigDecimal.ZERO).motivo("Produccion #7: merma de proceso")
+                .build());
+
+        assertEquals("MERMA_PROCESO", respuesta.getClase());
+        assertEquals(0, BigDecimal.ZERO.compareTo(respuesta.getCostoInicial()));
+        assertEquals(0, new BigDecimal("0.0526").compareTo(respuesta.getCostoFinal()));
+        assertEquals(0, new BigDecimal("190").compareTo(inventario.getCantidad()));
+    }
+
+    @Test
+    @DisplayName("HU-14: un ajuste manual de producto es MERMA o AJUSTE; las clases de produccion no se aceptan")
+    void claseManualDeProducto() throws Exception {
+        assertThrows(SolicitudInvalidaException.class, () -> service.registrarAjuste(MovimientoProductoRequest.builder()
+                .inventarioId(3).tipo("SALIDA").clase("MERMA_PROCESO").cantidad(BigDecimal.ONE).build()));
+        assertThrows(SolicitudInvalidaException.class, () -> service.registrarAjuste(MovimientoProductoRequest.builder()
+                .inventarioId(3).tipo("ENTRADA").clase("MERMA").cantidad(BigDecimal.ONE)
+                .costoInicial(BigDecimal.ONE).build()));
+
+        InventarioProducto inventario = InventarioProducto.builder()
+                .id(3).cantidad(new BigDecimal("12"))
+                .producto(Producto.builder().id(9).nombre("Pan frances").build())
+                .build();
+        when(inventarioProductoRepository.findById(3)).thenReturn(Optional.of(inventario));
+        when(movimientoProductoRepository.findLastMovimientoByInventarioId(eq(3), any())).thenReturn(List.of());
+
+        var respuesta = service.registrarAjuste(MovimientoProductoRequest.builder()
+                .inventarioId(3).tipo("SALIDA").clase("merma").motivo("Se quemo").cantidad(BigDecimal.ONE).build());
+
+        assertEquals("MERMA", respuesta.getClase());
+        verify(logService).registrarCambio(eq("AJUSTE_INVENTARIO"), eq("merma (SALIDA) de Pan frances"),
+                eq(new BigDecimal("12")), eq(new BigDecimal("11")));
+    }
+
     private InventarioMateriaPrima inventario(String cantidad) {
         return InventarioMateriaPrima.builder()
                 .id(1)

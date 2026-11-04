@@ -58,6 +58,7 @@ import java.util.Map;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -159,6 +160,12 @@ class VentaServiceTest {
                     .sucursal(principal).cantidad(existencias.get(producto.getId())).build();
         });
 
+        // El motor carga la canasta en lote (HU-32); se responde con los mismos productos que cada prueba fija por id.
+        lenient().when(productoRepository.findAllById(any())).thenAnswer(i -> {
+            List<Producto> encontrados = new ArrayList<>();
+            i.<Iterable<Integer>>getArgument(0).forEach(id -> productoRepository.findById(id).ifPresent(encontrados::add));
+            return encontrados;
+        });
         lenient().when(inventarioSucursalService.principal()).thenReturn(principal);
         lenient().when(turnoCajaRepository.findFirstByUsuarioIdAndEstado(anyInt(), eq(TurnoCaja.ABIERTO)))
                 .thenAnswer(i -> Optional.of(TurnoCaja.builder().id(5).caja(caja01)
@@ -407,6 +414,36 @@ class VentaServiceTest {
         verify(ventaDetalleRepository).saveAll(detalles.capture());
         assertEquals(1, detalles.getValue().size());
         assertEquals(0, new BigDecimal("0.4250").compareTo(detalles.getValue().get(0).getCostoUnitario()));
+    }
+
+    @Test
+    @DisplayName("HU-36: la linea se inserta con tipo de item y unidad del DTE, y la venta con su total en letras")
+    void lineaYVentaLlevanCamposDte() throws Exception {
+        Producto pan = producto(1, "12.50", true, "10");
+        Producto docena = producto(2, "3.00", true, "10");
+        docena.setUnidadVenta("docena");
+        when(productoRepository.findById(1)).thenReturn(Optional.of(pan));
+        when(productoRepository.findById(2)).thenReturn(Optional.of(docena));
+
+        VentaResponse respuesta = service.registrarMostrador(lineas(1, 1, 2, 1), 7);
+
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<List<VentaDetalle>> detalles = ArgumentCaptor.forClass(List.class);
+        verify(ventaDetalleRepository).saveAll(detalles.capture());
+        Map<Integer, VentaDetalle> porProducto = detalles.getValue().stream()
+                .collect(java.util.stream.Collectors.toMap(d -> d.getProducto().getId(), d -> d));
+        assertEquals(1, porProducto.get(1).getTipoItem());
+        assertEquals(59, porProducto.get(1).getUniMedida());
+        assertEquals(58, porProducto.get(2).getUniMedida());
+
+        // Se fija antes del INSERT de la venta, no con un UPDATE posterior.
+        ArgumentCaptor<Venta> guardada = ArgumentCaptor.forClass(Venta.class);
+        verify(ventaRepository).save(guardada.capture());
+        assertEquals("QUINCE 50/100 DÓLARES", guardada.getValue().getTotalLetras());
+        assertEquals("QUINCE 50/100 DÓLARES", respuesta.getTotalLetras());
+        assertNull(respuesta.getSelloRecepcion());
+        assertEquals(59, respuesta.getDetalles().stream()
+                .filter(d -> d.getProductoId() == 1).findFirst().orElseThrow().getUniMedida());
     }
 
     @Test

@@ -61,6 +61,9 @@ public class MovimientoInventarioService {
     public static final String MERMA = "MERMA";
     public static final String AJUSTE = "AJUSTE";
     public static final String TOMA_FISICA = "TOMA_FISICA";
+    /** HU-21: lo que mueve una orden de produccion y la diferencia contra lo planificado (DD-06). */
+    public static final String PRODUCCION = "PRODUCCION";
+    public static final String MERMA_PROCESO = "MERMA_PROCESO";
 
     /**
      * Movimiento automatico (produccion, venta, cancelacion): se registra como
@@ -231,6 +234,10 @@ public class MovimientoInventarioService {
         validar(request.getInventarioId() != null || request.getProductoId() != null,
                 request.getTipo(), request.getCantidad(), request.getCostoInicial());
 
+        if (ajuste) {
+            validarClaseManual(request);
+        }
+
         InventarioProducto inventario = inventarioDeProducto(request);
         entityManager.flush();
         entityManager.refresh(inventario, LockModeType.PESSIMISTIC_WRITE);
@@ -249,6 +256,11 @@ public class MovimientoInventarioService {
         if (ENTRADA.equals(request.getTipo())) {
             movimiento.setCostoFinal(costoPromedio(
                     saldoAnterior, costoVigente, request.getCantidad(), request.getCostoInicial()));
+        } else if (MERMA_PROCESO.equals(request.getClase())) {
+            // HU-21: la merma de proceso saca el valor indicado; el resto lo absorbe lo que queda.
+            BigDecimal valorUnitario = request.getCostoInicial() == null ? costoVigente : request.getCostoInicial();
+            movimiento.setCostoInicial(valorUnitario);
+            movimiento.setCostoFinal(costoTrasMerma(saldoAnterior, costoVigente, request.getCantidad(), valorUnitario));
         } else {
             movimiento.setCostoInicial(costoVigente);
             movimiento.setCostoFinal(costoVigente);
@@ -259,7 +271,8 @@ public class MovimientoInventarioService {
 
         if (ajuste) {
             logService.registrarCambio(TipoEvento.AJUSTE_INVENTARIO.name()
-                    , "ajuste manual (" + movimiento.getTipo() + ") de " + nombre
+                    , (MERMA.equals(movimiento.getClase()) ? "merma" : "ajuste manual")
+                            + " (" + movimiento.getTipo() + ") de " + nombre
                     , saldoAnterior
                     , inventario.getCantidad()
             );
@@ -351,6 +364,24 @@ public class MovimientoInventarioService {
     }
 
     /**
+     * Costo que queda tras una salida que saca {@code valorUnitario} por unidad: el valor que tenia el inventario
+     * menos el que sale, repartido en lo que queda. Si no queda nada, sigue el costo vigente.
+     */
+    static BigDecimal costoTrasMerma(
+            BigDecimal saldoAnterior,
+            BigDecimal costoVigente,
+            BigDecimal cantidad,
+            BigDecimal valorUnitario
+    ) {
+        BigDecimal queda = saldoAnterior.subtract(cantidad);
+        if (queda.signum() <= 0) {
+            return costoVigente;
+        }
+        BigDecimal valor = saldoAnterior.multiply(costoVigente).subtract(cantidad.multiply(valorUnitario));
+        return valor.max(BigDecimal.ZERO).divide(queda, 4, RoundingMode.HALF_UP);
+    }
+
+    /**
      * El inventario del movimiento: el indicado por id o, si se indica el articulo, su inventario
      * (se abre en cero si todavia no existe).
      */
@@ -392,6 +423,20 @@ public class MovimientoInventarioService {
         }
         request.setClase(clase);
         request.setMotivo(request.getMotivo().trim());
+    }
+
+    /** HU-14: en un ajuste manual de producto la clase es MERMA o AJUSTE; las de produccion las pone el sistema. */
+    private void validarClaseManual(MovimientoProductoRequest request) {
+
+        String clase = request.getClase() == null || request.getClase().isBlank()
+                ? AJUSTE : request.getClase().trim().toUpperCase();
+        if (!List.of(MERMA, AJUSTE).contains(clase)) {
+            throw new SolicitudInvalidaException("La clase debe ser MERMA o AJUSTE");
+        }
+        if (MERMA.equals(clase) && !SALIDA.equals(request.getTipo())) {
+            throw new SolicitudInvalidaException("Una merma siempre es una salida");
+        }
+        request.setClase(clase);
     }
 
     private void validar(boolean hayInventario, String tipo, BigDecimal cantidad, BigDecimal costo) {

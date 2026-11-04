@@ -729,6 +729,32 @@ class ReportesSumarizadosIntegracionTest {
         assertVacio(vacio.get("totales").get("margenCedido"));
     }
 
+    @Test
+    @DisplayName("RS-04 (HU-31.2): la liquidación por sobreproducción se agrupa, se filtra y sale con etiqueta legible")
+    void rs04Liquidacion() throws Exception {
+        // Junio (fuera del conjunto conocido): una liquidacion del 30 % y una promocion el mismo mes.
+        venta(principal, "MOSTRADOR", "COMPLETADA", "2031-06-10T18:00",
+                L.de(pan, 10, "11.30", "0.60").con("3.39", "LIQUIDACION:4"));
+        venta(principal, "MOSTRADOR", "COMPLETADA", "2031-06-11T09:00",
+                L.de(pan, 10, "11.30", "0.60").con("1.13", "PROMOCION:1"));
+        String junio = "/reportes/RS-04?desde=2031-06-01&hasta=2031-06-30";
+
+        List<String> orden = new ArrayList<>();
+        verJson(junio).get("filas").forEach(f -> orden.add(f.get("tipoRegla").asText()));
+        assertEquals(List.of("Promoción", "Liquidación por sobreproducción"), orden);
+
+        JsonNode soloLiquidacion = verJson(junio + "&tipoRegla=LIQUIDACION");
+        assertEquals(1, soloLiquidacion.get("filas").size());
+        JsonNode liquidacion = soloLiquidacion.get("filas").get(0);
+        assertEquals("Liquidación por sobreproducción", liquidacion.get("tipoRegla").asText());
+        assertEquals(10, liquidacion.get("unidades").asInt());
+        assertDinero("10.00", liquidacion.get("ventasBrutas"));
+        assertDinero("3.00", liquidacion.get("descuentos"));
+        assertDinero("4.00", liquidacion.get("margenAntes"));       // 10.00 - costo 6.00
+        assertDinero("1.00", liquidacion.get("margenDespues"));
+        assertDinero("75.00", liquidacion.get("margenCedido"));
+    }
+
     // ================================================================ RS-02
 
     /**
@@ -1090,6 +1116,9 @@ class ReportesSumarizadosIntegracionTest {
                         .isNotEmpty())
                 .andExpect(jsonPath("$[?(@.codigo=='RS-03')].exponeCostos").value(true))
                 .andExpect(jsonPath("$[?(@.codigo=='RS-04')].parametros[2].opciones[2].etiqueta").value("Mayoreo"))
+                .andExpect(jsonPath("$[?(@.codigo=='RS-04')].parametros[2].opciones[3].valor").value("LIQUIDACION"))
+                .andExpect(jsonPath("$[?(@.codigo=='RS-04')].parametros[2].opciones[3].etiqueta")
+                        .value("Liquidación por sobreproducción"))
                 .andExpect(jsonPath("$[?(@.codigo=='RS-04')].exponeCostos").value(true));
     }
 

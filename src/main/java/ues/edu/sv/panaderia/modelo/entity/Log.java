@@ -33,9 +33,9 @@ public class Log {
 
     /**
      * Valor posterior del dato (JSON). Se mantiene el nombre de la columna valor
-     * por compatibilidad; desde HU-04 representa el estado nuevo.
+     * por compatibilidad; desde HU-04 representa el estado nuevo. Sin tope desde V42 (DEF-22).
      */
-    @Column(name = "valor", length = 1000)
+    @Column(name = "valor", columnDefinition = "TEXT")
     private String valor;
 
     /** Valor anterior del dato (JSON). Null cuando la operacion no modifica un valor existente. */

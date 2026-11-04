@@ -41,4 +41,11 @@ public class MovimientoProductoRequest {
     @PositiveOrZero(message = "El costo no puede ser negativo")
     private  BigDecimal costoInicial;
 
+    /**
+     * HU-14: MERMA o AJUSTE en los movimientos manuales. HU-21: la produccion manda PRODUCCION o MERMA_PROCESO;
+     * en la salida por merma de proceso, {@code costoInicial} es el valor por unidad que sale del inventario
+     * (cero: lo absorbe lo que quedo).
+     */
+    private String clase;
+
 }
