@@ -45,6 +45,10 @@ public class MovimientoProducto {
     @Column(length = 50)
     private String documento;
 
+    /** HU-21: PRODUCCION o MERMA_PROCESO en lo que mueve una orden; HU-14: MERMA o AJUSTE en lo manual. */
+    @Column(length = 20)
+    private String clase;
+
     @Column(nullable = false, precision = 10, scale = 3)
     @Builder.Default
     private BigDecimal costoInicial = BigDecimal.ZERO;

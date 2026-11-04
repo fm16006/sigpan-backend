@@ -145,12 +145,15 @@ public class Rs02RotacionInventarioMermas implements Reporte {
                 mov AS (
                     SELECT 'INSUMO' AS clase, m.inventario_id, m.tipo, m.cantidad, m.fecha,
                            COALESCE(m.motivo, '') AS motivo, COALESCE(m.documento, '') AS documento,
-                           COALESCE(f.porcentaje_merma, 0) AS pct_merma
+                           COALESCE(CAST(CAST(fv.contenido AS json) ->> 'porcentajeMerma' AS NUMERIC),
+                                    f.porcentaje_merma, 0) AS pct_merma
                     FROM movimientos_inventario m
                     LEFT JOIN producciones pr
                            ON pr.id = CASE WHEN m.motivo ~ '^Produccion #[0-9]+'
                                            THEN CAST(substring(m.motivo from '^Produccion #([0-9]+)') AS INTEGER) END
                     LEFT JOIN formulas f ON f.id = pr.formula_id
+                    -- DEF-23: la merma esperada es la de la version con que se confirmo la orden.
+                    LEFT JOIN formula_versiones fv ON fv.formula_id = pr.formula_id AND fv.version = pr.formula_version
                     UNION ALL
                     SELECT 'PRODUCTO', m.inventario_id, m.tipo, m.cantidad, m.fecha,
                            COALESCE(m.motivo, ''), COALESCE(m.documento, ''), 0

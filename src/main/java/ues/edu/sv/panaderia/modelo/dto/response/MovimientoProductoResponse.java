@@ -33,4 +33,6 @@ public class MovimientoProductoResponse {
     private  BigDecimal costoInicial;
 
     private  BigDecimal costoFinal;
+
+    private String clase;
 }

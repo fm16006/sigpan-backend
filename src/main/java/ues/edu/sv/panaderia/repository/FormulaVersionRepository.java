@@ -11,4 +11,6 @@ public interface FormulaVersionRepository extends JpaRepository<FormulaVersion, 
     List<FormulaVersion> findByFormulaIdOrderByVersionDesc(Integer formulaId);
 
     Optional<FormulaVersion> findFirstByFormulaIdOrderByVersionDesc(Integer formulaId);
+
+    Optional<FormulaVersion> findByFormulaIdAndVersion(Integer formulaId, Integer version);
 }

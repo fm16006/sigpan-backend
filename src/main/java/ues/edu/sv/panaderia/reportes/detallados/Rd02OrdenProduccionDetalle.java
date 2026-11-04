@@ -20,6 +20,7 @@ import ues.edu.sv.panaderia.reportes.modelo.ParametrosReporte;
 import ues.edu.sv.panaderia.reportes.modelo.TipoColumna;
 import ues.edu.sv.panaderia.service.ExplosionMaterialesService;
 import ues.edu.sv.panaderia.service.ExplosionMaterialesService.InsumoRequerido;
+import ues.edu.sv.panaderia.service.FormulaVersionService;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -41,14 +42,15 @@ import java.util.Objects;
  *
  * <p><b>Cantidades.</b> {@code Receta} es la cantidad de la fórmula escalada por los lotes de la orden, sin merma;
  * {@code Teórica} es la explosión de materiales de la orden (con la merma esperada de proceso, redondeada hacia
- * arriba a 3 decimales: DD-11, la misma {@link ExplosionMaterialesService} que descuenta el inventario);
+ * arriba a 3 decimales: DD-11, la misma {@link ExplosionMaterialesService} que descuenta el inventario) con la
+ * versión de la fórmula con que se confirmó la orden (DEF-23, HU-17);
  * {@code Consumida} es lo que quedó registrado al terminar la orden ({@code produccion_detalle}). La diferencia es
  * consumida menos teórica y la merma real es consumida frente a la receta (DD-06: merma de proceso).</p>
  *
  * <p><b>Costos (DD-03, DD-09).</b> Salen de los movimientos de salida que la orden registró al terminar, con el
- * costo promedio vigente en ese momento: nunca se recalculan con precios ni fórmula de hoy. La orden no guarda cuánto
- * se obtuvo por separado: la cantidad producida es la entrada de producto terminado que la orden registró (cero
- * mientras no se termina).</p>
+ * costo promedio vigente en ese momento: nunca se recalculan con precios ni fórmula de hoy. La cantidad producida es
+ * la obtenida que la orden guardó al terminar (HU-21); en las anteriores a V37, la entrada de producto terminado que
+ * registró (cero mientras no se termina).</p>
  */
 @Component
 @RequiredArgsConstructor
@@ -70,6 +72,7 @@ public class Rd02OrdenProduccionDetalle implements Reporte {
     private final NamedParameterJdbcTemplate jdbc;
     private final FormulaRepository formulaRepository;
     private final ExplosionMaterialesService explosion;
+    private final FormulaVersionService versionService;
 
     @Override
     public String codigo() {
@@ -100,8 +103,13 @@ public class Rd02OrdenProduccionDetalle implements Reporte {
         boolean terminada = ProducionEstado.TERMINADO.name().equals(orden.get("estado"));
         BigDecimal lotes = BigDecimal.valueOf((Integer) orden.get("lotes"));
 
-        Formula formula = formulaRepository.findById((Integer) orden.get("formula_id")).orElseThrow();
+        Formula formula = versionService.formulaEnVersion(
+                formulaRepository.findById((Integer) orden.get("formula_id")).orElseThrow(),
+                (Integer) orden.get("formula_version"));
         List<InsumoRequerido> explosionOrden = explosion.calcular(formula, lotes);
+        orden.put("formula", formula.getNombre());
+        orden.put("cantidad_producida", formula.getCantidadProduccion());
+        orden.put("porcentaje_merma", formula.getPorcentajeMerma());
 
         Map<Integer, BigDecimal> consumidas = consumidas(numero);
         Map<Integer, BigDecimal> valores = valoresConsumidos(numero);
@@ -211,8 +219,9 @@ public class Rd02OrdenProduccionDetalle implements Reporte {
         List<Map<String, Object>> ordenes = jdbc.query("""
                 SELECT pr.id, pr.cantidad AS lotes, pr.estado, pr.fecha, pr.fecha_planificada, pr.comentario,
                        p.nombre AS producto, p.unidad_venta,
-                       f.id AS formula_id, f.nombre AS formula, f.cantidad_producida, f.porcentaje_merma,
-                       COALESCE((SELECT SUM(mp.cantidad) FROM movimientos_producto mp
+                       f.id AS formula_id, pr.formula_version, f.nombre AS formula, f.cantidad_producida,
+                       f.porcentaje_merma,
+                       COALESCE(pr.cantidad_obtenida, (SELECT SUM(mp.cantidad) FROM movimientos_producto mp
                                  WHERE mp.tipo = 'ENTRADA' AND mp.motivo = 'Produccion #' || pr.id), 0) AS producida,
                        (SELECT MAX(mp.fecha) FROM movimientos_producto mp
                         WHERE mp.tipo = 'ENTRADA' AND mp.motivo = 'Produccion #' || pr.id) AS terminada_en
@@ -223,7 +232,7 @@ public class Rd02OrdenProduccionDetalle implements Reporte {
                 """, new MapSqlParameterSource("id", numero), (rs, n) -> {
             Map<String, Object> m = new LinkedHashMap<>();
             for (String columna : List.of("id", "lotes", "estado", "fecha", "fecha_planificada", "comentario", "producto",
-                    "unidad_venta", "formula_id", "formula", "cantidad_producida", "porcentaje_merma",
+                    "unidad_venta", "formula_id", "formula_version", "formula", "cantidad_producida", "porcentaje_merma",
                     "producida")) {
                 m.put(columna, rs.getObject(columna));
             }
