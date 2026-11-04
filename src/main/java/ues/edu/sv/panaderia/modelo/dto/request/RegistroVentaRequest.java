@@ -67,6 +67,30 @@ public class RegistroVentaRequest {
     @jakarta.validation.constraints.Size(max = 100, message = "El correo admite hasta 100 caracteres.")
     private String receptorCorreo;
 
+    /** Opcionales (V43): actividad economica (CAT-019), direccion y telefono del receptor. */
+    @jakarta.validation.constraints.Pattern(regexp = "^(\\d{2,6})?$",
+            message = "La actividad económica es un código de 2 a 6 dígitos.")
+    private String receptorCodActividad;
+
+    @jakarta.validation.constraints.Size(max = 150, message = "La actividad económica admite hasta 150 caracteres.")
+    private String receptorDescActividad;
+
+    @jakarta.validation.constraints.Size(max = 150, message = "El nombre comercial admite hasta 150 caracteres.")
+    private String receptorNombreComercial;
+
+    /** Departamento (CAT-012) y municipio (CAT-013), dos dígitos cada uno. */
+    @jakarta.validation.constraints.Pattern(regexp = "^(\\d{2})?$", message = "El departamento es un código de 2 dígitos.")
+    private String receptorDepartamento;
+
+    @jakarta.validation.constraints.Pattern(regexp = "^(\\d{2})?$", message = "El municipio es un código de 2 dígitos.")
+    private String receptorMunicipio;
+
+    @jakarta.validation.constraints.Size(max = 200, message = "La dirección del receptor admite hasta 200 caracteres.")
+    private String receptorDireccion;
+
+    @jakarta.validation.constraints.Size(max = 30, message = "El teléfono del receptor admite hasta 30 caracteres.")
+    private String receptorTelefono;
+
     public RegistroVentaRequest(List<LineaVentaRequest> lineas) {
         this.lineas = lineas;
     }

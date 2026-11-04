@@ -1,5 +1,6 @@
 package ues.edu.sv.panaderia.modelo.dto.response;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import lombok.*;
 
 import java.math.BigDecimal;
@@ -96,6 +97,39 @@ public class VentaResponse {
     private String receptorNrc;
 
     private String receptorCorreo;
+
+    /*
+     * HU-36 (V43): resto de campos del esquema DTE. Se omiten si son nulos para que la venta registrada quepa
+     * en la bitacora (logs.valor). La version, el ambiente, el modelo y el tipo de operacion son constantes
+     * mientras no se transmita: se guardan en la venta pero no se exponen.
+     */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    private String receptorCodActividad;
+
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    private String receptorDescActividad;
+
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    private String receptorNombreComercial;
+
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    private String receptorDepartamento;
+
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    private String receptorMunicipio;
+
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    private String receptorDireccion;
+
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    private String receptorTelefono;
+
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    private String totalLetras;
+
+    /** Nulo (y omitido): el DTE no se transmite a Hacienda. */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    private String selloRecepcion;
 
     private List<VentaDetalleResponse> detalles;
 

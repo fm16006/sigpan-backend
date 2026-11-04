@@ -43,6 +43,7 @@ import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -316,6 +317,53 @@ class FlujoVentasIntegracionTest {
         DataAccessException error = assertThrows(DataAccessException.class,
                 () -> jdbc.update("DELETE FROM ventas WHERE id = ?", pedido.getId()));
         assertTrue(error.getMostSpecificCause().getMessage().contains("es inmutable"));
+    }
+
+    @Test
+    @DisplayName("HU-36: el credito fiscal guarda los campos DTE de V43 y la linea no deja cambiar su unidad")
+    void creditoFiscalConCamposDte() throws Exception {
+        turnoService.abrir(new AperturaTurnoRequest(null, new BigDecimal("10.00")), cajero.getId());
+        RegistroVentaRequest ccf = canasta(3);
+        ccf.setTipoDte("03");
+        ccf.setReceptorNombre("Distribuidora IT, S.A. de C.V.");
+        ccf.setReceptorNumDocumento("06141234567890");
+        ccf.setReceptorNrc("1234567");
+        ccf.setReceptorCodActividad("46302");
+        ccf.setReceptorDescActividad("Venta al por mayor de alimentos");
+        ccf.setReceptorDepartamento("06");
+        ccf.setReceptorMunicipio("14");
+        ccf.setReceptorDireccion("Calle Arce 123, San Salvador");
+        ccf.setReceptorTelefono("2222-3333");
+        ccf.setMetodoPago("EFECTIVO");
+        ccf.setEfectivoRecibido(new BigDecimal("5.00"));
+
+        VentaResponse venta = ventaService.registrarMostrador(ccf, cajero.getId());
+        entityManager.flush();
+
+        Map<String, Object> fila = jdbc.queryForMap("""
+                SELECT version_dte, ambiente, tipo_modelo, tipo_operacion, receptor_cod_actividad,
+                       receptor_departamento, receptor_municipio, receptor_direccion, receptor_telefono,
+                       total_letras, sello_recepcion
+                FROM ventas WHERE id = ?""", venta.getId());
+        assertEquals(3, ((Number) fila.get("version_dte")).intValue());
+        assertEquals("00", fila.get("ambiente"));
+        assertEquals(1, ((Number) fila.get("tipo_modelo")).intValue());
+        assertEquals(1, ((Number) fila.get("tipo_operacion")).intValue());
+        assertEquals("46302", fila.get("receptor_cod_actividad"));
+        assertEquals("06", fila.get("receptor_departamento"));
+        assertEquals("14", fila.get("receptor_municipio"));
+        assertEquals("Calle Arce 123, San Salvador", fila.get("receptor_direccion"));
+        assertEquals("2222-3333", fila.get("receptor_telefono"));
+        assertEquals(TotalEnLetras.de(venta.getTotal()), fila.get("total_letras"));
+        assertNull(fila.get("sello_recepcion"));
+
+        Integer linea = venta.getDetalles().get(0).getId();
+        Map<String, Object> detalle = jdbc.queryForMap(
+                "SELECT tipo_item, uni_medida FROM venta_detalle WHERE id = ?", linea);
+        assertEquals(1, ((Number) detalle.get("tipo_item")).intValue());
+        assertEquals(59, ((Number) detalle.get("uni_medida")).intValue());
+        assertThrows(DataAccessException.class,
+                () -> jdbc.update("UPDATE venta_detalle SET uni_medida = 99 WHERE id = ?", linea));
     }
 
     private RegistroVentaRequest canasta(int cantidad) {

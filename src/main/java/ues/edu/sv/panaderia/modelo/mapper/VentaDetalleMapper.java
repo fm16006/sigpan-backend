@@ -31,6 +31,8 @@ public class VentaDetalleMapper {
                 .precioUnitarioSinIva(CalculadoraIva.precioSinIva(detalle.getPrecio(), exento,
                         !Boolean.FALSE.equals(venta.getAplicaIva()), !Boolean.FALSE.equals(venta.getIvaIncluido()),
                         venta.getTasaIvaAplicada()))
+                .tipoItem(detalle.getTipoItem())
+                .uniMedida(detalle.getUniMedida())
                 .build();
     }
 }

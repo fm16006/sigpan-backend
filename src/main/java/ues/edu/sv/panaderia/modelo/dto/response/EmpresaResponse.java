@@ -28,6 +28,11 @@ public class EmpresaResponse {
     private Boolean ivaIncluido;
     /** Porcentaje (13.00 = 13 %). */
     private BigDecimal tasaIva;
+    /** HU-36: emisor en el DTE (CAT-019, CAT-012, CAT-013 y CAT-009). */
+    private String codActividad;
+    private String departamento;
+    private String municipio;
+    private String tipoEstablecimiento;
     private String logoUrl;
     private LocalDateTime actualizadoEn;
 }
