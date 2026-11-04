@@ -521,7 +521,14 @@ public class VentaService {
                 .estado(estado)
                 .aplicaIva(cotizacion.getAplicaIva())
                 .ivaIncluido(cotizacion.getIvaIncluido())
-                .tasaIvaAplicada(cotizacion.getTasaIva());
+                .tasaIvaAplicada(cotizacion.getTasaIva())
+                // HU-31: los montos se guardan al insertar; despues la base no deja cambiarlos (V42).
+                .subtotal(cotizacion.getSubtotal())
+                .descuento(cotizacion.getDescuento())
+                .total(cotizacion.getTotal())
+                .ventasGravadas(cotizacion.getVentasGravadas())
+                .ventasExentas(cotizacion.getVentasExentas())
+                .iva(cotizacion.getIva());
 
         if (TIPO_MOSTRADOR.equals(tipo)) {
             CalculadoraPago.Pago pago = CalculadoraPago.cobrar(request.getMetodoPago(), cotizacion.getTotal(),
@@ -575,13 +582,6 @@ public class VentaService {
         }
 
         ventaDetalleRepository.saveAll(detalles);
-
-        venta.setSubtotal(cotizacion.getSubtotal());
-        venta.setDescuento(cotizacion.getDescuento());
-        venta.setTotal(cotizacion.getTotal());
-        venta.setVentasGravadas(cotizacion.getVentasGravadas());
-        venta.setVentasExentas(cotizacion.getVentasExentas());
-        venta.setIva(cotizacion.getIva());
 
         if (esPedido(tipo)) {
             registrarHistorial(venta, estado, responsableId);
