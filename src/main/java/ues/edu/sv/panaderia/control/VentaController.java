@@ -290,7 +290,7 @@ public class VentaController {
             @Valid @RequestBody RegistroVentaRequest request
     ) {
 
-        return ResponseEntity.ok(consultasVentaService.conSugerencias(ventaService.cotizar(request), request.getLineas()));
+        return ResponseEntity.ok(consultasVentaService.cotizarConSugerencias(request.getLineas()));
     }
 
     @Operation(

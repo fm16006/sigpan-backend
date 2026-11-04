@@ -159,6 +159,12 @@ class VentaServiceTest {
                     .sucursal(principal).cantidad(existencias.get(producto.getId())).build();
         });
 
+        // El motor carga la canasta en lote (HU-32); se responde con los mismos productos que cada prueba fija por id.
+        lenient().when(productoRepository.findAllById(any())).thenAnswer(i -> {
+            List<Producto> encontrados = new ArrayList<>();
+            i.<Iterable<Integer>>getArgument(0).forEach(id -> productoRepository.findById(id).ifPresent(encontrados::add));
+            return encontrados;
+        });
         lenient().when(inventarioSucursalService.principal()).thenReturn(principal);
         lenient().when(turnoCajaRepository.findFirstByUsuarioIdAndEstado(anyInt(), eq(TurnoCaja.ABIERTO)))
                 .thenAnswer(i -> Optional.of(TurnoCaja.builder().id(5).caja(caja01)
