@@ -289,7 +289,10 @@ public class PromocionService {
         promocionCategoriaRepository.flush();
     }
 
-    /** Largo maximo del JSON que cabe en la columna `valor` de la bitacora (VARCHAR 1000), con margen. */
+    /**
+     * Largo maximo del JSON de una promocion en la bitacora. La columna `valor` ya no tiene tope (V42, DEF-22);
+     * se conserva para que el registro siga siendo legible cuando el alcance tiene muchos productos.
+     */
     private static final int LARGO_MAXIMO_BITACORA = 900;
 
     /**
