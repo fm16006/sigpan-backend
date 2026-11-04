@@ -69,6 +69,13 @@ public class VentaResponse {
     private String motivoAnulacion;
     private java.time.LocalDateTime fechaAnulacion;
 
+    /** HU-69: quien anulo y quien autorizo la anulacion; solo en la consulta de una venta. */
+    private String anuladaPor;
+    private String autorizadaPor;
+
+    /** HU-68: turno de caja de la venta de mostrador. */
+    private Integer turnoId;
+
     /** Estado al que avanza el pedido con un gesto; nulo si ya termino. */
     private String siguienteEstado;
 

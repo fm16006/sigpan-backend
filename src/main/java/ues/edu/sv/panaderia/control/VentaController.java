@@ -325,9 +325,11 @@ public class VentaController {
     )
     @ApiResponse(responseCode = "200", description = "Pedidos obtenidos")
     @GetMapping("/pedidos")
-    public ResponseEntity<List<VentaResponse>> pedidosEnLinea() {
+    public ResponseEntity<List<VentaResponse>> pedidosEnLinea(
+            @RequestParam(defaultValue = "false") boolean enCurso
+    ) {
 
-        return ResponseEntity.ok(ventaService.pedidosEnLinea());
+        return ResponseEntity.ok(ventaService.pedidosEnLinea(enCurso));
     }
 
     @Operation(

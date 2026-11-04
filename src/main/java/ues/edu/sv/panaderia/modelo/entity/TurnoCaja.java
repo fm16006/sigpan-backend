@@ -54,6 +54,19 @@ public class TurnoCaja {
     @Column(length = 255)
     private String observacion;
 
+    /** HU-68 / DEF-17: totales congelados al cerrar; nulos mientras el turno sigue abierto. */
+    @Column(name = "cantidad_ventas")
+    private Integer cantidadVentas;
+
+    @Column(name = "total_ventas", precision = 10, scale = 2)
+    private BigDecimal totalVentas;
+
+    @Column(name = "efectivo_ventas", precision = 10, scale = 2)
+    private BigDecimal efectivoVentas;
+
+    @Column(name = "tarjeta_ventas", precision = 10, scale = 2)
+    private BigDecimal tarjetaVentas;
+
     /** HU-68: quien cerro el turno; distinto del cajero cuando lo cerro el administrador. */
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "cerrado_por")

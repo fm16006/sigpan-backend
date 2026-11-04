@@ -172,6 +172,9 @@ class SeguridadConfigTest {
     @MockitoBean
     private ues.edu.sv.panaderia.service.PrecioProductoService precioProductoService;
 
+    @MockitoBean
+    private ues.edu.sv.panaderia.service.HistorialVentasService historialVentasService;
+
     @BeforeEach
     void reportesSimulados() {
         ReporteService.Archivo archivo = new ReporteService.Archivo("r.bin", "application/octet-stream", new byte[]{1});
@@ -249,7 +252,21 @@ class SeguridadConfigTest {
             "CLIENTE,         GET,   /turnos/cajas,        403",
             "ANONIMO,         GET,   /turnos/cajas,        401",
             "CAJERO,          GET,   /turnos/cajeros,      200",
-            "AUDITOR,         GET,   /turnos/cajeros,      403",
+            "AUDITOR,         GET,   /turnos/cajeros,      200",
+            "AUDITOR,         GET,   /turnos/historial,    200",
+            "CAJERO,          GET,   /turnos/historial,    200",
+            "CLIENTE,         GET,   /turnos/historial,    403",
+            "ANONIMO,         GET,   /turnos/historial,    401",
+            "AUDITOR,         GET,   /turnos/1/ventas,     200",
+            "DESPACHADOR,     GET,   /turnos/1/ventas,     403",
+            "AUDITOR,         POST,  /turnos/abrir,        403",
+            "AUDITOR,         GET,   /ventas/historial,    200",
+            "CAJERO,          GET,   /ventas/historial,    200",
+            "DESPACHADOR,     GET,   /ventas/historial,    200",
+            "BODEGUERO,       GET,   /ventas/historial,    403",
+            "CLIENTE,         GET,   /ventas/historial,    403",
+            "ANONIMO,         GET,   /ventas/historial,    401",
+            "AUDITOR,         GET,   /ventas/1/consulta,   200",
             "CAJERO,          POST,  /turnos/1/cambiar-cajero, 422",
             "DESPACHADOR,     POST,  /turnos/1/cambiar-cajero, 403",
             "ANONIMO,         POST,  /turnos/1/cambiar-cajero, 401",
