@@ -67,7 +67,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         EmpresaController.class, SucursalController.class,
         CompraController.class, ProveedorController.class, InventarioController.class,
         CategoriaController.class, ComboController.class, ReporteController.class,
-        TurnoCajaController.class, LiquidacionController.class, OfertaCatalogoController.class,
+        TurnoCajaController.class, ues.edu.sv.panaderia.control.CajaController.class, LiquidacionController.class, OfertaCatalogoController.class,
         ues.edu.sv.panaderia.control.InventarioInsumosController.class,
         ues.edu.sv.panaderia.control.TomaFisicaController.class,
         ues.edu.sv.panaderia.control.VentaConsultasController.class,
@@ -87,6 +87,9 @@ class SeguridadConfigTest {
 
     @MockitoBean
     private ProductoService productoService;
+
+    @MockitoBean
+    private ues.edu.sv.panaderia.service.CajaService cajaService;
 
     @MockitoBean
     private ues.edu.sv.panaderia.service.FormulaVersionService formulaVersionService;
@@ -251,6 +254,12 @@ class SeguridadConfigTest {
             "AUDITOR,         POST,  /turnos/1/cerrar,     403",
             "CLIENTE,         GET,   /turnos/cajas,        403",
             "ANONIMO,         GET,   /turnos/cajas,        401",
+            "ADMINISTRADOR,   GET,   /cajas,               200",
+            "ADMINISTRADOR,   PATCH, /cajas/1/desactivar,  200",
+            "CAJERO,          GET,   /cajas,               403",
+            "CAJERO,          POST,  /cajas,               403",
+            "AUDITOR,         PATCH, /cajas/1/activar,     403",
+            "ANONIMO,         GET,   /cajas,               401",
             "CAJERO,          GET,   /turnos/cajeros,      200",
             "AUDITOR,         GET,   /turnos/cajeros,      200",
             "AUDITOR,         GET,   /turnos/historial,    200",
