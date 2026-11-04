@@ -2,6 +2,7 @@ package ues.edu.sv.panaderia.service;
 
 import ues.edu.sv.panaderia.modelo.dto.response.SugerenciaResponse;
 
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -17,9 +18,14 @@ final class SugerenciasCanasta {
     private SugerenciasCanasta() {
     }
 
+    /**
+     * {@code existencia}: existencia actual de un producto. Solo se consulta para el producto que le falta a un
+     * combo, y si no alcanza para completarlo no se sugiere (HU-33: no se ofrece lo que no se puede vender).
+     */
     static List<SugerenciaResponse> calcular(Map<Integer, Integer> canasta, MotorPromocionesService.Reglas reglas,
                                              Function<Integer, String> nombreProducto,
-                                             Function<Integer, String> nombreCombo) {
+                                             Function<Integer, String> nombreCombo,
+                                             Function<Integer, BigDecimal> existencia) {
 
         List<SugerenciaResponse> sugerencias = new ArrayList<>();
 
@@ -48,6 +54,10 @@ final class SugerenciasCanasta {
                 continue;
             }
             Map.Entry<Integer, Integer> falta = incompletos.get(0);
+            BigDecimal hay = existencia.apply(falta.getKey());
+            if (hay == null || hay.compareTo(BigDecimal.valueOf(falta.getValue())) < 0) {
+                continue;
+            }
             int faltan = falta.getValue() - canasta.getOrDefault(falta.getKey(), 0);
             String producto = nombreProducto.apply(falta.getKey());
             String nombre = nombreCombo.apply(combo.id());

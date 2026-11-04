@@ -80,9 +80,11 @@ public class ConsultasVentaService {
         lineas.forEach(l -> canasta.merge(l.getProductoId(), l.getCantidad(), Integer::sum));
         Map<Integer, String> productos = new java.util.HashMap<>();
         Map<Integer, String> combos = new java.util.HashMap<>();
+        Map<Integer, BigDecimal> existencias = new java.util.HashMap<>();
         cotizacion.setSugerencias(SugerenciasCanasta.calcular(canasta, reglas,
                 id -> productos.computeIfAbsent(id, k -> productoRepository.findById(k).map(Producto::getNombre).orElse("producto")),
-                id -> combos.computeIfAbsent(id, k -> comboRepository.findById(k).map(Combo::getNombre).orElse("del día"))));
+                id -> combos.computeIfAbsent(id, k -> comboRepository.findById(k).map(Combo::getNombre).orElse("del día")),
+                id -> existencias.computeIfAbsent(id, inventarioSucursalService::existenciaProducto)));
         return cotizacion;
     }
 
