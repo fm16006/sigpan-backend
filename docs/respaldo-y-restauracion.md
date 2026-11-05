@@ -36,7 +36,7 @@ Para probarlo sin esperar a la noche: Actions → **Respaldo diario** → *Run w
 
 ## Restauración paso a paso
 
-Requiere `psql`, `pg_restore` (PostgreSQL 17) y `az`, en Linux.
+Requiere `psql`, `pg_restore` (PostgreSQL 18, la versión de la base en Azure) y `az`, en Linux.
 
 1. **Elegir el respaldo.** Listar los disponibles:
    ```bash
