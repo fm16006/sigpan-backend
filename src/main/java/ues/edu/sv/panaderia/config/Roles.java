@@ -16,6 +16,12 @@ public final class Roles {
     public static final List<String> BASE =
             List.of(ADMINISTRADOR, JEFE_PRODUCCION, BODEGUERO, CAJERO, DESPACHADOR, CLIENTE, AUDITOR);
 
+    /**
+     * Roles que ven costos y margenes (HU-03: el cajero nunca los ve). Son los que ya leen costos en compras,
+     * kardex y reportes; el catalogo es publico y no los lleva.
+     */
+    public static final List<String> CON_COSTOS = List.of(ADMINISTRADOR, JEFE_PRODUCCION, BODEGUERO, AUDITOR);
+
     private Roles() {
     }
 }

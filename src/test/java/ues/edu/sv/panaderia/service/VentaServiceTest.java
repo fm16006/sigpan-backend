@@ -33,6 +33,8 @@ import ues.edu.sv.panaderia.excepcion.SolicitudInvalidaException;
 import ues.edu.sv.panaderia.modelo.dto.request.LineaVentaRequest;
 import ues.edu.sv.panaderia.modelo.dto.request.RegistroVentaRequest;
 import ues.edu.sv.panaderia.modelo.dto.response.CorteCajaResponse;
+import ues.edu.sv.panaderia.modelo.dto.response.CotizacionResponse;
+import ues.edu.sv.panaderia.modelo.dto.response.LineaCotizadaResponse;
 import ues.edu.sv.panaderia.modelo.dto.response.VentaDetalleResponse;
 import ues.edu.sv.panaderia.modelo.dto.response.VentaResponse;
 import ues.edu.sv.panaderia.modelo.entity.Producto;
@@ -252,6 +254,41 @@ class VentaServiceTest {
         VentaResponse venta = service.registrarPedido(lineas(1, 1), 9);
 
         assertEquals(null, venta.getCajaId());
+    }
+
+    @Test
+    @DisplayName("Un total negativo nunca se persiste: se rechaza antes de guardar la venta o mover el inventario")
+    void totalNegativoNoSePersiste() throws Exception {
+        when(productoRepository.findById(1)).thenReturn(Optional.of(producto(1, "0.50", true)));
+        MotorPromocionesService motorDefectuoso = org.mockito.Mockito.mock(MotorPromocionesService.class);
+        when(motorDefectuoso.cotizar(any())).thenReturn(CotizacionResponse.builder()
+                .lineas(List.of(LineaCotizadaResponse.builder().productoId(1).cantidad(1)
+                        .precioUnitario(new BigDecimal("0.50")).subtotal(new BigDecimal("-0.50"))
+                        .descuento(BigDecimal.ZERO).total(new BigDecimal("-0.50")).exento(false).build()))
+                .subtotal(new BigDecimal("-0.50")).descuento(BigDecimal.ZERO).total(new BigDecimal("-0.50")).build());
+        org.springframework.test.util.ReflectionTestUtils.setField(service, "motorPromociones", motorDefectuoso);
+
+        assertThrows(SolicitudInvalidaException.class, () -> service.registrarPedido(lineas(1, 1), 7));
+
+        verify(ventaRepository, never()).save(any());
+        verify(movimientoInventarioService, never()).crear(any(MovimientoProductoRequest.class));
+    }
+
+    @Test
+    @DisplayName("C-7: mensajes de la API sin voseo y con tildes (estado, turno, retiro)")
+    void mensajesSinVoseo() {
+        when(turnoCajaRepository.findFirstByUsuarioIdAndEstado(7, TurnoCaja.ABIERTO)).thenReturn(Optional.empty());
+        assertEquals("Abre un turno de caja antes de vender.", assertThrows(ConflictoException.class,
+                () -> service.registrarMostrador(lineas(1, 1), 7)).getMessage());
+
+        assertEquals("Estado no válido: LISTISIMO", assertThrows(SolicitudInvalidaException.class,
+                () -> service.cambiarEstadoPedido(50, "LISTISIMO", 7)).getMessage());
+
+        when(productoRepository.findById(1)).thenReturn(Optional.of(producto(1, "2.00", true)));
+        RegistroVentaRequest pedido = lineas(1, 1);
+        pedido.setModalidad("VOLANDO");
+        assertEquals("Elige retiro en tienda o entrega a domicilio.", assertThrows(SolicitudInvalidaException.class,
+                () -> service.registrarPedido(pedido, 7)).getMessage());
     }
 
     @Test

@@ -1,5 +1,6 @@
 package ues.edu.sv.panaderia.modelo.dto.response;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
@@ -60,6 +61,10 @@ public class ProductoResponse {
     private Boolean exentoIva;
     private Integer anticipacionHoras;
 
-    /** Solo REVENTA: costo promedio ponderado de sus compras. Null para los elaborados. */
+    /**
+     * Solo REVENTA: costo promedio ponderado de sus compras. Es informacion de negocio: solo la ven los roles de
+     * {@code Roles.CON_COSTOS}; para el resto (el catalogo es publico) es null y el campo no sale en el JSON.
+     */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
     private BigDecimal costoPromedio;
 }

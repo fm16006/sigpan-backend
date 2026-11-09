@@ -24,4 +24,12 @@ public final class UsuarioActual {
             return Optional.empty();
         }
     }
+
+    /** Si quien llama tiene un rol de {@link Roles#CON_COSTOS}. Anonimo, cliente, cajero y despachador: no. */
+    public static boolean veCostos() {
+
+        Authentication autenticacion = SecurityContextHolder.getContext().getAuthentication();
+        return autenticacion != null && autenticacion.isAuthenticated() && autenticacion.getAuthorities().stream()
+                .anyMatch(permiso -> Roles.CON_COSTOS.stream().anyMatch(rol -> permiso.getAuthority().equals("ROLE_" + rol)));
+    }
 }

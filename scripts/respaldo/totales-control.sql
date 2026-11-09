@@ -1,5 +1,9 @@
--- HU-51: totales de control. Se corren en produccion y en la copia restaurada; deben coincidir.
+-- HU-51: totales de control. Se corren en la base de origen y en la copia restaurada; deben coincidir.
 -- Uso: psql -v dia=AAAA-MM-DD -f totales-control.sql
+-- "dia" es el ultimo dia completo anterior al respaldo (las ventas de ese dia ya no cambian).
+-- La version de Flyway se toma por orden de aplicacion (installed_rank), no como texto:
+-- como texto, max('44') devolveria '9'. En una base creada desde cero, "migraciones aplicadas"
+-- vale 41 (V1 a V44 sin V4, V24 ni V27) y la ultima version vale 44.
 \pset footer off
 SELECT 'ventas del dia'        AS control, count(*)::text AS valor FROM ventas
  WHERE fecha >= :'dia'::date AND fecha < :'dia'::date + 1
@@ -21,4 +25,9 @@ SELECT 'usuarios',              count(*)::text FROM usuarios
 UNION ALL
 SELECT 'bitacora',              count(*)::text FROM logs
 UNION ALL
-SELECT 'migracion flyway',      max(version) FROM flyway_schema_history WHERE success;
+SELECT 'migraciones aplicadas', count(*)::text FROM flyway_schema_history WHERE success AND version IS NOT NULL
+UNION ALL
+SELECT 'migracion flyway',      version FROM (
+    SELECT version FROM flyway_schema_history
+     WHERE success AND version IS NOT NULL
+     ORDER BY installed_rank DESC LIMIT 1) ultima;

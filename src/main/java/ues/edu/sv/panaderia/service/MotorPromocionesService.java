@@ -94,7 +94,7 @@ public class MotorPromocionesService {
 
         Map<Integer, Integer> cantidades = new LinkedHashMap<>();
         for (LineaVentaRequest linea : lineas) {
-            cantidades.merge(linea.getProductoId(), linea.getCantidad(), Integer::sum);
+            cantidades.merge(linea.getProductoId(), linea.getCantidad(), LineaVentaRequest::sumar);
         }
 
         // Toda la canasta en una sola consulta, no una por producto.
@@ -340,13 +340,18 @@ public class MotorPromocionesService {
             Aporte aporte = aplicados.get(productoId);
             BigDecimal descuento = aporte == null ? BigDecimal.ZERO : aporte.monto();
             descuentoTotal = descuentoTotal.add(descuento);
+            BigDecimal totalLinea = bruto.subtract(descuento);
+            // Defensa en profundidad: ninguna linea (ni el total, que es su suma) puede salir negativa.
+            if (totalLinea.signum() < 0) {
+                throw new SolicitudInvalidaException("No se puede cotizar: el total de la canasta no puede ser negativo.");
+            }
             lineas.add(LineaCotizadaResponse.builder()
                     .productoId(productoId)
                     .cantidad(linea.getValue())
                     .precioUnitario(precios.get(productoId))
                     .subtotal(bruto)
                     .descuento(descuento)
-                    .total(bruto.subtract(descuento))
+                    .total(totalLinea)
                     .regla(aporte == null ? null : aporte.regla())
                     .exento(false)
                     .build());

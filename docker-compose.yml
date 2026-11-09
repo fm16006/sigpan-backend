@@ -1,8 +1,13 @@
-# Entorno completo (API, base y frontend): docker compose up -d --build
-# El frontend se construye desde ../sigpan-frontend; solo el backend: docker compose up -d --build api
+# Entorno completo de DESARROLLO (API, base y frontend): docker compose up -d --build
+# Lee POSTGRES_PASSWORD y JWT_SECRETO del .env de esta carpeta (cp .env.ejemplo .env); son obligatorias.
+# El frontend se construye desde FRONTEND_DIR (por defecto ../sigpan-frontend, el repositorio vecino).
+#   En Producto Final/sigpan-completo la carpeta se llama frontend: FRONTEND_DIR=../frontend docker compose up -d --build
+#   (para ese paquete es mas simple usar el docker-compose.yml de la carpeta raiz, que ya incluye la semilla).
+# Solo el backend y la base: docker compose up -d --build api
 # Todas las pruebas con cobertura: docker compose --profile pruebas run --rm pruebas
-# POSTGRES_PASSWORD y JWT_SECRETO son obligatorias.
 # Los limites de memoria mantienen el entorno liviano en equipos de 8 GB.
+# Con este compose no hay semilla: la base nace vacia (solo los 7 roles) y el primer administrador
+# se crea como indica el README.
 
 services:
   postgres:
@@ -47,7 +52,7 @@ services:
       - "8080:8080"
 
   frontend:
-    build: ../sigpan-frontend
+    build: ${FRONTEND_DIR:-../sigpan-frontend}
     restart: unless-stopped
     mem_limit: 64m
     cpus: 0.5

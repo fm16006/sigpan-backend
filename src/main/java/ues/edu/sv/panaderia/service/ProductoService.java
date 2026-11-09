@@ -10,6 +10,7 @@ import org.springframework.transaction.annotation.Transactional;
 import ues.edu.sv.panaderia.config.CanalVenta;
 import ues.edu.sv.panaderia.config.TipoEvento;
 import ues.edu.sv.panaderia.config.TipoProducto;
+import ues.edu.sv.panaderia.config.UsuarioActual;
 import ues.edu.sv.panaderia.excepcion.AccesoDenegadoException;
 import ues.edu.sv.panaderia.excepcion.ConflictoException;
 import ues.edu.sv.panaderia.excepcion.SolicitudInvalidaException;
@@ -251,12 +252,14 @@ public class ProductoService {
     private List<ProductoResponse> respuestas(List<Producto> productos) {
 
         Map<Integer, BigDecimal> existencias = inventarioSucursalService.existenciasProductos();
+        // El catalogo es publico: el costo de compra solo se calcula (y se envia) a los roles que ven costos.
+        boolean veCostos = UsuarioActual.veCostos();
 
         return productos.stream()
                 .map(producto -> {
                     ProductoResponse respuesta = productoMapper.toResponse(
                             producto, existencias.getOrDefault(producto.getId(), BigDecimal.ZERO));
-                    respuesta.setCostoPromedio(producto.esReventa()
+                    respuesta.setCostoPromedio(veCostos && producto.esReventa()
                             ? movimientoInventarioService.costoVigenteDelProducto(producto.getId())
                             : null);
                     return respuesta;
