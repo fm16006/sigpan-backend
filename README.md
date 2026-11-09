@@ -10,7 +10,7 @@ API REST del Sistema Integral de Gestión de Panadería en Línea.
 |---|---|
 | Lenguaje | Java 21 |
 | Framework | Spring Boot 3.5 |
-| Base de datos | PostgreSQL 17 |
+| Base de datos | PostgreSQL 17 (local, CI y Compose); PostgreSQL 18 en Azure |
 | Persistencia | Spring Data JPA y Flyway |
 | Documentación de API | springdoc-openapi (Swagger UI) |
 | Correo | Azure Communication Services |
@@ -19,16 +19,26 @@ API REST del Sistema Integral de Gestión de Panadería en Línea.
 
 ## Requisitos
 
-- JDK 21
-- Maven 3.9+ o el wrapper incluido (`./mvnw`)
-- PostgreSQL, local o con `docker-compose.dev.yml`
+- JDK 21 (Eclipse Temurin)
+- Maven 3.9+ o el wrapper incluido (`./mvnw`; descarga Maven 3.9.16)
+- Docker (con Compose v2) para la base: PostgreSQL 17 en `docker-compose.dev.yml`, o un PostgreSQL 17 instalado
 
-## Puesta en marcha
+## Puesta en marcha (desarrollo)
+
+Desde esta carpeta (`backend/` en `Producto Final/sigpan-completo`; `sigpan-backend/` en
+`Código Fuente`):
 
 ```bash
-cp .env.ejemplo .env      # rellenar los valores
-./mvnw spring-boot:run
+cp .env.ejemplo .env                                 # en Windows: copy .env.ejemplo .env
+docker compose -f docker-compose.dev.yml up -d       # PostgreSQL 17 en 127.0.0.1:5432
+./mvnw spring-boot:run                               # en Windows: mvnw.cmd spring-boot:run
 ```
+
+El `.env.ejemplo` ya trae todo lo necesario para localhost (`POSTGRES_PASSWORD` y `DB_PASSWORD`
+iguales, `JWT_SECRETO` de demostración, `JPA_DDL_AUTO=validate`, `JWT_MINUTOS=15`,
+`COOKIE_SAME_SITE=Lax` y `COOKIE_SEGURA=false`). Son valores de desarrollo: para un servidor con
+HTTPS cambie `COOKIE_SAME_SITE=None` y `COOKIE_SEGURA=true`, defina su propio `JWT_SECRETO`
+(`openssl rand -base64 48`), `DB_SSLMODE=require` y las URL y orígenes reales.
 
 | Servicio | URL |
 |---|---|
@@ -36,19 +46,26 @@ cp .env.ejemplo .env      # rellenar los valores
 | Swagger UI | http://localhost:8080/swagger-ui.html |
 | Esquema OpenAPI | http://localhost:8080/v3/api-docs |
 
-Para levantar la base, la API y el frontend (`http://localhost:4200`, requiere `../sigpan-frontend`) con un solo comando:
+Al arrancar, Flyway aplica las migraciones (41 archivos, V1 a V44; faltan V4, V24 y V27) y
+`RolSeeder` crea los roles que falten. La base nace sin usuarios. Para cargar las 7 cuentas de
+demostración y unos productos (solo en el paquete `sigpan-completo`):
 
 ```bash
-POSTGRES_PASSWORD=... JWT_SECRETO=... docker compose up -d --build
+docker compose -f docker-compose.dev.yml exec -T postgres psql -U panaderia -d panaderia -v ON_ERROR_STOP=1 -f - < ../semilla/semilla.sql
 ```
 
-Solo la base local, con Docker (puerto 5432):
+Las cuentas usan la clave pública `Pan12345`: solo para desarrollo local.
+
+Para levantar la base, la API y el frontend (`http://localhost:4200`) con Compose desde esta
+carpeta hace falta el frontend vecino (`../sigpan-frontend`, o `FRONTEND_DIR=../frontend` en
+`sigpan-completo`) y `POSTGRES_PASSWORD` y `JWT_SECRETO` en el `.env`:
 
 ```bash
-docker compose -f docker-compose.dev.yml up -d
+docker compose up -d --build
 ```
 
-Al arrancar, Flyway aplica las migraciones y `RolSeeder` crea los roles que falten.
+En `sigpan-completo` es más simple usar el `docker-compose.yml` de la carpeta raíz, que además
+carga la semilla.
 
 ## Variables de entorno
 
@@ -60,7 +77,7 @@ sobre el archivo.
 | `DB_HOST`, `DB_PORT`, `DB_NAME` | Ubicación de PostgreSQL |
 | `DB_USER`, `DB_PASSWORD` | Credenciales de la base |
 | `DB_SSLMODE` | `require` en Azure, `disable` o `prefer` en local |
-| `DB_SCHEMA`, `JPA_DDL_AUTO`, `JPA_SHOW_SQL` | Esquema y comportamiento de Hibernate |
+| `DB_SCHEMA`, `JPA_DDL_AUTO`, `JPA_SHOW_SQL` | Esquema y comportamiento de Hibernate (`validate`: solo comprueba el esquema que crea Flyway) |
 | `APP_URL_PUBLICA` | URL de esta API; se usa en el enlace del correo |
 | `APP_URL_FRONTEND` | A dónde se redirige tras confirmar la cuenta |
 | `AZURE_EMAIL_CONNECTION_STRING`, `AZURE_EMAIL_REMITENTE` | Envío de correos |
@@ -68,9 +85,10 @@ sobre el archivo.
 | `AZURE_STORAGE_CONNECTION_STRING`, `AZURE_STORAGE_CONTENEDOR` | Almacenamiento de imágenes |
 | `APP_ROL_POR_DEFECTO`, `APP_HORAS_VIGENCIA_TOKEN` | Rol y vigencia del enlace de registro |
 | `JWT_SECRETO` | Firma de los tokens; mínimo 32 caracteres, distinto en cada ambiente |
-| `JWT_MINUTOS`, `REFRESCO_DIAS` | Vigencia del token de acceso (15, menor que la inactividad de 30) y de la sesión (7) |
+| `JWT_MINUTOS`, `REFRESCO_DIAS` | Vigencia del token de acceso (15 minutos, menor que la inactividad de 30) y de la sesión (7 días) |
 | `CORS_ORIGENES` | Orígenes del frontend permitidos, separados por coma |
-| `COOKIE_SAME_SITE`, `COOKIE_SEGURA` | Atributos de la cookie de sesión (`None` y `true` por defecto) |
+| `COOKIE_SAME_SITE`, `COOKIE_SEGURA` | Atributos de la cookie de sesión. El código usa `None` y `true` (HTTPS con web y API en dominios distintos); `.env.ejemplo` pone `Lax` y `false` para localhost |
+| `POSTGRES_PASSWORD`, `POSTGRES_USER`, `POSTGRES_DB` | Solo para Docker Compose: contraseña, usuario y nombre de la base que crea el contenedor (`panaderia`); `DB_PASSWORD` debe coincidir con `POSTGRES_PASSWORD` |
 
 ## Estructura
 
@@ -168,18 +186,29 @@ JWT_SECRETO=clave-de-pruebas-con-mas-de-32-caracteres AZURE_EMAIL_HABILITADO=fal
 Con Docker, sin instalar nada más, todas las pruebas con cobertura contra PostgreSQL 17:
 
 ```bash
-POSTGRES_PASSWORD=... JWT_SECRETO=... docker compose --profile pruebas run --rm pruebas
+docker compose --profile pruebas run --rm pruebas
 ```
 
-El informe queda en `target/docker/site/jacoco/index.html`.
+(con `POSTGRES_PASSWORD` y `JWT_SECRETO` en el `.env`). El informe queda en
+`target/docker/site/jacoco/index.html`.
 
 Las pruebas no leen el `.env`: las de integración usan la base indicada en las variables y fallan
-si no se indica. Solo unitarias: `./mvnw test '-Dtest=!PanaderiaApplicationTests,!*IntegracionTest'
+si no se indica. Las de concurrencia (`Concurrencia*IntegracionTest`, `RollbackVentaIntegracionTest`)
+ejecutan `SET LOCAL session_replication_role = replica`, por lo que el usuario de la base de
+pruebas debe ser superusuario (lo es en el contenedor de `docker-compose.yml` y en el PostgreSQL de
+servicio de la CI). Solo unitarias: `./mvnw test '-Dtest=!PanaderiaApplicationTests,!*IntegracionTest'
 -Dsurefire.failIfNoSpecifiedTests=false`. El informe de cobertura queda en `target/site/jacoco`.
+
+## Respaldo y restauración
+
+`scripts/respaldo/` trae los scripts de respaldo y restauración (Azure y local con Docker). El
+procedimiento, el criterio de éxito y el registro de pruebas están en
+[`docs/respaldo-y-restauracion.md`](docs/respaldo-y-restauracion.md).
 
 ## Despliegue
 
-Cada push a `deploy/azure-dev` ejecuta las pruebas y publica en Azure App Service
-(`.github/workflows/deploy-azure-dev.yml`). La creación de los recursos y la configuración
-están en [`docs/despliegue-azure.md`](docs/despliegue-azure.md).
-
+La rama de referencia de producción es `main`. El repositorio conserva el despliegue disparado por
+`push` a `deploy/azure-dev`: ese `push` ejecuta las pruebas y publica en Azure App Service
+(`.github/workflows/deploy-azure-dev.yml`) la API en https://api.student-ues.me; el repositorio de la
+web hace lo mismo con el cliente en https://sigpan.student-ues.me. La creación de los recursos y la
+configuración están en [`docs/despliegue-azure.md`](docs/despliegue-azure.md).

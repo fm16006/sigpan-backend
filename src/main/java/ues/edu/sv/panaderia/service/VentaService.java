@@ -166,7 +166,7 @@ public class VentaService {
                 .toList();
     }
 
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public VentaResponse registrarPedido(RegistroVentaRequest request, Integer usuarioId)
             throws JsonProcessingException {
 
@@ -174,7 +174,7 @@ public class VentaService {
     }
 
     /** HU-55: encargo tomado por el personal a nombre de un cliente; el historial guarda quien lo tomo. */
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public VentaResponse registrarEncargo(RegistroVentaRequest request, Integer clienteId, Integer empleadoId)
             throws JsonProcessingException {
 
@@ -187,7 +187,7 @@ public class VentaService {
         return registrar(request, clienteId, TIPO_ENCARGO, PENDIENTE, empleadoId);
     }
 
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public VentaResponse registrarMostrador(RegistroVentaRequest request, Integer usuarioId)
             throws JsonProcessingException {
 
@@ -248,7 +248,7 @@ public class VentaService {
         return response;
     }
 
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public VentaResponse cambiarEstadoPedido(Integer id, String estado) throws JsonProcessingException {
 
         return cambiarEstadoPedido(id, estado, null);
@@ -273,7 +273,7 @@ public class VentaService {
     }
 
     /** HU-41: un gesto lleva el pedido a su siguiente estado. */
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public VentaResponse avanzarPedido(Integer id, Integer usuarioId) throws JsonProcessingException {
 
         Venta venta = pedido(id);
@@ -284,12 +284,12 @@ public class VentaService {
         return cambiar(venta, siguiente, usuarioId);
     }
 
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public VentaResponse cambiarEstadoPedido(Integer id, String estado, Integer usuarioId)
             throws JsonProcessingException {
 
         if (estado == null || !EstadosPedido.TODOS.contains(estado)) {
-            throw new SolicitudInvalidaException("Estado no valido: " + estado);
+            throw new SolicitudInvalidaException("Estado no válido: " + estado);
         }
         return cambiar(pedido(id), estado, usuarioId);
     }
@@ -301,7 +301,7 @@ public class VentaService {
                 .orElseThrow(() -> new RecursoNoEncontradoException("La venta no existe."));
 
         if (!esPedido(venta.getTipo())) {
-            throw new ConflictoException("Solo los pedidos en linea o por encargo cambian de estado.");
+            throw new ConflictoException("Solo los pedidos en línea o por encargo cambian de estado.");
         }
         return venta;
     }
@@ -421,7 +421,7 @@ public class VentaService {
     private TurnoCaja turnoDeMostrador(Integer usuarioId, Integer cajaId) {
 
         TurnoCaja turno = turnoCajaRepository.findFirstByUsuarioIdAndEstado(usuarioId, TurnoCaja.ABIERTO)
-                .orElseThrow(() -> new ConflictoException("Abrí un turno de caja antes de vender."));
+                .orElseThrow(() -> new ConflictoException("Abre un turno de caja antes de vender."));
 
         if (cajaId != null && !cajaId.equals(turno.getCaja().getId())) {
             throw new SolicitudInvalidaException("Tu turno abierto es de la " + turno.getCaja().getNombre() + ".");
@@ -447,7 +447,7 @@ public class VentaService {
 
         Map<Integer, Integer> cantidades = new LinkedHashMap<>();
         for (LineaVentaRequest linea : request.getLineas()) {
-            cantidades.merge(linea.getProductoId(), linea.getCantidad(), Integer::sum);
+            cantidades.merge(linea.getProductoId(), linea.getCantidad(), LineaVentaRequest::sumar);
         }
 
         Map<Producto, Integer> lineas = new LinkedHashMap<>();
@@ -462,7 +462,7 @@ public class VentaService {
 
             if (!Boolean.TRUE.equals(producto.getActivo())) {
                 throw new SolicitudInvalidaException(
-                        "El producto '" + producto.getNombre() + "' no esta disponible.");
+                        "El producto '" + producto.getNombre() + "' no está disponible.");
             }
 
             // Interruptor manual por canal: el pedido en linea usa el de la tienda; lo demas, el del punto de venta.
@@ -503,10 +503,15 @@ public class VentaService {
         // Se recalcula siempre con la configuracion vigente al confirmar: no se confia en un total cotizado antes.
         CotizacionResponse cotizacion = calculadoraIva.aplicar(motorPromociones.cotizar(request.getLineas()));
 
+        // Nunca se persiste una venta con total negativo (V1 no tiene CHECK y la venta es inmutable despues).
+        if (cotizacion.getTotal().signum() < 0) {
+            throw new SolicitudInvalidaException("No se puede registrar: el total de la venta no puede ser negativo.");
+        }
+
         if (request.getTotalEsperado() != null && request.getTotalEsperado().compareTo(cotizacion.getTotal()) != 0) {
             throw new TotalCambioException("El total cambió de $" + request.getTotalEsperado().toPlainString()
                     + " a $" + cotizacion.getTotal().toPlainString()
-                    + " (cambiaron los precios, las promociones o el IVA). Revisá el total y volvé a cobrar.");
+                    + " (cambiaron los precios, las promociones o el IVA). Revisa el total y vuelve a cobrar.");
         }
 
         Map<Integer, LineaCotizadaResponse> cotizadas = cotizacion.getLineas().stream()
@@ -635,7 +640,7 @@ public class VentaService {
             }
             BigDecimal disponible = inventarioSucursalService.existenciaProducto(detalle.getProducto().getId());
             if (disponible.compareTo(BigDecimal.valueOf(detalle.getCantidad())) < 0) {
-                throw new ConflictoException("Registrá la producción de " + detalle.getProducto().getNombre()
+                throw new ConflictoException("Registra la producción de " + detalle.getProducto().getNombre()
                         + " antes de marcar listo el encargo (hay " + disponible.stripTrailingZeros().toPlainString()
                         + ", se necesitan " + detalle.getCantidad() + ").");
             }
@@ -677,7 +682,21 @@ public class VentaService {
         if (tipo == TipoMoviento.ENTRADA) {
             movimiento.setCostoInicial(costoVigente);
         }
-        movimientoInventarioService.crear(movimiento);
+        try {
+            movimientoInventarioService.crear(movimiento);
+        } catch (SolicitudInvalidaException e) {
+            if (tipo != TipoMoviento.SALIDA) {
+                throw e;
+            }
+            // Otro pedido se llevo la existencia entre la comprobacion de registrar() y el bloqueo de la fila:
+            // misma respuesta (400 EXISTENCIA_INSUFICIENTE, con lo disponible) que si se hubiera detectado antes.
+            BigDecimal disponible = inventario.getCantidad();
+            throw new ExistenciaInsuficienteException("No hay existencia suficiente: " + producto.getNombre()
+                    + " (disponible " + disponible.stripTrailingZeros().toPlainString()
+                    + ", solicitado " + cantidad + ").",
+                    List.of(new ExistenciaInsuficienteException.Faltante(producto.getId(), producto.getNombre(),
+                            cantidad, Math.max(0, disponible.intValue()))));
+        }
         return costoVigente;
     }
 
@@ -687,7 +706,7 @@ public class VentaService {
         String modalidad = request.getModalidad() == null || request.getModalidad().isBlank()
                 ? EstadosPedido.RETIRO : request.getModalidad().trim().toUpperCase();
         if (!EstadosPedido.RETIRO.equals(modalidad) && !EstadosPedido.ENTREGA.equals(modalidad)) {
-            throw new SolicitudInvalidaException("Elegí retiro en tienda o entrega a domicilio.");
+            throw new SolicitudInvalidaException("Elige retiro en tienda o entrega a domicilio.");
         }
 
         String direccion = request.getDireccionEntrega() == null ? null : request.getDireccionEntrega().trim();

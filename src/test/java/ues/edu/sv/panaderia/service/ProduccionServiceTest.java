@@ -122,7 +122,7 @@ class ProduccionServiceTest {
     @Test
     @DisplayName("Pasar a PRODUCION no mueve inventario")
     void enProduccionNoMueveInventario() throws Exception {
-        when(produccionRepository.findById(7)).thenReturn(Optional.of(orden("PENDIENTE", 1)));
+        when(produccionRepository.buscarParaActualizar(7)).thenReturn(Optional.of(orden("PENDIENTE", 1)));
 
         service.cambiarEstado(7, "PRODUCION");
 
@@ -133,7 +133,7 @@ class ProduccionServiceTest {
     @Test
     @DisplayName("Pasar a TERMINADO descarga insumos y da entrada al producto una sola vez")
     void terminarMueveInventario() throws Exception {
-        when(produccionRepository.findById(7)).thenReturn(Optional.of(orden("PRODUCION", 2)));
+        when(produccionRepository.buscarParaActualizar(7)).thenReturn(Optional.of(orden("PRODUCION", 2)));
 
         service.cambiarEstado(7, "TERMINADO");
 
@@ -144,7 +144,7 @@ class ProduccionServiceTest {
     @Test
     @DisplayName("Una orden terminada o cancelada no cambia de estado")
     void estadosFinales() {
-        when(produccionRepository.findById(7)).thenReturn(Optional.of(orden("TERMINADO", 1)));
+        when(produccionRepository.buscarParaActualizar(7)).thenReturn(Optional.of(orden("TERMINADO", 1)));
 
         assertThrows(ConflictoException.class, () -> service.cambiarEstado(7, "CANCELADO"));
     }
@@ -152,7 +152,7 @@ class ProduccionServiceTest {
     @Test
     @DisplayName("Cancelar no mueve inventario")
     void cancelarNoMueveInventario() throws Exception {
-        when(produccionRepository.findById(7)).thenReturn(Optional.of(orden("PENDIENTE", 1)));
+        when(produccionRepository.buscarParaActualizar(7)).thenReturn(Optional.of(orden("PENDIENTE", 1)));
 
         service.cambiarEstado(7, "CANCELADO");
 
@@ -162,7 +162,7 @@ class ProduccionServiceTest {
     @Test
     @DisplayName("Un estado inexistente se rechaza")
     void estadoInvalido() {
-        when(produccionRepository.findById(7)).thenReturn(Optional.of(orden("PENDIENTE", 1)));
+        when(produccionRepository.buscarParaActualizar(7)).thenReturn(Optional.of(orden("PENDIENTE", 1)));
 
         assertThrows(SolicitudInvalidaException.class, () -> service.cambiarEstado(7, "LISTO"));
     }
@@ -170,7 +170,7 @@ class ProduccionServiceTest {
     @Test
     @DisplayName("Si un insumo no alcanza se indica cual y cuanto falta, sin mover inventario")
     void insumoInsuficiente() throws Exception {
-        when(produccionRepository.findById(7)).thenReturn(Optional.of(orden("PENDIENTE", 6)));
+        when(produccionRepository.buscarParaActualizar(7)).thenReturn(Optional.of(orden("PENDIENTE", 6)));
 
         SolicitudInvalidaException error = assertThrows(SolicitudInvalidaException.class,
                 () -> service.cambiarEstado(7, "TERMINADO"));
@@ -255,7 +255,7 @@ class ProduccionServiceTest {
     @DisplayName("HU-21: lo obtenido entra al inventario y la diferencia queda como merma de proceso")
     void cantidadObtenida() throws Exception {
         Produccion orden = orden("PRODUCION", 2);
-        when(produccionRepository.findById(7)).thenReturn(Optional.of(orden));
+        when(produccionRepository.buscarParaActualizar(7)).thenReturn(Optional.of(orden));
 
         service.cambiarEstado(7, "TERMINADO", new BigDecimal("35"));
 
@@ -280,7 +280,7 @@ class ProduccionServiceTest {
     @DisplayName("HU-21: si sale de mas entra lo obtenido, sin merma, con el costo repartido")
     void salioDeMas() throws Exception {
         Produccion orden = orden("PRODUCION", 2);
-        when(produccionRepository.findById(7)).thenReturn(Optional.of(orden));
+        when(produccionRepository.buscarParaActualizar(7)).thenReturn(Optional.of(orden));
 
         service.cambiarEstado(7, "TERMINADO", new BigDecimal("50"));
 
@@ -292,9 +292,31 @@ class ProduccionServiceTest {
     }
 
     @Test
+    @DisplayName("HU-21: lo obtenido no puede pasar del doble de lo planificado y la orden no cambia")
+    void obtenidaConTope() throws Exception {
+        Produccion orden = orden("PRODUCION", 5);
+        when(produccionRepository.buscarParaActualizar(7)).thenReturn(Optional.of(orden));
+
+        // 5 lotes x 20 = 100 planificadas: 1 000 000 es un error de captura (antes dejaba existencia 1 000 168).
+        SolicitudInvalidaException error = assertThrows(SolicitudInvalidaException.class,
+                () -> service.cambiarEstado(7, "TERMINADO", new BigDecimal("1000000")));
+        assertEquals("La cantidad obtenida (1000000) no puede pasar del doble de lo planificado (100): máximo 200.",
+                error.getMessage());
+        assertEquals("PRODUCION", orden.getEstado());
+        verify(movimientoInventarioService, never()).crear(any(MovimientoInventarioRequest.class));
+        verify(movimientoInventarioService, never()).crear(any(MovimientoProductoRequest.class));
+        verify(produccionRepository, never()).save(any());
+
+        // El tope es inclusivo: 200 (el doble) sigue siendo valido.
+        service.cambiarEstado(7, "TERMINADO", new BigDecimal("200"));
+        assertEquals("TERMINADO", orden.getEstado());
+        assertEquals(0, new BigDecimal("-100").compareTo(orden.getMermaProceso()));
+    }
+
+    @Test
     @DisplayName("HU-21: las salidas de insumos de la orden llevan la clase PRODUCCION")
     void salidasDeInsumosConClase() throws Exception {
-        when(produccionRepository.findById(7)).thenReturn(Optional.of(orden("PRODUCION", 2)));
+        when(produccionRepository.buscarParaActualizar(7)).thenReturn(Optional.of(orden("PRODUCION", 2)));
 
         service.cambiarEstado(7, "TERMINADO");
 
@@ -315,7 +337,7 @@ class ProduccionServiceTest {
         version2.getDetalles().add(FormulaDetalle.builder().formula(version2)
                 .materiaPrima(harina).cantidad(new BigDecimal("1.5")).build());
         when(versionService.formulaConfirmada(orden)).thenReturn(version2);
-        when(produccionRepository.findById(7)).thenReturn(Optional.of(orden));
+        when(produccionRepository.buscarParaActualizar(7)).thenReturn(Optional.of(orden));
 
         service.cambiarEstado(7, "TERMINADO");
 
@@ -344,7 +366,7 @@ class ProduccionServiceTest {
     @DisplayName("Sin insumos suficientes la orden no termina y no mueve inventario")
     void insumosInsuficientes() throws Exception {
         when(inventarioSucursalService.existenciaMateria(5)).thenReturn(BigDecimal.ONE);
-        when(produccionRepository.findById(7)).thenReturn(Optional.of(orden("PENDIENTE", 1)));
+        when(produccionRepository.buscarParaActualizar(7)).thenReturn(Optional.of(orden("PENDIENTE", 1)));
 
         SolicitudInvalidaException error = assertThrows(SolicitudInvalidaException.class,
                 () -> service.cambiarEstado(7, "TERMINADO"));
@@ -358,7 +380,7 @@ class ProduccionServiceTest {
     @DisplayName("La descarga de insumos aplica la merma de la formula y redondea hacia arriba")
     void descargaAplicaMerma() throws Exception {
         formula.setPorcentajeMerma(new BigDecimal("10"));
-        when(produccionRepository.findById(7)).thenReturn(Optional.of(orden("PRODUCION", 2)));
+        when(produccionRepository.buscarParaActualizar(7)).thenReturn(Optional.of(orden("PRODUCION", 2)));
 
         service.cambiarEstado(7, "TERMINADO");
 

@@ -44,7 +44,8 @@ public class SesionService {
 
     public static final String COOKIE_REFRESCO = "refresh_token";
     private static final String RUTA_COOKIE = "/usuarios";
-    private static final String CREDENCIALES_INVALIDAS = "Correo o contrasena incorrectos.";
+    private static final String CREDENCIALES_INVALIDAS = "Correo o contraseña incorrectos.";
+    private static final String CUENTA_DESACTIVADA = "Esta cuenta está desactivada. Contacta a la administración.";
 
     private final UsuarioRepository usuarioRepository;
     private final TokenRefrescoRepository tokenRefrescoRepository;
@@ -82,7 +83,10 @@ public class SesionService {
         usuario.setBloqueadoHasta(null);
 
         if (!Boolean.TRUE.equals(usuario.getActivo())) {
-            throw new AccesoDenegadoException("Confirma tu correo antes de iniciar sesion.");
+            // Sin verificar (aun tiene su token pendiente) o desactivada por la administracion: no es el mismo aviso.
+            throw new AccesoDenegadoException(tokenVerificacionRepository.existsByUsuarioAndUsadoEnIsNull(usuario)
+                    ? "Confirma tu correo antes de iniciar sesión."
+                    : CUENTA_DESACTIVADA);
         }
 
         return emitir(usuario);
@@ -104,7 +108,7 @@ public class SesionService {
 
         if (!Boolean.TRUE.equals(usuario.getActivo())) {
             if (!tokenVerificacionRepository.existsByUsuarioAndUsadoEnIsNull(usuario)) {
-                throw new AccesoDenegadoException("Esta cuenta esta desactivada. Contacta a la administracion.");
+                throw new AccesoDenegadoException(CUENTA_DESACTIVADA);
             }
             tokenVerificacionRepository.deleteByUsuario(usuario);
             usuario.setPassword(passwordEncoder.encode(generadorToken.generar()));
@@ -118,22 +122,22 @@ public class SesionService {
     public SesionEmitida renovar(String tokenRefresco) {
 
         TokenRefresco registro = buscar(tokenRefresco)
-                .orElseThrow(() -> new NoAutenticadoException("La sesion no es valida."));
+                .orElseThrow(() -> new NoAutenticadoException("La sesión no es válida."));
 
         Usuario usuario = registro.getUsuario();
         Instant ahora = reloj.instant();
 
         if (registro.estaRevocado()) {
             tokenRefrescoRepository.revocarTodos(usuario, ahora);
-            throw new NoAutenticadoException("La sesion no es valida.");
+            throw new NoAutenticadoException("La sesión no es válida.");
         }
         if (registro.estaVencido() || !Boolean.TRUE.equals(usuario.getActivo())) {
-            throw new NoAutenticadoException("La sesion expiro. Inicia sesion de nuevo.");
+            throw new NoAutenticadoException("La sesión expiró. Inicia sesión de nuevo.");
         }
         Instant limiteInactividad = registro.getUltimaActividad()
                 .plus(propiedades.getMinutosInactividad(), ChronoUnit.MINUTES);
         if (ahora.isAfter(limiteInactividad)) {
-            throw new NoAutenticadoException("La sesion expiro por inactividad. Inicia sesion de nuevo.");
+            throw new NoAutenticadoException("La sesión expiró por inactividad. Inicia sesión de nuevo.");
         }
 
         registro.setRevocadoEn(ahora);

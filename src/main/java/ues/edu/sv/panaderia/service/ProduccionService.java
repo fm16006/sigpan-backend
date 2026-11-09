@@ -47,6 +47,9 @@ public class ProduccionService {
             ProducionEstado.CANCELADO, EnumSet.noneOf(ProducionEstado.class)
     );
 
+    /** HU-21: lo obtenido de una orden no puede pasar de este multiplo de lo planificado (sobreproduccion creible). */
+    static final BigDecimal MAXIMO_OBTENIDO_SOBRE_PLANIFICADO = new BigDecimal("2");
+
     private final ProduccionRepository produccionRepository;
     private final ProductoRepository productoRepository;
     private final FormulaRepository formulaRepository;
@@ -195,7 +198,9 @@ public class ProduccionService {
             BigDecimal cantidadObtenida
     ) throws JsonProcessingException {
 
-        Produccion produccion = buscar(id);
+        // Con bloqueo: dos cambios simultaneos a TERMINADO no pueden descargar insumos y sumar producto dos veces.
+        Produccion produccion = produccionRepository.buscarParaActualizar(id)
+                .orElseThrow(() -> new RecursoNoEncontradoException("La producción no existe"));
 
         ProducionEstado actual = estadoDe(produccion.getEstado());
         ProducionEstado destino = estadoDe(estado);
@@ -243,6 +248,14 @@ public class ProduccionService {
         BigDecimal real = obtenida == null ? planificada : obtenida;
         if (real.signum() < 0) {
             throw new SolicitudInvalidaException("La cantidad obtenida no puede ser negativa");
+        }
+        // Un error de captura (1 000 000 en una orden de 100) dejaba existencia falsa y una merma negativa.
+        BigDecimal maxima = planificada.multiply(MAXIMO_OBTENIDO_SOBRE_PLANIFICADO);
+        if (real.compareTo(maxima) > 0) {
+            throw new SolicitudInvalidaException("La cantidad obtenida ("
+                    + real.stripTrailingZeros().toPlainString() + ") no puede pasar del doble de lo planificado ("
+                    + planificada.stripTrailingZeros().toPlainString() + "): máximo "
+                    + maxima.stripTrailingZeros().toPlainString() + ".");
         }
 
         InventarioProducto inventarioProducto =

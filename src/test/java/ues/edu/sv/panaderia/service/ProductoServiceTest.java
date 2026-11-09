@@ -1,6 +1,7 @@
 package ues.edu.sv.panaderia.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -8,6 +9,9 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.context.SecurityContextHolder;
 import ues.edu.sv.panaderia.config.CanalVenta;
 import ues.edu.sv.panaderia.config.Especialidad;
 import ues.edu.sv.panaderia.config.TipoProducto;
@@ -77,6 +81,8 @@ class ProductoServiceTest {
 
     @BeforeEach
     void preparar() {
+        // Sin sesion heredada de otra prueba: salvo que la prueba llame a conRol, la peticion es anonima.
+        SecurityContextHolder.clearContext();
         service = new ProductoService(
                 productoRepository,
                 categoriaRepository,
@@ -93,6 +99,17 @@ class ProductoServiceTest {
         lenient().when(productoRepository.save(any())).thenAnswer(i -> i.getArgument(0));
         lenient().when(movimientoInventarioService.costoVigenteDelProducto(any()))
                 .thenReturn(BigDecimal.ZERO);
+    }
+
+    @AfterEach
+    void cerrarSesion() {
+        SecurityContextHolder.clearContext();
+    }
+
+    /** Sesion con un rol; sin llamar a esto la peticion es anonima (el catalogo es publico). */
+    private static void conRol(String rol) {
+        SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(
+                "usuario", "n/a", List.of(new SimpleGrantedAuthority("ROLE_" + rol))));
     }
 
     @Test
@@ -244,6 +261,7 @@ class ProductoServiceTest {
     void crearReventa() throws Exception {
         when(productoRepository.existsByCodigo("GAS-01")).thenReturn(false);
         when(categoriaRepository.findById(1)).thenReturn(Optional.of(categoria));
+        conRol("ADMINISTRADOR");
         ProductoRequest request = solicitud("gas-01");
         request.setTipo(TipoProducto.REVENTA);
 
@@ -260,10 +278,31 @@ class ProductoServiceTest {
                 .categoria(categoria).precio(BigDecimal.ONE).build();
         when(productoRepository.findById(8)).thenReturn(Optional.of(reventa));
         when(movimientoInventarioService.costoVigenteDelProducto(8)).thenReturn(new BigDecimal("0.6250"));
+        conRol("JEFE_PRODUCCION");
 
         ProductoResponse respuesta = service.buscarPorId(8);
 
         assertEquals(new BigDecimal("0.6250"), respuesta.getCostoPromedio());
+    }
+
+    @Test
+    @DisplayName("El costo de compra solo lo ven los roles con costos: anonimo, cliente, cajero y despachador no")
+    void costoSoloParaRolesConCostos() {
+        Producto reventa = Producto.builder().id(8).nombre("Gaseosa").tipo(TipoProducto.REVENTA)
+                .categoria(categoria).precio(BigDecimal.ONE).build();
+        when(productoRepository.findById(8)).thenReturn(Optional.of(reventa));
+        when(movimientoInventarioService.costoVigenteDelProducto(8)).thenReturn(new BigDecimal("0.6250"));
+
+        assertNull(service.buscarPorId(8).getCostoPromedio(), "anonimo");
+        for (String rol : List.of("CLIENTE", "CAJERO", "DESPACHADOR", "ANONYMOUS")) {
+            conRol(rol);
+            assertNull(service.buscarPorId(8).getCostoPromedio(), rol);
+        }
+        verify(movimientoInventarioService, never()).costoVigenteDelProducto(any());
+        for (String rol : List.of("ADMINISTRADOR", "JEFE_PRODUCCION", "BODEGUERO", "AUDITOR")) {
+            conRol(rol);
+            assertEquals(new BigDecimal("0.6250"), service.buscarPorId(8).getCostoPromedio(), rol);
+        }
     }
 
     @Test

@@ -77,7 +77,7 @@ public class ConsultasVentaService {
             return cotizacion;
         }
         Map<Integer, Integer> canasta = new LinkedHashMap<>();
-        lineas.forEach(l -> canasta.merge(l.getProductoId(), l.getCantidad(), Integer::sum));
+        lineas.forEach(l -> canasta.merge(l.getProductoId(), l.getCantidad(), LineaVentaRequest::sumar));
         Map<Integer, String> productos = new java.util.HashMap<>();
         Map<Integer, String> combos = new java.util.HashMap<>();
         Map<Integer, BigDecimal> existencias = new java.util.HashMap<>();

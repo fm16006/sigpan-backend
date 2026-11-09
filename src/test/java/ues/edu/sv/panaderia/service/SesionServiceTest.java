@@ -13,6 +13,7 @@ import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
 import ues.edu.sv.panaderia.config.RegistroProperties;
 import ues.edu.sv.panaderia.config.SeguridadProperties;
+import ues.edu.sv.panaderia.excepcion.AccesoDenegadoException;
 import ues.edu.sv.panaderia.excepcion.CuentaBloqueadaException;
 import ues.edu.sv.panaderia.excepcion.NoAutenticadoException;
 import ues.edu.sv.panaderia.modelo.dto.request.LoginRequest;
@@ -118,6 +119,37 @@ class SesionServiceTest {
                 .expiraEn(Instant.now().plus(Duration.ofDays(7)))
                 .ultimaActividad(ultimaActividad)
                 .build();
+    }
+
+    @Test
+    @DisplayName("C-7: una cuenta sin verificar pide confirmar el correo y una desactivada lo dice con su propio mensaje")
+    void cuentaInactivaMensajesPropios() {
+        Usuario usuario = usuario();
+        usuario.setActivo(false);
+        when(usuarioRepository.findByEmail(EMAIL)).thenReturn(Optional.of(usuario));
+        SesionService service = servicio();
+
+        when(tokenVerificacionRepository.existsByUsuarioAndUsadoEnIsNull(usuario)).thenReturn(true);
+        AccesoDenegadoException sinVerificar = assertThrows(AccesoDenegadoException.class,
+                () -> service.iniciar(login(CLAVE)));
+        assertEquals("Confirma tu correo antes de iniciar sesión.", sinVerificar.getMessage());
+
+        when(tokenVerificacionRepository.existsByUsuarioAndUsadoEnIsNull(usuario)).thenReturn(false);
+        AccesoDenegadoException desactivada = assertThrows(AccesoDenegadoException.class,
+                () -> service.iniciar(login(CLAVE)));
+        assertEquals("Esta cuenta está desactivada. Contacta a la administración.", desactivada.getMessage());
+    }
+
+    @Test
+    @DisplayName("C-7: la contraseña incorrecta y la sesion invalida se dicen con ortografía correcta")
+    void mensajesDeSesionConOrtografia() {
+        when(usuarioRepository.findByEmail(EMAIL)).thenReturn(Optional.of(usuario()));
+        SesionService service = servicio();
+
+        assertEquals("Correo o contraseña incorrectos.", assertThrows(NoAutenticadoException.class,
+                () -> service.iniciar(login("mala"))).getMessage());
+        assertEquals("La sesión no es válida.", assertThrows(NoAutenticadoException.class,
+                () -> service.renovar("desconocido")).getMessage());
     }
 
     @Test

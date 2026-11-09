@@ -32,6 +32,8 @@
 		<jasperreports.version>7.1.0</jasperreports.version>
 		<poi.version>5.5.1</poi.version>
 		<pdfbox.version>3.0.8</pdfbox.version>
+		<!-- RNF-13: piso de cobertura de lineas del paquete completo; se hace cumplir en la fase verify. -->
+		<jacoco.minimo.lineas>0.60</jacoco.minimo.lineas>
 	</properties>
 
 	<!-- El BOM alinea las versiones de los SDK de Azure entre si -->
@@ -192,6 +194,29 @@
 						<goals>
 							<goal>report</goal>
 						</goals>
+					</execution>
+					<!-- RNF-13: falla `mvn verify` si la cobertura de lineas del paquete completo baja del piso.
+						 No afecta a `test` ni a `package`. -->
+					<execution>
+						<id>umbral</id>
+						<phase>verify</phase>
+						<goals>
+							<goal>check</goal>
+						</goals>
+						<configuration>
+							<rules>
+								<rule>
+									<element>BUNDLE</element>
+									<limits>
+										<limit>
+											<counter>LINE</counter>
+											<value>COVEREDRATIO</value>
+											<minimum>${jacoco.minimo.lineas}</minimum>
+										</limit>
+									</limits>
+								</rule>
+							</rules>
+						</configuration>
 					</execution>
 				</executions>
 			</plugin>

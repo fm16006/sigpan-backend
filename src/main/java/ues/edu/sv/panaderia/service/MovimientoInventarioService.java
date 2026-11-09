@@ -69,7 +69,7 @@ public class MovimientoInventarioService {
      * Movimiento automatico (produccion, venta, cancelacion): se registra como
      * REGISTRO_INFORMACION.
      */
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public MovimientoInventarioResponse crear(
             MovimientoInventarioRequest request
     ) throws JsonProcessingException {
@@ -81,7 +81,7 @@ public class MovimientoInventarioService {
      * Ajuste manual de inventario de materia prima (endpoint de movimientos).
      * Se registra en la bitacora como AJUSTE_INVENTARIO con el saldo anterior y el posterior.
      */
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public MovimientoInventarioResponse registrarAjuste(
             MovimientoInventarioRequest request
     ) throws JsonProcessingException {
@@ -106,7 +106,7 @@ public class MovimientoInventarioService {
 
         InventarioMateriaPrima inventario = inventarioDeMateria(request);
         entityManager.flush();
-        entityManager.refresh(inventario, LockModeType.PESSIMISTIC_WRITE);
+        bloquearYActualizar(inventario);
 
         String nombre = inventario.getMateriaPrima().getNombre();
         BigDecimal saldoAnterior = inventario.getCantidad();
@@ -206,7 +206,7 @@ public class MovimientoInventarioService {
      * Movimiento automatico de producto (produccion, venta, cancelacion): se registra como
      * REGISTRO_INFORMACION.
      */
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public MovimientoProductoResponse crear(
             MovimientoProductoRequest request
     ) throws JsonProcessingException {
@@ -218,7 +218,7 @@ public class MovimientoInventarioService {
      * Ajuste manual de inventario de producto (endpoint de movimientos).
      * Se registra en la bitacora como AJUSTE_INVENTARIO con el saldo anterior y el posterior.
      */
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public MovimientoProductoResponse registrarAjuste(
             MovimientoProductoRequest request
     ) throws JsonProcessingException {
@@ -240,7 +240,7 @@ public class MovimientoInventarioService {
 
         InventarioProducto inventario = inventarioDeProducto(request);
         entityManager.flush();
-        entityManager.refresh(inventario, LockModeType.PESSIMISTIC_WRITE);
+        bloquearYActualizar(inventario);
 
         String nombre = inventario.getProducto().getNombre();
         BigDecimal saldoAnterior = inventario.getCantidad();
@@ -454,6 +454,18 @@ public class MovimientoInventarioService {
             throw new SolicitudInvalidaException(
                     "Una entrada debe indicar el costo unitario y no puede ser negativo");
         }
+    }
+
+    /**
+     * Bloquea la fila del inventario (SELECT ... FOR UPDATE) y despues vuelve a leerla: quien llega segundo espera
+     * a que el primero confirme y parte del saldo que ese dejo. Antes se hacia con refresh(PESSIMISTIC_WRITE),
+     * que Hibernate ejecuta como "follow-on locking" (HHH000444): lee primero y bloquea despues, de modo que
+     * dos movimientos simultaneos partian del mismo saldo y uno se perdia.
+     */
+    private void bloquearYActualizar(Object inventario) {
+
+        entityManager.lock(inventario, LockModeType.PESSIMISTIC_WRITE);
+        entityManager.refresh(inventario);
     }
 
     private BigDecimal nuevoSaldo(BigDecimal saldo, String tipo, BigDecimal cantidad, String nombre) {
